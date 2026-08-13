@@ -42,9 +42,9 @@ const horizontalSpacing = 360;
 function CanvasControls() {
   const { fitView, zoomIn, zoomOut } = useReactFlow();
   const controlClass =
-    "grid size-8 place-items-center border-r border-[#343b45] text-[#a9b2be] last:border-r-0 hover:bg-[#29303a] hover:text-white";
+    "grid size-8 place-items-center border-r border-border text-muted-foreground last:border-r-0 hover:bg-accent hover:text-foreground";
   return (
-    <div className="absolute bottom-4 left-4 z-10 flex overflow-hidden rounded border border-[#343b45] bg-[#1b2027] shadow-sm">
+    <div className="absolute bottom-4 left-4 z-10 flex overflow-hidden rounded border border-border bg-surface shadow-sm">
       <button
         type="button"
         onClick={() => void fitView({ padding: 0.2 })}
@@ -71,7 +71,7 @@ function CanvasControls() {
       </button>
       <button
         type="button"
-        className={`${controlClass} bg-[#29303a] text-[#dce3eb]`}
+        className={`${controlClass} bg-accent text-foreground`}
         aria-label="Select"
       >
         <MousePointer2 className="size-3.5" />
@@ -352,11 +352,11 @@ function WorkflowWorkspace() {
           onPublish={() => toast.success("My workflow v1.0.0 published")}
         />
       )}
-      mainClassName="flex min-h-[620px] overflow-hidden bg-[#11151a] p-0 md:p-0"
+      mainClassName="flex min-h-[620px] overflow-hidden bg-background p-0 md:p-0"
       hideFooter
     >
       <div className="flex min-h-0 min-w-0 flex-1">
-        <section ref={canvasRef} className="relative min-w-0 flex-1 bg-[#11151a]">
+        <section ref={canvasRef} className="relative min-w-0 flex-1 bg-background">
           <WorkflowNodeActionsContext.Provider value={nodeActions}>
             <ReactFlow<WorkflowNode, WorkflowEdge>
               nodes={nodes}
@@ -377,14 +377,14 @@ function WorkflowWorkspace() {
               selectionMode={SelectionMode.Partial}
               panOnScroll
               fitView
-              colorMode="dark"
+              colorMode="light"
               defaultEdgeOptions={{
                 type: "smoothstep",
                 markerEnd: { type: MarkerType.ArrowClosed },
               }}
               proOptions={{ hideAttribution: true }}
             >
-              <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#343a43" />
+              <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#c7d0dc" />
             </ReactFlow>
           </WorkflowNodeActionsContext.Provider>
 
@@ -395,9 +395,9 @@ function WorkflowWorkspace() {
                 resetDraft();
                 setPanelOpen(true);
               }}
-              className="absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded border border-[#39414c] bg-[#1a1f26] px-4 py-3 text-xs text-[#cbd2db] shadow-sm hover:border-[#53779d] hover:bg-[#20262e]"
+              className="absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded border border-border bg-surface px-4 py-3 text-xs text-foreground/80 shadow-sm hover:border-primary/45 hover:bg-accent"
             >
-              <span className="grid size-6 place-items-center rounded border border-[#496b8e] bg-[#213246] text-[#83b3e4]">
+              <span className="grid size-6 place-items-center rounded border border-primary/30 bg-primary/8 text-primary">
                 <Plus className="size-3.5" />
               </span>
               Add first step...
@@ -413,7 +413,7 @@ function WorkflowWorkspace() {
                 resetDraft();
                 setPanelOpen(true);
               }}
-              className="absolute right-4 top-4 z-10 gap-1.5 border-[#3b4653] bg-[#1b2027] text-[#cbd3dc] shadow-none hover:bg-[#272d35]"
+              className="absolute right-4 top-4 z-10 gap-1.5 border-border bg-surface text-foreground/75 shadow-sm hover:bg-accent hover:text-foreground"
             >
               <PanelRightOpen className="size-3.5" /> Add Node
             </Button>

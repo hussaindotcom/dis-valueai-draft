@@ -24,13 +24,13 @@ export function ProviderConfigurationPanel({
   onClose: () => void;
 }) {
   return (
-    <aside className="flex h-full min-h-0 w-[340px] shrink-0 flex-col border-l border-[#303640] bg-[#171b21]">
-      <div className="border-b border-[#303640] px-4 py-3">
+    <aside className="flex h-full min-h-0 w-[340px] shrink-0 flex-col border-l border-border bg-surface">
+      <div className="border-b border-border px-4 py-3">
         <div className="mb-3 flex items-center justify-between">
           <button
             type="button"
             onClick={onBack}
-            className="flex items-center gap-1.5 rounded px-1.5 py-1 text-[11px] text-[#9ba6b4] hover:bg-[#272d36] hover:text-white"
+            className="flex items-center gap-1.5 rounded px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <ArrowLeft className="size-3.5" /> Back
           </button>
@@ -38,13 +38,13 @@ export function ProviderConfigurationPanel({
             type="button"
             onClick={onClose}
             aria-label="Close configuration panel"
-            className="rounded p-1 text-[#8d97a5] hover:bg-[#272d36] hover:text-white"
+            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <X className="size-4" />
           </button>
         </div>
         <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded border border-[#3a424d] bg-[#222831] text-[#d9e3ee]">
+          <span className="grid size-9 shrink-0 place-items-center rounded border border-border bg-muted text-foreground">
             <ProviderIcon
               icon={provider.icon}
               logoPath={provider.logoPath}
@@ -54,11 +54,11 @@ export function ProviderConfigurationPanel({
             />
           </span>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-[#f2f5f8]">{provider.label}</h2>
-            <p className="truncate text-[10px] text-[#7fa9d5]">{provider.categoryLabel}</p>
+            <h2 className="truncate text-sm font-semibold text-foreground">{provider.label}</h2>
+            <p className="truncate text-[10px] text-primary">{provider.categoryLabel}</p>
           </div>
         </div>
-        <p className="mt-3 text-[11px] leading-relaxed text-[#858f9d]">
+        <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
           {editing
             ? "Update this configured workflow node."
             : "Configure this node before adding it to the canvas."}

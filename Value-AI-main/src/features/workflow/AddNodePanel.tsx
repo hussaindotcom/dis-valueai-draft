@@ -73,9 +73,9 @@ function ProviderOption({
     <button
       type="button"
       onClick={() => onSelect(provider)}
-      className="group flex w-full items-center gap-2.5 border-b border-[#272d35] py-2.5 pl-9 pr-3 text-left hover:bg-[#222831]"
+      className="group flex w-full items-center gap-2.5 border-b border-border py-2.5 pl-9 pr-3 text-left hover:bg-accent"
     >
-      <span className="grid size-7 shrink-0 place-items-center rounded border border-[#343c48] bg-[#252b34] text-[#d7e0ea] group-hover:border-[#527aa6]">
+      <span className="grid size-7 shrink-0 place-items-center rounded border border-border bg-surface-raised text-foreground group-hover:border-primary/45">
         <ProviderIcon
           icon={provider.icon}
           logoPath={provider.logoPath}
@@ -85,10 +85,10 @@ function ProviderOption({
         />
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-[11px] font-medium text-[#e2e7ed]">
+        <span className="block truncate text-[11px] font-medium text-foreground">
           {provider.label}
         </span>
-        <span className="mono block truncate text-[9px] text-[#737f8f]">{provider.id}</span>
+        <span className="mono block truncate text-[9px] text-muted-foreground">{provider.id}</span>
       </span>
     </button>
   );
@@ -106,31 +106,31 @@ function CatalogCategory({
   const [open, setOpen] = useState(false);
   const expanded = forceOpen || open;
   return (
-    <div className="border-b border-[#2b3038]">
+    <div className="border-b border-border">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-[#20252d]"
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-accent"
       >
         {expanded ? (
-          <ChevronDown className="size-3.5 shrink-0 text-[#7d8897]" />
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronRight className="size-3.5 shrink-0 text-[#7d8897]" />
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
         )}
-        <span className="grid size-6 shrink-0 place-items-center rounded border border-[#343c48] bg-[#222831] text-[#78a7d8]">
+        <span className="grid size-6 shrink-0 place-items-center rounded border border-border bg-muted text-primary">
           <WorkflowIcon name={category.icon} className="size-3.5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[11px] font-medium text-[#dce2e9]">
+          <span className="block truncate text-[11px] font-medium text-foreground">
             {category.label}
           </span>
-          <span className="text-[9px] text-[#6f7a89]">
+          <span className="text-[9px] text-muted-foreground">
             {category.providers.length} provider{category.providers.length === 1 ? "" : "s"}
           </span>
         </span>
       </button>
       {expanded ? (
-        <div className="border-t border-[#272d35] bg-[#14181e]">
+        <div className="border-t border-border bg-background/70">
           {category.providers.map((provider) => (
             <ProviderOption key={provider.id} provider={provider} onSelect={onSelect} />
           ))}
@@ -159,16 +159,16 @@ function CatalogSection({
         type="button"
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "flex w-full items-center gap-2 border-b border-[#2b3038] px-3 py-2.5 text-left text-[11px] font-semibold tracking-wide text-[#c7ced8] hover:bg-[#20252d]",
-          depth === 0 && "text-[10px] tracking-[0.16em] text-[#8291a4]",
+          "flex w-full items-center gap-2 border-b border-border px-3 py-2.5 text-left text-[11px] font-semibold tracking-wide text-foreground/80 hover:bg-accent",
+          depth === 0 && "text-[10px] tracking-[0.16em] text-muted-foreground",
         )}
       >
         {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-        <WorkflowIcon name={branch.icon} className="size-3.5 text-[#78a7d8]" />
+        <WorkflowIcon name={branch.icon} className="size-3.5 text-primary" />
         {branch.label}
       </button>
       {expanded ? (
-        <div className={cn(depth > 0 && "ml-3 border-l border-[#2c333d]")}>
+        <div className={cn(depth > 0 && "ml-3 border-l border-border")}>
           {branch.children?.map((child) => (
             <CatalogSection
               key={child.id}
@@ -210,29 +210,29 @@ export function AddNodePanel({
   );
 
   return (
-    <aside className="flex h-full min-h-0 w-[340px] shrink-0 flex-col border-l border-[#303640] bg-[#171b21]">
-      <div className="flex items-start border-b border-[#303640] px-4 py-3.5">
+    <aside className="flex h-full min-h-0 w-[340px] shrink-0 flex-col border-l border-border bg-surface">
+      <div className="flex items-start border-b border-border px-4 py-3.5">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-[#f2f5f8]">Add Node</h2>
-          <p className="mt-0.5 text-[11px] text-[#7f8997]">Select a provider to configure</p>
+          <h2 className="text-sm font-semibold text-foreground">Add Node</h2>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Select a provider to configure</p>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close Add Node panel"
-          className="rounded p-1 text-[#8d97a5] hover:bg-[#272d36] hover:text-white"
+          className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <X className="size-4" />
         </button>
       </div>
-      <div className="border-b border-[#303640] p-3">
+      <div className="border-b border-border p-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#768191]" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search categories or providers..."
-            className="h-8 border-[#343b45] bg-[#11151a] pl-8 text-xs text-[#e8edf3] shadow-none placeholder:text-[#667181]"
+            className="h-8 border-border bg-background pl-8 text-xs text-foreground shadow-none placeholder:text-muted-foreground"
           />
         </div>
       </div>
@@ -248,7 +248,7 @@ export function AddNodePanel({
             />
           ))
         ) : (
-          <p className="px-4 py-8 text-center text-xs text-[#788392]">
+          <p className="px-4 py-8 text-center text-xs text-muted-foreground">
             No providers match “{query}”.
           </p>
         )}

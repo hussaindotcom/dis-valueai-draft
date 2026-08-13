@@ -39,11 +39,11 @@ function ParameterFieldRenderer({
         <div className="space-y-1.5">
           <label
             htmlFor={`parameter-${parameter.id}`}
-            className="flex items-center gap-1.5 text-[11px] font-medium text-[#d8dee6]"
+            className="flex items-center gap-1.5 text-[11px] font-medium text-foreground"
           >
-            <WorkflowIcon name={parameter.icon} className="size-3.5 text-[#7fa9d5]" />
+            <WorkflowIcon name={parameter.icon} className="size-3.5 text-primary" />
             {parameter.label}
-            {parameter.required ? <span className="text-[#e48b8b]">*</span> : null}
+            {parameter.required ? <span className="text-destructive">*</span> : null}
           </label>
 
           {parameter.type === "textarea" ? (
@@ -53,11 +53,11 @@ function ParameterFieldRenderer({
               onChange={field.onChange}
               onBlur={field.onBlur}
               placeholder={parameter.placeholder}
-              className="min-h-20 resize-y border-[#343b45] bg-[#11151a] text-xs shadow-none"
+              className="min-h-20 resize-y border-border bg-background text-xs shadow-none"
             />
           ) : parameter.type === "boolean" ? (
-            <div className="flex h-9 items-center justify-between rounded border border-[#343b45] bg-[#11151a] px-3">
-              <span className="text-[11px] text-[#8f99a8]">
+            <div className="flex h-9 items-center justify-between rounded border border-border bg-background px-3">
+              <span className="text-[11px] text-muted-foreground">
                 {field.value ? "Enabled" : "Disabled"}
               </span>
               <Switch checked={field.value === true} onCheckedChange={field.onChange} />
@@ -68,7 +68,7 @@ function ParameterFieldRenderer({
               value={textValue(field.value)}
               onChange={field.onChange}
               onBlur={field.onBlur}
-              className="flex h-9 w-full rounded border border-[#343b45] bg-[#11151a] px-2.5 text-xs text-[#e5e9ee] outline-none focus:border-[#527aa6]"
+              className="flex h-9 w-full rounded border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-primary"
             >
               <option value="">Select {parameter.label.toLowerCase()}</option>
               {parameter.options?.map((item) => (
@@ -88,7 +88,7 @@ function ParameterFieldRenderer({
                 )
               }
               onBlur={field.onBlur}
-              className="min-h-20 w-full rounded border border-[#343b45] bg-[#11151a] px-2.5 py-2 text-xs text-[#e5e9ee] outline-none focus:border-[#527aa6]"
+              className="min-h-20 w-full rounded border border-border bg-background px-2.5 py-2 text-xs text-foreground outline-none focus:border-primary"
             >
               {parameter.options?.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -103,7 +103,7 @@ function ParameterFieldRenderer({
               onChange={(event) => field.onChange(event.target.value)}
               onBlur={field.onBlur}
               placeholder="KEY=value"
-              className="min-h-20 resize-y border-[#343b45] bg-[#11151a] mono text-[11px] shadow-none"
+              className="min-h-20 resize-y border-border bg-background mono text-[11px] shadow-none"
             />
           ) : (
             <Input
@@ -127,16 +127,18 @@ function ParameterFieldRenderer({
               placeholder={parameter.placeholder}
               autoComplete={parameter.type.includes("reference") ? "off" : undefined}
               className={cn(
-                "h-9 border-[#343b45] bg-[#11151a] text-xs shadow-none",
+                "h-9 border-border bg-background text-xs shadow-none",
                 fieldState.error && "border-destructive",
               )}
             />
           )}
 
           {fieldState.error ? (
-            <p className="text-[10px] text-[#e68a8a]">{fieldState.error.message}</p>
+            <p className="text-[10px] text-destructive">{fieldState.error.message}</p>
           ) : parameter.description ? (
-            <p className="text-[10px] leading-relaxed text-[#717c8b]">{parameter.description}</p>
+            <p className="text-[10px] leading-relaxed text-muted-foreground">
+              {parameter.description}
+            </p>
           ) : null}
         </div>
       )}
@@ -174,14 +176,14 @@ export function ParameterForm({
           <ParameterFieldRenderer key={parameter.id} parameter={parameter} control={form.control} />
         ))}
       </div>
-      <div className="space-y-2 border-t border-[#303640] p-3">
+      <div className="space-y-2 border-t border-border p-3">
         <div className="flex gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={onCancel}
-            className="flex-1 border-[#3a424d] bg-transparent text-[#b9c2ce] shadow-none hover:bg-[#262c34]"
+            className="flex-1 border-border bg-transparent text-foreground/75 shadow-none hover:bg-accent hover:text-foreground"
           >
             Cancel
           </Button>
@@ -189,7 +191,7 @@ export function ParameterForm({
             type="submit"
             size="sm"
             disabled={!form.formState.isValid || form.formState.isSubmitting}
-            className="flex-[1.5] bg-[#3978b8] text-white shadow-none hover:bg-[#4385c8]"
+            className="flex-[1.5] bg-primary text-primary-foreground shadow-none hover:bg-primary/90"
           >
             {submitLabel}
           </Button>
@@ -200,7 +202,7 @@ export function ParameterForm({
             variant="ghost"
             size="sm"
             onClick={onDelete}
-            className="w-full text-[#e28b8b] hover:bg-destructive/10 hover:text-[#f09a9a]"
+            className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             Delete Node
           </Button>

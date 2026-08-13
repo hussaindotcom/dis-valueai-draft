@@ -83,14 +83,14 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen w-full bg-background">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
+      <aside className="sidebar-glass sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border lg:flex">
         <div className="flex items-center gap-2.5 px-4 py-4">
-          <div className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">
+          <div className="grid size-8 place-items-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground shadow-sm">
             <CircuitBoard className="size-4" />
           </div>
           <div className="leading-tight">
             <p className="font-display text-sm font-semibold text-sidebar-foreground">VALUE AI</p>
-            <p className="mono text-[10px] uppercase tracking-widest text-muted-foreground">
+            <p className="mono text-[10px] uppercase tracking-widest text-sidebar-foreground/55">
               {organization.slug}
             </p>
           </div>
@@ -99,7 +99,7 @@ export function AppShell({
         <ScrollArea className="flex-1 px-2 py-3">
           {nav.map((group) => (
             <div key={group.section} className="mb-4">
-              <p className="px-3 pb-1.5 mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+              <p className="px-3 pb-1.5 mono text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/45">
                 {group.section}
               </p>
               <nav className="space-y-0.5">
@@ -108,9 +108,9 @@ export function AppShell({
                     key={item.to}
                     to={item.to}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                      "flex items-center gap-2.5 rounded-md border border-transparent px-3 py-2 text-sm text-sidebar-foreground/68 transition-colors hover:bg-white/8 hover:text-sidebar-accent-foreground",
                       isActive(item.to) &&
-                        "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_0_0_var(--sidebar-primary)]",
+                        "border-sidebar-primary/30 bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_0_0_var(--sidebar-primary)]",
                     )}
                   >
                     <item.icon className="size-4 shrink-0" />
@@ -129,10 +129,10 @@ export function AppShell({
         <div className="border-t border-sidebar-border p-3">
           <Button
             variant="outline"
-            className="w-full justify-start gap-2"
+            className="w-full justify-start gap-2 border-white/12 bg-white/6 text-sidebar-foreground shadow-none hover:bg-white/12 hover:text-white"
             onClick={() => setCopilotOpen(true)}
           >
-            <Sparkle className="size-4 text-primary" />
+            <Sparkle className="size-4 text-sidebar-primary" />
             Ask copilot
           </Button>
         </div>
@@ -142,7 +142,7 @@ export function AppShell({
         {customHeader ? (
           customHeader({ openCopilot: () => setCopilotOpen(true) })
         ) : (
-          <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur md:px-6">
+          <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-3 md:px-6">
             <div className="min-w-0 flex-1">
               {breadcrumb?.length ? (
                 <div className="flex items-center gap-1 mono text-[11px] text-muted-foreground">

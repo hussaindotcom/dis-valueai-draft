@@ -23,25 +23,25 @@ export function WorkflowHeader({
   onPublish: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-20 flex min-h-[78px] flex-wrap items-center gap-3 border-b border-[#303640] bg-[#171b21] px-4 py-2.5 md:px-5">
+    <header className="sticky top-0 z-20 flex min-h-[78px] flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-2.5 md:px-5">
       <div className="min-w-[190px] flex-1">
-        <div className="flex items-center gap-1.5 text-[10px] text-[#778291]">
+        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
           <span>workflows</span>
           <span>&gt;</span>
           <span>canvas</span>
           <span>&gt;</span>
-          <span className="text-[#a7b0bc]">My workflow</span>
+          <span className="text-foreground/75">My workflow</span>
         </div>
         <div className="mt-1 flex items-center gap-2">
-          <h1 className="truncate text-base font-semibold text-[#f2f4f7]">My workflow</h1>
+          <h1 className="truncate text-base font-semibold text-foreground">My workflow</h1>
           <button
             type="button"
             aria-label="Rename workflow"
-            className="rounded p-1 text-[#7d8897] hover:bg-[#272d35] hover:text-white"
+            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <Pencil className="size-3.5" />
           </button>
-          <span className="mono rounded-full border border-[#3a424d] bg-[#222831] px-2 py-0.5 text-[9px] text-[#aab3bf]">
+          <span className="mono rounded-full border border-border bg-muted px-2 py-0.5 text-[9px] text-muted-foreground">
             v1.0.0
           </span>
         </div>
@@ -51,7 +51,7 @@ export function WorkflowHeader({
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 border border-[#343b45] bg-[#20252d] px-3 text-[#dbe1e8] hover:bg-[#2a313b]"
+          className="h-8 border border-border bg-background px-3 text-foreground shadow-none hover:bg-accent"
         >
           Editor
         </Button>
@@ -60,12 +60,15 @@ export function WorkflowHeader({
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 gap-1 border border-[#343b45] bg-[#20252d] px-3 text-[#dbe1e8] hover:bg-[#2a313b]"
+              className="h-8 gap-1 border border-border bg-background px-3 text-foreground shadow-none hover:bg-accent"
             >
               Publish <ChevronDown className="size-3" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="border-[#343b45] bg-[#20252d] text-[#e5e9ee]">
+          <DropdownMenuContent
+            align="end"
+            className="border-border bg-popover text-popover-foreground"
+          >
             <DropdownMenuItem onClick={onPublish}>Publish v1.0.0</DropdownMenuItem>
             <DropdownMenuItem>Publish as new version</DropdownMenuItem>
           </DropdownMenuContent>
@@ -76,24 +79,27 @@ export function WorkflowHeader({
               variant="ghost"
               size="icon"
               aria-label="More workflow actions"
-              className="size-8 border border-[#343b45] bg-[#20252d] text-[#aab3bf] hover:bg-[#2a313b]"
+              className="size-8 border border-border bg-background text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"
             >
               <Ellipsis className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="border-[#343b45] bg-[#20252d] text-[#e5e9ee]">
+          <DropdownMenuContent
+            align="end"
+            className="border-border bg-popover text-popover-foreground"
+          >
             <DropdownMenuItem>Duplicate workflow</DropdownMenuItem>
             <DropdownMenuItem>Export JSON</DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-[#343b45]" />
+            <DropdownMenuSeparator className="bg-border" />
             <DropdownMenuItem className="text-destructive">Delete workflow</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <span className="mx-0.5 hidden h-6 w-px bg-[#343b45] xl:block" />
+        <span className="mx-0.5 hidden h-6 w-px bg-border xl:block" />
         <Button
           variant="ghost"
           size="sm"
           onClick={onSave}
-          className="h-8 gap-1.5 text-[#cbd3dc] hover:bg-[#272d35]"
+          className="h-8 gap-1.5 text-foreground/75 hover:bg-accent hover:text-foreground"
         >
           <Save className="size-3.5" /> Save
         </Button>
@@ -101,14 +107,14 @@ export function WorkflowHeader({
           variant="outline"
           size="sm"
           onClick={onValidate}
-          className="h-8 gap-1.5 border-[#3b4653] bg-transparent text-[#cbd3dc] shadow-none hover:bg-[#272d35]"
+          className="h-8 gap-1.5 border-border bg-transparent text-foreground/75 shadow-none hover:bg-accent hover:text-foreground"
         >
           <CheckCircle2 className="size-3.5" /> Validate
         </Button>
         <Button
           size="sm"
           onClick={onRun}
-          className="h-8 gap-1.5 bg-[#3978b8] text-white shadow-none hover:bg-[#4385c8]"
+          className="h-8 gap-1.5 bg-primary text-primary-foreground shadow-none hover:bg-primary/90"
         >
           <Play className="size-3.5" /> Run
         </Button>
@@ -116,11 +122,11 @@ export function WorkflowHeader({
           variant="ghost"
           size="sm"
           onClick={onCopilot}
-          className="h-8 gap-1.5 text-[#cbd3dc] hover:bg-[#272d35]"
+          className="h-8 gap-1.5 text-foreground/75 hover:bg-accent hover:text-foreground"
         >
-          <Sparkles className="size-3.5 text-[#7eaddd]" /> Copilot
+          <Sparkles className="size-3.5 text-primary" /> Copilot
         </Button>
-        <div className="grid size-8 place-items-center rounded-full border border-[#3b4653] bg-[#252c35] mono text-[10px] font-semibold text-[#d9e0e7]">
+        <div className="grid size-8 place-items-center rounded-full border border-border bg-surface-raised mono text-[10px] font-semibold text-foreground">
           AM
         </div>
       </div>
