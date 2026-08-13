@@ -214,7 +214,9 @@ export function AddNodePanel({
       <div className="flex items-start border-b border-border px-4 py-3.5">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-foreground">Add Node</h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Select a provider to configure</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            Select a provider to add it to the canvas
+          </p>
         </div>
         <button
           type="button"

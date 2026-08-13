@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Button } from "@/components/ui/button";
 import { AddNodePanel } from "./AddNodePanel";
-import { createConfiguredNodeData, findProvider } from "./catalog";
+import { createConfiguredNodeData, createUnconfiguredNodeData, findProvider } from "./catalog";
 import { defaultConfiguration } from "./parameter-utils";
 import { ProviderConfigurationPanel } from "./ProviderConfigurationPanel";
 import type {
@@ -35,7 +35,7 @@ import { WorkflowNodeCard } from "./WorkflowNodeCard";
 import { workflowService } from "./workflow-service";
 import { serializeWorkflow, validateWorkflow } from "./workflow-utils";
 
-const workflowMeta = { id: "my-workflow", name: "My workflow", version: "1.0.0" } as const;
+const workflowId = "my-workflow";
 const nodeTypes = { configuredWorkflowNode: WorkflowNodeCard };
 const horizontalSpacing = 360;
 
@@ -96,6 +96,8 @@ function edgeDefinition(source: string, target: string): WorkflowEdge {
 function WorkflowWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState<WorkflowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<WorkflowEdge>([]);
+  const [workflowName, setWorkflowName] = useState("My workflow");
+  const [version] = useState("1.0.0");
   const [panelOpen, setPanelOpen] = useState(true);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [draftConfiguration, setDraftConfiguration] = useState<DraftConfiguration | null>(null);
@@ -106,12 +108,14 @@ function WorkflowWorkspace() {
 
   const definition = useCallback(
     (): WorkflowDefinition => ({
-      ...workflowMeta,
+      id: workflowId,
+      name: workflowName,
+      version,
       nodes,
       edges,
       hasUnsavedDraft: draftConfiguration !== null,
     }),
-    [draftConfiguration, edges, nodes],
+    [draftConfiguration, edges, nodes, version, workflowName],
   );
 
   const resetDraft = useCallback((keepConnection = false) => {
@@ -124,14 +128,6 @@ function WorkflowWorkspace() {
     resetDraft();
     setPanelOpen(false);
   }, [resetDraft]);
-
-  const selectProvider = useCallback((provider: ProviderNodeDefinition) => {
-    setDraftConfiguration({
-      mode: "create",
-      providerId: provider.id,
-      values: defaultConfiguration(provider),
-    });
-  }, []);
 
   const editNode = useCallback(
     (nodeId: string) => {
@@ -157,8 +153,6 @@ function WorkflowWorkspace() {
     setPanelOpen(true);
   }, []);
 
-  const nodeActions = useMemo(() => ({ editNode, addNextNode }), [addNextNode, editNode]);
-
   const findOpenPosition = useCallback(
     (sourceId: string | null) => {
       const source = sourceId ? nodes.find((node) => node.id === sourceId) : undefined;
@@ -182,6 +176,34 @@ function WorkflowWorkspace() {
       return { x: center.x - 128, y: center.y - 55 };
     },
     [nodes, screenToFlowPosition],
+  );
+
+  const selectProvider = useCallback(
+    (provider: ProviderNodeDefinition) => {
+      const id = `node-${provider.id}-${String(++nodeSequence.current).padStart(3, "0")}`;
+      const sourceId = pendingConnectionSourceId;
+      const newNode: WorkflowNode = {
+        id,
+        type: "configuredWorkflowNode",
+        position: findOpenPosition(sourceId),
+        data: {
+          ...createUnconfiguredNodeData(provider),
+          config: defaultConfiguration(provider),
+        },
+      };
+      setNodes((current) => [...current, newNode]);
+      if (sourceId && nodes.some((node) => node.id === sourceId)) {
+        setEdges((current) => addEdge(edgeDefinition(sourceId, id), current));
+      }
+      setDraftConfiguration(null);
+      setPendingConnectionSourceId(null);
+      setSelectedNodeId(id);
+      setPanelOpen(false);
+      toast.success(`${provider.label} added`, {
+        description: "Click the node when you are ready to configure its parameters.",
+      });
+    },
+    [findOpenPosition, nodes, pendingConnectionSourceId, setEdges, setNodes],
   );
 
   const saveConfiguredNode = useCallback(
@@ -253,6 +275,11 @@ function WorkflowWorkspace() {
     [nodes, resetDraft, setEdges, setNodes],
   );
 
+  const nodeActions = useMemo(
+    () => ({ editNode, addNextNode, deleteNode }),
+    [addNextNode, deleteNode, editNode],
+  );
+
   const onConnect = useCallback(
     (connection: Connection) => {
       if (!connection.source || !connection.target) return;
@@ -319,6 +346,55 @@ function WorkflowWorkspace() {
     }
   }, [definition, validate]);
 
+  const publish = useCallback(async () => {
+    const validation = validate();
+    if (!validation.valid) return;
+    try {
+      const payload = serializeWorkflow(definition());
+      const result = await workflowService.publish(payload);
+      toast.success(`${payload.workflow.name} v${payload.workflow.version} published`, {
+        description:
+          result.mode === "api"
+            ? "Published through the workflow API."
+            : "Published locally and added to Templates.",
+      });
+    } catch (error) {
+      toast.error("Unable to publish workflow", {
+        description: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }, [definition, validate]);
+
+  const rename = useCallback(() => {
+    const nextName = window.prompt("Rename workflow", workflowName);
+    if (nextName === null) return;
+    const trimmedName = nextName.trim();
+    if (!trimmedName) {
+      toast.error("Workflow name cannot be empty.");
+      return;
+    }
+    setWorkflowName(trimmedName);
+    toast.success(`Workflow renamed to ${trimmedName}`);
+  }, [workflowName]);
+
+  const deleteWorkflow = useCallback(async () => {
+    if (!window.confirm(`Delete ${workflowName} and all of its nodes?`)) return;
+    try {
+      await workflowService.delete(workflowId);
+      setNodes([]);
+      setEdges([]);
+      setWorkflowName("My workflow");
+      nodeSequence.current = 0;
+      resetDraft();
+      setPanelOpen(true);
+      toast.success("Workflow deleted");
+    } catch (error) {
+      toast.error("Unable to delete workflow", {
+        description: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }, [resetDraft, setEdges, setNodes, workflowName]);
+
   const run = useCallback(async () => {
     const validation = validate();
     if (!validation.valid) return;
@@ -341,15 +417,19 @@ function WorkflowWorkspace() {
 
   return (
     <AppShell
-      title="My workflow"
-      breadcrumb={["workflows", "canvas", "My workflow"]}
+      title={workflowName}
+      breadcrumb={["workflows", "canvas", workflowName]}
       customHeader={({ openCopilot }) => (
         <WorkflowHeader
           onSave={() => void save()}
           onValidate={() => void validate()}
           onRun={() => void run()}
           onCopilot={openCopilot}
-          onPublish={() => toast.success("My workflow v1.0.0 published")}
+          onPublish={() => void publish()}
+          onDelete={() => void deleteWorkflow()}
+          onRename={rename}
+          workflowName={workflowName}
+          version={version}
         />
       )}
       mainClassName="flex min-h-[620px] overflow-hidden bg-background p-0 md:p-0"

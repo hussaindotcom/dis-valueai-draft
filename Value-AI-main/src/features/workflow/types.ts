@@ -91,7 +91,7 @@ export type WorkflowNodeData = {
   logoPath?: string;
   logoUrl?: string;
   config: WorkflowNodeConfiguration;
-  configurationStatus: "configured";
+  configurationStatus: "configured" | "unconfigured";
   inputs: string[];
   outputs: string[];
 };
@@ -115,7 +115,7 @@ export type SerializedWorkflowNode = {
   label: string;
   category: string;
   categoryLabel: string;
-  configurationStatus: "configured";
+  configurationStatus: "configured" | "unconfigured";
   config: WorkflowNodeConfiguration;
   position: { x: number; y: number };
 };
@@ -136,6 +136,11 @@ export type WorkflowPayload = {
     nodes: SerializedWorkflowNode[];
     edges: SerializedWorkflowEdge[];
   };
+};
+
+export type SavedWorkflow = WorkflowPayload & {
+  status: "draft" | "published";
+  savedAt: string;
 };
 
 export type DraftConfiguration = {

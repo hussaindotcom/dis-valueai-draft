@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, Ellipsis, Pencil, Play, Save, Sparkles } from "lucide-react";
+import { CheckCircle2, Ellipsis, Pencil, Play, Save, Send, Sparkles, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,12 +15,20 @@ export function WorkflowHeader({
   onRun,
   onCopilot,
   onPublish,
+  onDelete,
+  onRename,
+  workflowName,
+  version,
 }: {
   onSave: () => void;
   onValidate: () => void;
   onRun: () => void;
   onCopilot: () => void;
   onPublish: () => void;
+  onDelete: () => void;
+  onRename: () => void;
+  workflowName: string;
+  version: string;
 }) {
   return (
     <header className="sticky top-0 z-20 flex min-h-[78px] flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-2.5 md:px-5">
@@ -30,19 +38,20 @@ export function WorkflowHeader({
           <span>&gt;</span>
           <span>canvas</span>
           <span>&gt;</span>
-          <span className="text-foreground/75">My workflow</span>
+          <span className="text-foreground/75">{workflowName}</span>
         </div>
         <div className="mt-1 flex items-center gap-2">
-          <h1 className="truncate text-base font-semibold text-foreground">My workflow</h1>
+          <h1 className="truncate text-base font-semibold text-foreground">{workflowName}</h1>
           <button
             type="button"
+            onClick={onRename}
             aria-label="Rename workflow"
             className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <Pencil className="size-3.5" />
           </button>
           <span className="mono rounded-full border border-border bg-muted px-2 py-0.5 text-[9px] text-muted-foreground">
-            v1.0.0
+            v{version}
           </span>
         </div>
       </div>
@@ -55,24 +64,22 @@ export function WorkflowHeader({
         >
           Editor
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 gap-1 border border-border bg-background px-3 text-foreground shadow-none hover:bg-accent"
-            >
-              Publish <ChevronDown className="size-3" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            className="border-border bg-popover text-popover-foreground"
-          >
-            <DropdownMenuItem onClick={onPublish}>Publish v1.0.0</DropdownMenuItem>
-            <DropdownMenuItem>Publish as new version</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onPublish}
+          className="h-8 gap-1.5 border border-border bg-background px-3 text-foreground shadow-none hover:bg-accent"
+        >
+          <Send className="size-3.5" /> Publish
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onDelete}
+          className="h-8 gap-1.5 border border-destructive/30 bg-background px-3 text-destructive shadow-none hover:bg-destructive/10 hover:text-destructive"
+        >
+          <Trash2 className="size-3.5" /> Delete
+        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -91,7 +98,9 @@ export function WorkflowHeader({
             <DropdownMenuItem>Duplicate workflow</DropdownMenuItem>
             <DropdownMenuItem>Export JSON</DropdownMenuItem>
             <DropdownMenuSeparator className="bg-border" />
-            <DropdownMenuItem className="text-destructive">Delete workflow</DropdownMenuItem>
+            <DropdownMenuItem onClick={onDelete} className="text-destructive">
+              Delete workflow
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <span className="mx-0.5 hidden h-6 w-px bg-border xl:block" />

@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { Check, Plus } from "lucide-react";
+import { AlertCircle, Check, Plus, Trash2 } from "lucide-react";
 import { useContext } from "react";
 
 import { cn } from "@/lib/utils";
@@ -53,20 +53,43 @@ export function WorkflowNodeCard({ id, data, selected }: NodeProps<WorkflowNode>
         </span>
       </div>
       <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
-        <span className="flex items-center gap-1 text-[9px] font-medium text-success">
-          <Check className="size-3" /> Configured
-        </span>
-        <button
-          type="button"
-          className="nodrag nopan grid size-6 place-items-center rounded border border-primary/30 bg-primary/8 text-primary hover:border-primary/55 hover:bg-primary/12"
-          aria-label={`Add node after ${data.providerLabel}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            actions.addNextNode(id);
-          }}
+        <span
+          className={cn(
+            "flex items-center gap-1 text-[9px] font-medium",
+            data.configurationStatus === "configured" ? "text-success" : "text-amber-600",
+          )}
         >
-          <Plus className="size-3.5" />
-        </button>
+          {data.configurationStatus === "configured" ? (
+            <Check className="size-3" />
+          ) : (
+            <AlertCircle className="size-3" />
+          )}
+          {data.configurationStatus === "configured" ? "Configured" : "Needs configuration"}
+        </span>
+        <span className="flex items-center gap-1">
+          <button
+            type="button"
+            className="nodrag nopan grid size-6 place-items-center rounded border border-border text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+            aria-label={`Delete ${data.providerLabel}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              actions.deleteNode(id);
+            }}
+          >
+            <Trash2 className="size-3" />
+          </button>
+          <button
+            type="button"
+            className="nodrag nopan grid size-6 place-items-center rounded border border-primary/30 bg-primary/8 text-primary hover:border-primary/55 hover:bg-primary/12"
+            aria-label={`Add node after ${data.providerLabel}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              actions.addNextNode(id);
+            }}
+          >
+            <Plus className="size-3.5" />
+          </button>
+        </span>
       </div>
       <Handle
         id="output"
