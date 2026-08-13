@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @source "../src";
+@import "@xyflow/react/dist/style.css";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
@@ -124,9 +125,11 @@
     color-mix(in oklab, var(--primary) 22%, transparent),
     color-mix(in oklab, var(--info) 12%, transparent)
   );
-  --shadow-panel: 0 1px 0 0 color-mix(in oklab, white 6%, transparent) inset,
+  --shadow-panel:
+    0 1px 0 0 color-mix(in oklab, white 6%, transparent) inset,
     0 18px 40px -24px oklch(0.1 0.02 250 / 0.9);
-  --shadow-glow: 0 0 0 1px color-mix(in oklab, var(--primary) 35%, transparent),
+  --shadow-glow:
+    0 0 0 1px color-mix(in oklab, var(--primary) 35%, transparent),
     0 12px 40px -18px color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
