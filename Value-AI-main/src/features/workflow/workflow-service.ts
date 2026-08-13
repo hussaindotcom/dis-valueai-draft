@@ -18,7 +18,7 @@ export const workflowService = {
   endpoint: workflowApiUrl ?? null,
   async save(payload: WorkflowPayload) {
     const response = await request(
-      `/workflows/${encodeURIComponent(payload.workflowId)}`,
+      `/workflows/${encodeURIComponent(payload.workflow.id)}`,
       "PUT",
       payload,
     );
@@ -28,7 +28,7 @@ export const workflowService = {
   },
   async run(payload: WorkflowPayload) {
     const response = await request(
-      `/workflows/${encodeURIComponent(payload.workflowId)}/runs`,
+      `/workflows/${encodeURIComponent(payload.workflow.id)}/runs`,
       "POST",
       payload,
     );

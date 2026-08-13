@@ -8,28 +8,95 @@ export type WorkflowPlane =
   | "Security Plane"
   | "Observability Plane";
 
-export type WorkflowExecutionState = "idle" | "queued" | "running" | "succeeded" | "failed";
+export type ParameterType =
+  | "text"
+  | "url"
+  | "number"
+  | "select"
+  | "multi-select"
+  | "boolean"
+  | "textarea"
+  | "credential-reference"
+  | "secret-reference"
+  | "branch"
+  | "repository"
+  | "environment"
+  | "region"
+  | "namespace"
+  | "key-value";
 
-export type WorkflowNodeConfiguration = Record<string, string | number | boolean | null>;
+export type ParameterOption = { label: string; value: string };
 
-export type WorkflowNodeData = {
+export type ParameterDefinition = {
+  id: string;
   label: string;
-  technicalType: string;
-  category: string;
+  type: ParameterType;
+  required?: boolean;
+  description?: string;
+  placeholder?: string;
+  defaultValue?: WorkflowConfigurationValue;
+  options?: ParameterOption[];
+  icon: string;
+};
+
+export type WorkflowConfigurationValue =
+  string | number | boolean | string[] | Record<string, string> | null;
+
+export type WorkflowNodeConfiguration = Record<string, WorkflowConfigurationValue>;
+
+export type ProviderNodeDefinition = {
+  id: string;
+  label: string;
+  categoryId: string;
+  categoryLabel: string;
   plane: WorkflowPlane;
   description: string;
   icon: string;
+  logoPath?: string;
+  logoUrl?: string;
   keywords: string[];
-  configuration: WorkflowNodeConfiguration;
-  requiredConfiguration: string[];
-  credentialsRef?: string;
+  nodeType: string;
+  parameters: ParameterDefinition[];
   inputs: string[];
   outputs: string[];
-  executionState: WorkflowExecutionState;
-  officialLogoPath?: string;
 };
 
-export type WorkflowNode = Node<WorkflowNodeData, "workflow">;
+export type OrchestratorCategoryDefinition = {
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+  keywords: string[];
+  plane: WorkflowPlane;
+  providers: ProviderNodeDefinition[];
+};
+
+export type CatalogBranch = {
+  id: string;
+  label: string;
+  icon?: string;
+  children?: CatalogBranch[];
+  categories?: OrchestratorCategoryDefinition[];
+};
+
+export type WorkflowNodeData = {
+  providerId: string;
+  providerLabel: string;
+  categoryId: string;
+  categoryLabel: string;
+  nodeType: string;
+  plane: WorkflowPlane;
+  description: string;
+  icon: string;
+  logoPath?: string;
+  logoUrl?: string;
+  config: WorkflowNodeConfiguration;
+  configurationStatus: "configured";
+  inputs: string[];
+  outputs: string[];
+};
+
+export type WorkflowNode = Node<WorkflowNodeData, "configuredWorkflowNode">;
 export type WorkflowEdge = Edge;
 
 export type WorkflowDefinition = {
@@ -38,15 +105,18 @@ export type WorkflowDefinition = {
   version: string;
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
+  hasUnsavedDraft: boolean;
 };
 
 export type SerializedWorkflowNode = {
   id: string;
-  type: string;
+  providerId: string;
+  providerType: string;
   label: string;
   category: string;
-  plane: WorkflowPlane;
-  configuration: WorkflowNodeConfiguration;
+  categoryLabel: string;
+  configurationStatus: "configured";
+  config: WorkflowNodeConfiguration;
   position: { x: number; y: number };
 };
 
@@ -59,32 +129,29 @@ export type SerializedWorkflowEdge = {
 };
 
 export type WorkflowPayload = {
-  workflowId: string;
-  name: string;
-  version: string;
-  nodes: SerializedWorkflowNode[];
-  edges: SerializedWorkflowEdge[];
+  workflow: {
+    id: string;
+    name: string;
+    version: string;
+    nodes: SerializedWorkflowNode[];
+    edges: SerializedWorkflowEdge[];
+  };
 };
 
-export type CatalogNode = Omit<
-  WorkflowNodeData,
-  "configuration" | "executionState" | "inputs" | "outputs"
-> & {
-  inputs?: string[];
-  outputs?: string[];
-  defaultConfiguration?: WorkflowNodeConfiguration;
+export type DraftConfiguration = {
+  mode: "create" | "edit";
+  providerId: string;
+  values: WorkflowNodeConfiguration;
+  editingNodeId?: string;
 };
 
-export type CatalogBranch = {
-  id: string;
-  label: string;
-  icon?: string;
-  children?: CatalogBranch[];
-  nodes?: CatalogNode[];
+export type WorkflowValidationIssue = {
+  message: string;
+  nodeId?: string;
 };
 
 export type WorkflowValidationResult = {
   valid: boolean;
-  errors: string[];
-  warnings: string[];
+  errors: WorkflowValidationIssue[];
+  warnings: WorkflowValidationIssue[];
 };

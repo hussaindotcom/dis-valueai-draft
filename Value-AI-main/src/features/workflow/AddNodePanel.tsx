@@ -5,47 +5,151 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { workflowCatalog } from "./catalog";
-import type { CatalogBranch, CatalogNode } from "./types";
+import { ProviderIcon } from "./ProviderIcon";
+import type {
+  CatalogBranch,
+  OrchestratorCategoryDefinition,
+  ProviderNodeDefinition,
+} from "./types";
 import { WorkflowIcon } from "./workflow-icons";
 
-function matchesNode(node: CatalogNode, query: string) {
-  const haystack = [
-    node.label,
-    node.technicalType,
-    node.category,
-    node.plane,
-    node.description,
-    ...node.keywords,
+function providerMatches(provider: ProviderNodeDefinition, query: string) {
+  return [
+    provider.label,
+    provider.id,
+    provider.nodeType,
+    provider.description,
+    provider.categoryLabel,
+    provider.plane,
+    ...provider.keywords,
   ]
     .join(" ")
-    .toLowerCase();
-  return haystack.includes(query);
+    .toLowerCase()
+    .includes(query);
+}
+
+function filterCategory(category: OrchestratorCategoryDefinition, query: string) {
+  if (!query) return category;
+  const categoryMatches = [
+    category.label,
+    category.id,
+    category.description,
+    category.plane,
+    ...category.keywords,
+  ]
+    .join(" ")
+    .toLowerCase()
+    .includes(query);
+  const providers = categoryMatches
+    ? category.providers
+    : category.providers.filter((provider) => providerMatches(provider, query));
+  return providers.length ? { ...category, providers } : null;
 }
 
 function filterBranch(branch: CatalogBranch, query: string): CatalogBranch | null {
   if (!query) return branch;
-  const nodes = branch.nodes?.filter((node) => matchesNode(node, query));
+  const categories = branch.categories
+    ?.map((category) => filterCategory(category, query))
+    .filter((category): category is OrchestratorCategoryDefinition => category !== null);
   const children = branch.children
     ?.map((child) => filterBranch(child, query))
     .filter((child): child is CatalogBranch => child !== null);
-  if (!nodes?.length && !children?.length) return null;
+  if (!categories?.length && !children?.length) return null;
   return {
     ...branch,
-    ...(nodes?.length ? { nodes } : {}),
+    ...(categories?.length ? { categories } : {}),
     ...(children?.length ? { children } : {}),
   };
+}
+
+function ProviderOption({
+  provider,
+  onSelect,
+}: {
+  provider: ProviderNodeDefinition;
+  onSelect: (provider: ProviderNodeDefinition) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(provider)}
+      className="group flex w-full items-center gap-2.5 border-b border-[#272d35] py-2.5 pl-9 pr-3 text-left hover:bg-[#222831]"
+    >
+      <span className="grid size-7 shrink-0 place-items-center rounded border border-[#343c48] bg-[#252b34] text-[#d7e0ea] group-hover:border-[#527aa6]">
+        <ProviderIcon
+          icon={provider.icon}
+          logoPath={provider.logoPath}
+          logoUrl={provider.logoUrl}
+          label={provider.label}
+          className="size-3.5 object-contain"
+        />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-[11px] font-medium text-[#e2e7ed]">
+          {provider.label}
+        </span>
+        <span className="mono block truncate text-[9px] text-[#737f8f]">{provider.id}</span>
+      </span>
+    </button>
+  );
+}
+
+function CatalogCategory({
+  category,
+  forceOpen,
+  onSelect,
+}: {
+  category: OrchestratorCategoryDefinition;
+  forceOpen: boolean;
+  onSelect: (provider: ProviderNodeDefinition) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const expanded = forceOpen || open;
+  return (
+    <div className="border-b border-[#2b3038]">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-[#20252d]"
+      >
+        {expanded ? (
+          <ChevronDown className="size-3.5 shrink-0 text-[#7d8897]" />
+        ) : (
+          <ChevronRight className="size-3.5 shrink-0 text-[#7d8897]" />
+        )}
+        <span className="grid size-6 shrink-0 place-items-center rounded border border-[#343c48] bg-[#222831] text-[#78a7d8]">
+          <WorkflowIcon name={category.icon} className="size-3.5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[11px] font-medium text-[#dce2e9]">
+            {category.label}
+          </span>
+          <span className="text-[9px] text-[#6f7a89]">
+            {category.providers.length} provider{category.providers.length === 1 ? "" : "s"}
+          </span>
+        </span>
+      </button>
+      {expanded ? (
+        <div className="border-t border-[#272d35] bg-[#14181e]">
+          {category.providers.map((provider) => (
+            <ProviderOption key={provider.id} provider={provider} onSelect={onSelect} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function CatalogSection({
   branch,
   depth,
   forceOpen,
-  onAdd,
+  onSelect,
 }: {
   branch: CatalogBranch;
   depth: number;
   forceOpen: boolean;
-  onAdd: (item: CatalogNode) => void;
+  onSelect: (provider: ProviderNodeDefinition) => void;
 }) {
   const [open, setOpen] = useState(true);
   const expanded = forceOpen || open;
@@ -71,33 +175,16 @@ function CatalogSection({
               branch={child}
               depth={depth + 1}
               forceOpen={forceOpen}
-              onAdd={onAdd}
+              onSelect={onSelect}
             />
           ))}
-          {branch.nodes?.map((node) => (
-            <button
-              key={node.technicalType}
-              type="button"
-              draggable
-              onDragStart={(event) => {
-                event.dataTransfer.setData("application/value-ai-node", node.technicalType);
-                event.dataTransfer.effectAllowed = "move";
-              }}
-              onClick={() => onAdd(node)}
-              className="group flex w-full items-center gap-2.5 border-b border-[#272d35] px-3 py-2.5 text-left hover:bg-[#222831]"
-            >
-              <span className="grid size-7 shrink-0 place-items-center rounded border border-[#343c48] bg-[#252b34] text-[#82acd8] group-hover:border-[#527aa6]">
-                <WorkflowIcon name={node.icon} className="size-3.5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-[11px] font-medium text-[#e2e7ed]">
-                  {node.label}
-                </span>
-                <span className="mono block truncate text-[9px] text-[#737f8f]">
-                  {node.technicalType}
-                </span>
-              </span>
-            </button>
+          {branch.categories?.map((category) => (
+            <CatalogCategory
+              key={category.id}
+              category={category}
+              forceOpen={forceOpen}
+              onSelect={onSelect}
+            />
           ))}
         </div>
       ) : null}
@@ -106,10 +193,10 @@ function CatalogSection({
 }
 
 export function AddNodePanel({
-  onAdd,
+  onSelectProvider,
   onClose,
 }: {
-  onAdd: (item: CatalogNode) => void;
+  onSelectProvider: (provider: ProviderNodeDefinition) => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -123,11 +210,11 @@ export function AddNodePanel({
   );
 
   return (
-    <aside className="flex h-full min-h-0 w-[310px] shrink-0 flex-col border-l border-[#303640] bg-[#171b21]">
+    <aside className="flex h-full min-h-0 w-[340px] shrink-0 flex-col border-l border-[#303640] bg-[#171b21]">
       <div className="flex items-start border-b border-[#303640] px-4 py-3.5">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-[#f2f5f8]">Add Node</h2>
-          <p className="mt-0.5 text-[11px] text-[#7f8997]">Select a component to add to canvas</p>
+          <p className="mt-0.5 text-[11px] text-[#7f8997]">Select a provider to configure</p>
         </div>
         <button
           type="button"
@@ -144,7 +231,7 @@ export function AddNodePanel({
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search nodes..."
+            placeholder="Search categories or providers..."
             className="h-8 border-[#343b45] bg-[#11151a] pl-8 text-xs text-[#e8edf3] shadow-none placeholder:text-[#667181]"
           />
         </div>
@@ -157,11 +244,13 @@ export function AddNodePanel({
               branch={branch}
               depth={0}
               forceOpen={Boolean(normalizedQuery)}
-              onAdd={onAdd}
+              onSelect={onSelectProvider}
             />
           ))
         ) : (
-          <p className="px-4 py-8 text-center text-xs text-[#788392]">No nodes match “{query}”.</p>
+          <p className="px-4 py-8 text-center text-xs text-[#788392]">
+            No providers match “{query}”.
+          </p>
         )}
       </ScrollArea>
     </aside>

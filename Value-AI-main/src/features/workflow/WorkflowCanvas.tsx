@@ -11,41 +11,33 @@ import {
   useReactFlow,
   type Connection,
 } from "@xyflow/react";
-import { LocateFixed, Minus, MousePointer2, Plus, PanelRightOpen } from "lucide-react";
+import { LocateFixed, Minus, MousePointer2, PanelRightOpen, Plus } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Button } from "@/components/ui/button";
 import { AddNodePanel } from "./AddNodePanel";
-import { createWorkflowNodeData, workflowCatalog } from "./catalog";
+import { createConfiguredNodeData, findProvider } from "./catalog";
+import { defaultConfiguration } from "./parameter-utils";
+import { ProviderConfigurationPanel } from "./ProviderConfigurationPanel";
 import type {
-  CatalogBranch,
-  CatalogNode,
+  DraftConfiguration,
+  ProviderNodeDefinition,
   WorkflowDefinition,
   WorkflowEdge,
   WorkflowNode,
+  WorkflowNodeConfiguration,
 } from "./types";
 import { WorkflowHeader } from "./WorkflowHeader";
+import { WorkflowNodeActionsContext } from "./workflow-node-context";
 import { WorkflowNodeCard } from "./WorkflowNodeCard";
 import { workflowService } from "./workflow-service";
 import { serializeWorkflow, validateWorkflow } from "./workflow-utils";
 
 const workflowMeta = { id: "my-workflow", name: "My workflow", version: "1.0.0" } as const;
-const nodeTypes = { workflow: WorkflowNodeCard };
-
-function findCatalogNode(
-  branches: CatalogBranch[],
-  technicalType: string,
-): CatalogNode | undefined {
-  for (const branch of branches) {
-    const match = branch.nodes?.find((node) => node.technicalType === technicalType);
-    if (match) return match;
-    const nested = branch.children && findCatalogNode(branch.children, technicalType);
-    if (nested) return nested;
-  }
-  return undefined;
-}
+const nodeTypes = { configuredWorkflowNode: WorkflowNodeCard };
+const horizontalSpacing = 360;
 
 function CanvasControls() {
   const { fitView, zoomIn, zoomOut } = useReactFlow();
@@ -88,38 +80,177 @@ function CanvasControls() {
   );
 }
 
+function edgeDefinition(source: string, target: string): WorkflowEdge {
+  return {
+    id: `edge-${source}-to-${target}-${Date.now()}`,
+    source,
+    target,
+    sourceHandle: "output",
+    targetHandle: "input",
+    type: "smoothstep",
+    markerEnd: { type: MarkerType.ArrowClosed, color: "#6f99c5", width: 16, height: 16 },
+    style: { stroke: "#6f99c5", strokeWidth: 1.5 },
+  };
+}
+
 function WorkflowWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState<WorkflowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<WorkflowEdge>([]);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [draftConfiguration, setDraftConfiguration] = useState<DraftConfiguration | null>(null);
+  const [pendingConnectionSourceId, setPendingConnectionSourceId] = useState<string | null>(null);
   const nodeSequence = useRef(0);
   const canvasRef = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition } = useReactFlow<WorkflowNode, WorkflowEdge>();
 
   const definition = useCallback(
-    (): WorkflowDefinition => ({ ...workflowMeta, nodes, edges }),
-    [edges, nodes],
+    (): WorkflowDefinition => ({
+      ...workflowMeta,
+      nodes,
+      edges,
+      hasUnsavedDraft: draftConfiguration !== null,
+    }),
+    [draftConfiguration, edges, nodes],
   );
 
-  const addNode = useCallback(
-    (item: CatalogNode, position?: { x: number; y: number }) => {
-      const id = `node-${Date.now()}-${++nodeSequence.current}`;
+  const resetDraft = useCallback((keepConnection = false) => {
+    setDraftConfiguration(null);
+    setSelectedNodeId(null);
+    if (!keepConnection) setPendingConnectionSourceId(null);
+  }, []);
+
+  const closePanel = useCallback(() => {
+    resetDraft();
+    setPanelOpen(false);
+  }, [resetDraft]);
+
+  const selectProvider = useCallback((provider: ProviderNodeDefinition) => {
+    setDraftConfiguration({
+      mode: "create",
+      providerId: provider.id,
+      values: defaultConfiguration(provider),
+    });
+  }, []);
+
+  const editNode = useCallback(
+    (nodeId: string) => {
+      const node = nodes.find((item) => item.id === nodeId);
+      if (!node || !findProvider(node.data.providerId)) return;
+      setSelectedNodeId(nodeId);
+      setPendingConnectionSourceId(null);
+      setDraftConfiguration({
+        mode: "edit",
+        providerId: node.data.providerId,
+        editingNodeId: nodeId,
+        values: { ...node.data.config },
+      });
+      setPanelOpen(true);
+    },
+    [nodes],
+  );
+
+  const addNextNode = useCallback((nodeId: string) => {
+    setSelectedNodeId(nodeId);
+    setPendingConnectionSourceId(nodeId);
+    setDraftConfiguration(null);
+    setPanelOpen(true);
+  }, []);
+
+  const nodeActions = useMemo(() => ({ editNode, addNextNode }), [addNextNode, editNode]);
+
+  const findOpenPosition = useCallback(
+    (sourceId: string | null) => {
+      const source = sourceId ? nodes.find((node) => node.id === sourceId) : undefined;
+      if (source) {
+        const candidate = { x: source.position.x + horizontalSpacing, y: source.position.y };
+        while (
+          nodes.some(
+            (node) =>
+              Math.abs(node.position.x - candidate.x) < 280 &&
+              Math.abs(node.position.y - candidate.y) < 110,
+          )
+        ) {
+          candidate.y += 120;
+        }
+        return candidate;
+      }
       const rect = canvasRef.current?.getBoundingClientRect();
       const center = rect
         ? screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
         : { x: 320, y: 240 };
-      setNodes((current) => [
-        ...current,
-        {
-          id,
-          type: "workflow",
-          position: position ?? { x: center.x - 120, y: center.y - 35 },
-          data: createWorkflowNodeData(item),
-        },
-      ]);
-      toast.success(`${item.label} added`);
+      return { x: center.x - 128, y: center.y - 55 };
     },
-    [screenToFlowPosition, setNodes],
+    [nodes, screenToFlowPosition],
+  );
+
+  const saveConfiguredNode = useCallback(
+    (config: WorkflowNodeConfiguration) => {
+      if (!draftConfiguration) return;
+      const provider = findProvider(draftConfiguration.providerId);
+      if (!provider) {
+        toast.error("Provider definition could not be found.");
+        return;
+      }
+
+      if (draftConfiguration.mode === "edit" && draftConfiguration.editingNodeId) {
+        const editingNodeId = draftConfiguration.editingNodeId;
+        setNodes((current) =>
+          current.map((node) =>
+            node.id === editingNodeId
+              ? { ...node, data: createConfiguredNodeData(provider, config) }
+              : node,
+          ),
+        );
+        resetDraft();
+        toast.success(`${provider.label} configuration updated`);
+        return;
+      }
+
+      const id = `node-${provider.id}-${String(++nodeSequence.current).padStart(3, "0")}`;
+      const sourceId = pendingConnectionSourceId;
+      const newNode: WorkflowNode = {
+        id,
+        type: "configuredWorkflowNode",
+        position: findOpenPosition(sourceId),
+        data: createConfiguredNodeData(provider, config),
+      };
+      setNodes((current) => [...current, newNode]);
+      if (sourceId && nodes.some((node) => node.id === sourceId)) {
+        setEdges((current) => addEdge(edgeDefinition(sourceId, id), current));
+      }
+      resetDraft();
+      setSelectedNodeId(id);
+      toast.success(`${provider.label} added`, {
+        description: sourceId
+          ? "Node configured and connected to the workflow."
+          : "Configured node added to the canvas.",
+      });
+    },
+    [
+      draftConfiguration,
+      findOpenPosition,
+      nodes,
+      pendingConnectionSourceId,
+      resetDraft,
+      setEdges,
+      setNodes,
+    ],
+  );
+
+  const deleteNode = useCallback(
+    (nodeId: string) => {
+      const node = nodes.find((item) => item.id === nodeId);
+      if (!node || !window.confirm(`Delete ${node.data.providerLabel} and its connected edges?`))
+        return;
+      setNodes((current) => current.filter((item) => item.id !== nodeId));
+      setEdges((current) =>
+        current.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
+      );
+      resetDraft();
+      toast.success(`${node.data.providerLabel} deleted`);
+    },
+    [nodes, resetDraft, setEdges, setNodes],
   );
 
   const onConnect = useCallback(
@@ -146,16 +277,7 @@ function WorkflowWorkspace() {
         return;
       }
       setEdges((current) =>
-        addEdge(
-          {
-            ...connection,
-            id: `edge-${connection.source}-${connection.target}-${Date.now()}`,
-            type: "smoothstep",
-            markerEnd: { type: MarkerType.ArrowClosed, color: "#6f99c5", width: 16, height: 16 },
-            style: { stroke: "#6f99c5", strokeWidth: 1.5 },
-          },
-          current,
-        ),
+        addEdge(edgeDefinition(connection.source!, connection.target!), current),
       );
     },
     [edges, nodes, setEdges],
@@ -164,18 +286,24 @@ function WorkflowWorkspace() {
   const validate = useCallback(() => {
     const result = validateWorkflow(definition());
     if (!result.valid) {
-      toast.error("Workflow validation failed", { description: result.errors.join(" ") });
+      const firstIssue = result.errors[0];
+      toast.error("Workflow validation failed", {
+        description: result.errors.map((issue) => issue.message).join(" "),
+      });
+      if (firstIssue?.nodeId) editNode(firstIssue.nodeId);
       return result;
     }
     toast.success("Workflow is valid", {
       description: result.warnings.length
-        ? result.warnings.join(" ")
+        ? result.warnings.map((issue) => issue.message).join(" ")
         : `${nodes.length} nodes · ${edges.length} relationships`,
     });
     return result;
-  }, [definition, edges.length, nodes.length]);
+  }, [definition, edges.length, editNode, nodes.length]);
 
   const save = useCallback(async () => {
+    const validation = validate();
+    if (!validation.valid) return;
     try {
       const result = await workflowService.save(serializeWorkflow(definition()));
       toast.success("Workflow saved", {
@@ -189,16 +317,16 @@ function WorkflowWorkspace() {
         description: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  }, [definition]);
+  }, [definition, validate]);
 
   const run = useCallback(async () => {
-    const result = validate();
-    if (!result.valid) return;
+    const validation = validate();
+    if (!validation.valid) return;
     const payload = serializeWorkflow(definition());
     try {
       await workflowService.run(payload);
       toast.success("Workflow run submitted", {
-        description: `${payload.nodes.length} nodes · ${payload.edges.length} relationships`,
+        description: `${payload.workflow.nodes.length} nodes · ${payload.workflow.edges.length} relationships`,
       });
     } catch (error) {
       toast.error("Run not submitted", {
@@ -207,16 +335,9 @@ function WorkflowWorkspace() {
     }
   }, [definition, validate]);
 
-  const onDrop = useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      const technicalType = event.dataTransfer.getData("application/value-ai-node");
-      const item = findCatalogNode(workflowCatalog, technicalType);
-      if (!item) return;
-      addNode(item, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
-    },
-    [addNode, screenToFlowPosition],
-  );
+  const activeProvider = draftConfiguration
+    ? findProvider(draftConfiguration.providerId)
+    : undefined;
 
   return (
     <AppShell
@@ -235,37 +356,45 @@ function WorkflowWorkspace() {
       hideFooter
     >
       <div className="flex min-h-0 min-w-0 flex-1">
-        <section
-          ref={canvasRef}
-          className="relative min-w-0 flex-1 bg-[#11151a]"
-          onDrop={onDrop}
-          onDragOver={(event) => {
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "move";
-          }}
-        >
-          <ReactFlow<WorkflowNode, WorkflowEdge>
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            deleteKeyCode={["Backspace", "Delete"]}
-            selectionMode={SelectionMode.Partial}
-            panOnScroll
-            fitView
-            colorMode="dark"
-            defaultEdgeOptions={{ type: "smoothstep", markerEnd: { type: MarkerType.ArrowClosed } }}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#343a43" />
-          </ReactFlow>
+        <section ref={canvasRef} className="relative min-w-0 flex-1 bg-[#11151a]">
+          <WorkflowNodeActionsContext.Provider value={nodeActions}>
+            <ReactFlow<WorkflowNode, WorkflowEdge>
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              onNodeClick={(_, node) => editNode(node.id)}
+              onSelectionChange={({ nodes: selectedNodes }) =>
+                setSelectedNodeId(selectedNodes[0]?.id ?? null)
+              }
+              onBeforeDelete={async ({ nodes: nodesToDelete }) =>
+                nodesToDelete.length === 0 ||
+                window.confirm("Delete the selected node and its connected edges?")
+              }
+              deleteKeyCode={["Backspace", "Delete"]}
+              selectionMode={SelectionMode.Partial}
+              panOnScroll
+              fitView
+              colorMode="dark"
+              defaultEdgeOptions={{
+                type: "smoothstep",
+                markerEnd: { type: MarkerType.ArrowClosed },
+              }}
+              proOptions={{ hideAttribution: true }}
+            >
+              <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#343a43" />
+            </ReactFlow>
+          </WorkflowNodeActionsContext.Provider>
 
           {nodes.length === 0 ? (
             <button
               type="button"
-              onClick={() => setPanelOpen(true)}
+              onClick={() => {
+                resetDraft();
+                setPanelOpen(true);
+              }}
               className="absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded border border-[#39414c] bg-[#1a1f26] px-4 py-3 text-xs text-[#cbd2db] shadow-sm hover:border-[#53779d] hover:bg-[#20262e]"
             >
               <span className="grid size-6 place-items-center rounded border border-[#496b8e] bg-[#213246] text-[#83b3e4]">
@@ -280,15 +409,33 @@ function WorkflowWorkspace() {
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => setPanelOpen(true)}
+              onClick={() => {
+                resetDraft();
+                setPanelOpen(true);
+              }}
               className="absolute right-4 top-4 z-10 gap-1.5 border-[#3b4653] bg-[#1b2027] text-[#cbd3dc] shadow-none hover:bg-[#272d35]"
             >
               <PanelRightOpen className="size-3.5" /> Add Node
             </Button>
           ) : null}
         </section>
-        {panelOpen ? (
-          <AddNodePanel onAdd={(item) => addNode(item)} onClose={() => setPanelOpen(false)} />
+
+        {panelOpen && draftConfiguration && activeProvider ? (
+          <ProviderConfigurationPanel
+            key={`${draftConfiguration.mode}-${draftConfiguration.editingNodeId ?? activeProvider.id}`}
+            provider={activeProvider}
+            initialValues={draftConfiguration.values}
+            editing={draftConfiguration.mode === "edit"}
+            onBack={() => resetDraft(true)}
+            onCancel={() => resetDraft()}
+            onClose={closePanel}
+            onSubmit={saveConfiguredNode}
+            {...(draftConfiguration.mode === "edit" && draftConfiguration.editingNodeId
+              ? { onDelete: () => deleteNode(draftConfiguration.editingNodeId!) }
+              : {})}
+          />
+        ) : panelOpen ? (
+          <AddNodePanel onSelectProvider={selectProvider} onClose={closePanel} />
         ) : null}
       </div>
     </AppShell>
