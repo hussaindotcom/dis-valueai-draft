@@ -68,6 +68,26 @@ const providerIcons: Record<string, IconType> = {
   servicenow: FaCloud,
 };
 
+const providerColors: Record<string, string> = {
+  argocd: "#ef7b4d",
+  aws: "#f59e0b",
+  azure: "#168ddd",
+  bitbucket: "#2684ff",
+  datadog: "#632ca6",
+  github: "#181717",
+  github_actions: "#2088ff",
+  gitlab: "#fc6d26",
+  google_cloud: "#4285f4",
+  grafana: "#f46800",
+  jenkins: "#d33833",
+  jira: "#0052cc",
+  kubernetes: "#326ce5",
+  openshift: "#ee0000",
+  prometheus: "#e6522c",
+  sonarqube: "#4e9bcd",
+  trivy: "#1904da",
+};
+
 export function ProviderIcon({
   icon,
   logoPath,
@@ -84,6 +104,13 @@ export function ProviderIcon({
   const imageSource = logoPath ?? logoUrl;
   if (imageSource) return <img src={imageSource} alt={`${label} logo`} className={className} />;
   const Icon = providerIcons[icon];
-  if (Icon) return <Icon className={className} aria-label={`${label} logo`} />;
+  if (Icon)
+    return (
+      <Icon
+        className={className}
+        style={{ color: providerColors[icon] ?? "#2563eb" }}
+        aria-label={`${label} logo`}
+      />
+    );
   return <WorkflowIcon name="Boxes" className={className} />;
 }

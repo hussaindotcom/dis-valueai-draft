@@ -5,16 +5,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-all duration-300 ease-out focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
-        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
+        default:
+          "border border-white/25 bg-primary/90 text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_5px_14px_rgba(30,41,59,.12)] backdrop-blur-md hover:bg-primary/90",
+        destructive:
+          "border border-white/25 bg-destructive/85 text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.2)] backdrop-blur-md hover:bg-destructive/85",
         outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+          "border border-white/60 bg-white/28 shadow-[inset_0_1px_0_rgba(255,255,255,.72),0_4px_12px_rgba(30,41,59,.07)] backdrop-blur-md hover:bg-white/38 hover:text-accent-foreground",
+        secondary:
+          "border border-white/45 bg-secondary/65 text-secondary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.5)] backdrop-blur-md hover:bg-secondary/75",
+        ghost: "bg-white/0 backdrop-blur-sm hover:bg-white/25 hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

@@ -24,8 +24,13 @@ export function ProviderConfigurationPanel({
   onClose: () => void;
 }) {
   return (
-    <aside className="flex h-full min-h-0 w-[340px] shrink-0 flex-col border-l border-border bg-surface">
-      <div className="border-b border-border px-4 py-3">
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${provider.label} configuration`}
+      className="configuration-glass flex max-h-[min(760px,calc(100vh-7rem))] w-[min(620px,calc(100vw-2rem))] min-h-0 flex-col overflow-hidden rounded-3xl"
+    >
+      <div className="border-b border-white/45 px-5 py-4">
         <div className="mb-3 flex items-center justify-between">
           <button
             type="button"
@@ -44,7 +49,7 @@ export function ProviderConfigurationPanel({
           </button>
         </div>
         <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded border border-border bg-muted text-foreground">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/60 bg-white/35 text-foreground shadow-[inset_0_1px_0_white,0_8px_20px_rgba(15,23,42,.08)]">
             <ProviderIcon
               icon={provider.icon}
               logoPath={provider.logoPath}
@@ -72,6 +77,6 @@ export function ProviderConfigurationPanel({
         {...(initialValues ? { initialValues } : {})}
         {...(onDelete ? { onDelete } : {})}
       />
-    </aside>
+    </section>
   );
 }

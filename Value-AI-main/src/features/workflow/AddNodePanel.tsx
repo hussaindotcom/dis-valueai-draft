@@ -73,9 +73,9 @@ function ProviderOption({
     <button
       type="button"
       onClick={() => onSelect(provider)}
-      className="group flex w-full items-center gap-2.5 border-b border-border py-2.5 pl-9 pr-3 text-left hover:bg-accent"
+      className="glass-option group mx-2 my-1 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-xl border border-white/45 py-2.5 pl-7 pr-3 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-white/80 hover:bg-white/40"
     >
-      <span className="grid size-7 shrink-0 place-items-center rounded border border-border bg-surface-raised text-foreground group-hover:border-primary/45">
+      <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-white/60 bg-white/35 text-foreground shadow-[inset_0_1px_0_white,0_4px_10px_rgba(15,23,42,.07)] group-hover:border-white/90">
         <ProviderIcon
           icon={provider.icon}
           logoPath={provider.logoPath}
@@ -106,18 +106,18 @@ function CatalogCategory({
   const [open, setOpen] = useState(false);
   const expanded = forceOpen || open;
   return (
-    <div className="border-b border-border">
+    <div className="mx-2 my-1 overflow-hidden rounded-2xl border border-white/45 bg-white/16 shadow-[inset_0_1px_0_rgba(255,255,255,.7),0_8px_20px_rgba(30,41,59,.07)]">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-accent"
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-all duration-300 hover:bg-white/35"
       >
         {expanded ? (
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         ) : (
           <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
         )}
-        <span className="grid size-6 shrink-0 place-items-center rounded border border-border bg-muted text-primary">
+        <span className="grid size-6 shrink-0 place-items-center rounded-lg border border-white/55 bg-white/30 text-primary shadow-inner">
           <WorkflowIcon name={category.icon} className="size-3.5" />
         </span>
         <span className="min-w-0 flex-1">
@@ -129,13 +129,13 @@ function CatalogCategory({
           </span>
         </span>
       </button>
-      {expanded ? (
-        <div className="border-t border-border bg-background/70">
+      <div className={cn("smooth-collapse", expanded && "smooth-collapse--open")}>
+        <div className="min-h-0 border-t border-white/40 bg-white/12">
           {category.providers.map((provider) => (
             <ProviderOption key={provider.id} provider={provider} onSelect={onSelect} />
           ))}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }
@@ -154,12 +154,12 @@ function CatalogSection({
   const [open, setOpen] = useState(true);
   const expanded = forceOpen || open;
   return (
-    <div>
+    <div className={cn(depth === 0 && "py-1")}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "flex w-full items-center gap-2 border-b border-border px-3 py-2.5 text-left text-[11px] font-semibold tracking-wide text-foreground/80 hover:bg-accent",
+          "mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-xl border border-transparent px-3 py-2.5 text-left text-[11px] font-semibold tracking-wide text-foreground/80 transition-all duration-300 hover:border-white/45 hover:bg-white/30",
           depth === 0 && "text-[10px] tracking-[0.16em] text-muted-foreground",
         )}
       >
@@ -167,8 +167,8 @@ function CatalogSection({
         <WorkflowIcon name={branch.icon} className="size-3.5 text-primary" />
         {branch.label}
       </button>
-      {expanded ? (
-        <div className={cn(depth > 0 && "ml-3 border-l border-border")}>
+      <div className={cn("smooth-collapse", expanded && "smooth-collapse--open")}>
+        <div className={cn("min-h-0", depth > 0 && "ml-3 border-l border-white/45")}>
           {branch.children?.map((child) => (
             <CatalogSection
               key={child.id}
@@ -187,7 +187,7 @@ function CatalogSection({
             />
           ))}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }
@@ -210,8 +210,8 @@ export function AddNodePanel({
   );
 
   return (
-    <aside className="flex h-full min-h-0 w-[340px] shrink-0 flex-col border-l border-border bg-surface">
-      <div className="flex items-start border-b border-border px-4 py-3.5">
+    <aside className="side-panel-glass absolute bottom-4 right-4 top-4 z-20 flex min-h-0 w-[340px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-white/55">
+      <div className="flex items-start border-b border-white/45 px-4 py-3.5">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-foreground">Add Node</h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -227,14 +227,14 @@ export function AddNodePanel({
           <X className="size-4" />
         </button>
       </div>
-      <div className="border-b border-border p-3">
+      <div className="border-b border-white/45 p-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search categories or providers..."
-            className="h-8 border-border bg-background pl-8 text-xs text-foreground shadow-none placeholder:text-muted-foreground"
+            className="h-8 rounded-xl border-white/55 bg-white/30 pl-8 text-xs text-foreground shadow-[inset_0_1px_0_white] backdrop-blur-md placeholder:text-muted-foreground"
           />
         </div>
       </div>

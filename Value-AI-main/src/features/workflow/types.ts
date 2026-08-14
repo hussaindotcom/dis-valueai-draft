@@ -94,6 +94,12 @@ export type WorkflowNodeData = {
   configurationStatus: "configured" | "unconfigured";
   inputs: string[];
   outputs: string[];
+  /** Canvas-only presentation state, derived from the current edge list. */
+  isConnected?: boolean;
+  /** True only after this node has handed its tracer into an outgoing edge. */
+  hasOutgoingConnection?: boolean;
+  /** Brief canvas-only state while the perimeter glow hands off to a new edge. */
+  isTransferringGlow?: boolean;
 };
 
 export type WorkflowNode = Node<WorkflowNodeData, "configuredWorkflowNode">;
