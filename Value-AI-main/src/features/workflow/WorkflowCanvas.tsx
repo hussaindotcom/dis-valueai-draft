@@ -12,7 +12,8 @@ import {
   type Connection,
 } from "@xyflow/react";
 import { LocateFixed, Minus, MousePointer2, PanelRightOpen, Plus } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
@@ -88,8 +89,9 @@ function edgeDefinition(source: string, target: string): WorkflowEdge {
     sourceHandle: "output",
     targetHandle: "input",
     type: "smoothstep",
-    markerEnd: { type: MarkerType.ArrowClosed, color: "#6f99c5", width: 16, height: 16 },
-    style: { stroke: "#6f99c5", strokeWidth: 1.5 },
+    className: "workflow-edge--pending",
+    markerEnd: { type: MarkerType.ArrowClosed, color: "#d7a625", width: 16, height: 16 },
+    style: { stroke: "#d7a625", strokeWidth: 2 },
   };
 }
 
@@ -102,9 +104,47 @@ function WorkflowWorkspace() {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [draftConfiguration, setDraftConfiguration] = useState<DraftConfiguration | null>(null);
   const [pendingConnectionSourceId, setPendingConnectionSourceId] = useState<string | null>(null);
+  const [glowTransferNodeIds, setGlowTransferNodeIds] = useState<Set<string>>(() => new Set());
   const nodeSequence = useRef(0);
+  const glowTransferTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const workflowClipboardRef = useRef<{ nodes: WorkflowNode[]; edges: WorkflowEdge[] } | null>(
+    null,
+  );
   const canvasRef = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition } = useReactFlow<WorkflowNode, WorkflowEdge>();
+
+  const triggerGlowTransfer = useCallback((sourceId: string) => {
+    const currentTimer = glowTransferTimers.current.get(sourceId);
+    if (currentTimer) clearTimeout(currentTimer);
+
+    // Remove and re-add on the next frame so reconnecting restarts the handoff animation.
+    setGlowTransferNodeIds((current) => {
+      const next = new Set(current);
+      next.delete(sourceId);
+      return next;
+    });
+    requestAnimationFrame(() => {
+      setGlowTransferNodeIds((current) => new Set(current).add(sourceId));
+    });
+
+    const timer = setTimeout(() => {
+      setGlowTransferNodeIds((current) => {
+        const next = new Set(current);
+        next.delete(sourceId);
+        return next;
+      });
+      glowTransferTimers.current.delete(sourceId);
+    }, 1550);
+    glowTransferTimers.current.set(sourceId, timer);
+  }, []);
+
+  useEffect(
+    () => () => {
+      glowTransferTimers.current.forEach((timer) => clearTimeout(timer));
+      glowTransferTimers.current.clear();
+    },
+    [],
+  );
 
   const definition = useCallback(
     (): WorkflowDefinition => ({
@@ -194,6 +234,7 @@ function WorkflowWorkspace() {
       setNodes((current) => [...current, newNode]);
       if (sourceId && nodes.some((node) => node.id === sourceId)) {
         setEdges((current) => addEdge(edgeDefinition(sourceId, id), current));
+        triggerGlowTransfer(sourceId);
       }
       setDraftConfiguration(null);
       setPendingConnectionSourceId(null);
@@ -203,7 +244,7 @@ function WorkflowWorkspace() {
         description: "Click the node when you are ready to configure its parameters.",
       });
     },
-    [findOpenPosition, nodes, pendingConnectionSourceId, setEdges, setNodes],
+    [findOpenPosition, nodes, pendingConnectionSourceId, setEdges, setNodes, triggerGlowTransfer],
   );
 
   const saveConfiguredNode = useCallback(
@@ -240,6 +281,7 @@ function WorkflowWorkspace() {
       setNodes((current) => [...current, newNode]);
       if (sourceId && nodes.some((node) => node.id === sourceId)) {
         setEdges((current) => addEdge(edgeDefinition(sourceId, id), current));
+        triggerGlowTransfer(sourceId);
       }
       resetDraft();
       setSelectedNodeId(id);
@@ -257,6 +299,7 @@ function WorkflowWorkspace() {
       resetDraft,
       setEdges,
       setNodes,
+      triggerGlowTransfer,
     ],
   );
 
@@ -306,8 +349,9 @@ function WorkflowWorkspace() {
       setEdges((current) =>
         addEdge(edgeDefinition(connection.source!, connection.target!), current),
       );
+      triggerGlowTransfer(connection.source);
     },
-    [edges, nodes, setEdges],
+    [edges, nodes, setEdges, triggerGlowTransfer],
   );
 
   const validate = useCallback(() => {
@@ -336,8 +380,8 @@ function WorkflowWorkspace() {
       toast.success("Workflow saved", {
         description:
           result.mode === "api"
-            ? "Saved to the workflow API."
-            : "Saved locally until a workflow API is configured.",
+            ? "Saved to the workflow API and added to Templates."
+            : "Saved locally and added to Templates by workflow plane.",
       });
     } catch (error) {
       toast.error("Unable to save workflow", {
@@ -345,6 +389,93 @@ function WorkflowWorkspace() {
       });
     }
   }, [definition, validate]);
+
+  const exportWorkflow = useCallback(() => {
+    const payload = serializeWorkflow(definition());
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const safeName = workflowName
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    link.href = url;
+    link.download = `${safeName || "workflow"}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success("Workflow JSON exported", {
+      description: "The current canvas was downloaded without changing saved templates.",
+    });
+  }, [definition, workflowName]);
+
+  const duplicateWorkflow = useCallback(() => {
+    if (!nodes.length) {
+      toast.error("Add at least one node before duplicating the workflow.");
+      return;
+    }
+    workflowClipboardRef.current = {
+      nodes: nodes.map((node) => ({
+        ...node,
+        data: { ...node.data, config: { ...node.data.config } },
+      })),
+      edges: edges.map((edge) => ({ ...edge })),
+    };
+    const clipboardPayload = {
+      kind: "value-ai/workflow",
+      payload: serializeWorkflow(definition()),
+    };
+    void navigator.clipboard?.writeText(JSON.stringify(clipboardPayload)).catch(() => undefined);
+    requestAnimationFrame(() => canvasRef.current?.focus());
+    toast.info("Workflow copied", {
+      description: "Click the canvas and press Ctrl+V to paste a duplicate.",
+    });
+  }, [definition, edges, nodes]);
+
+  const pasteDuplicatedWorkflow = useCallback(() => {
+    const copied = workflowClipboardRef.current;
+    if (!copied?.nodes.length) return;
+
+    const idMap = new Map<string, string>();
+    const duplicatedNodes = copied.nodes.map((node) => {
+      const id = `node-${node.data.providerId}-${String(++nodeSequence.current).padStart(3, "0")}`;
+      idMap.set(node.id, id);
+      const duplicatedData = { ...node.data, config: { ...node.data.config } };
+      delete duplicatedData.isConnected;
+      delete duplicatedData.hasOutgoingConnection;
+      delete duplicatedData.isTransferringGlow;
+      return {
+        ...node,
+        id,
+        selected: false,
+        position: { x: node.position.x + 48, y: node.position.y + 48 },
+        data: duplicatedData,
+      } satisfies WorkflowNode;
+    });
+    const duplicatedEdges = copied.edges.flatMap((edge, index) => {
+      const source = idMap.get(edge.source);
+      const target = idMap.get(edge.target);
+      if (!source || !target) return [];
+      return [
+        {
+          ...edge,
+          id: `edge-${source}-to-${target}-${Date.now()}-${index}`,
+          source,
+          target,
+          selected: false,
+        } satisfies WorkflowEdge,
+      ];
+    });
+
+    setNodes((current) => [...current, ...duplicatedNodes]);
+    setEdges((current) => [...current, ...duplicatedEdges]);
+    setSelectedNodeId(duplicatedNodes[0]?.id ?? null);
+    toast.success("Workflow pasted", {
+      description: `${duplicatedNodes.length} nodes and ${duplicatedEdges.length} connections duplicated.`,
+    });
+  }, [setEdges, setNodes]);
 
   const publish = useCallback(async () => {
     const validation = validate();
@@ -387,7 +518,9 @@ function WorkflowWorkspace() {
       nodeSequence.current = 0;
       resetDraft();
       setPanelOpen(true);
-      toast.success("Workflow deleted");
+      toast.success("Current workflow deleted", {
+        description: "Other saved workflows and vetted templates were not changed.",
+      });
     } catch (error) {
       toast.error("Unable to delete workflow", {
         description: error instanceof Error ? error.message : "Unknown error",
@@ -415,6 +548,40 @@ function WorkflowWorkspace() {
     ? findProvider(draftConfiguration.providerId)
     : undefined;
 
+  const connectedNodeIds = useMemo(
+    () => new Set(edges.flatMap((edge) => [edge.source, edge.target])),
+    [edges],
+  );
+  const outgoingNodeIds = useMemo(() => new Set(edges.map((edge) => edge.source)), [edges]);
+  const renderedEdges = useMemo(() => {
+    const configuredNodeIds = new Set(
+      nodes.filter((node) => node.data.configurationStatus === "configured").map((node) => node.id),
+    );
+    return edges.map((edge) => {
+      const configured = configuredNodeIds.has(edge.source) && configuredNodeIds.has(edge.target);
+      const color = configured ? "#22a06b" : "#d7a625";
+      return {
+        ...edge,
+        className: configured ? "workflow-edge--connected" : "workflow-edge--pending",
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
+        style: { ...edge.style, stroke: color, strokeWidth: 2 },
+      };
+    });
+  }, [edges, nodes]);
+  const renderedNodes = useMemo(
+    () =>
+      nodes.map((node) => ({
+        ...node,
+        data: {
+          ...node.data,
+          isConnected: connectedNodeIds.has(node.id),
+          hasOutgoingConnection: outgoingNodeIds.has(node.id),
+          isTransferringGlow: glowTransferNodeIds.has(node.id),
+        },
+      })),
+    [connectedNodeIds, glowTransferNodeIds, nodes, outgoingNodeIds],
+  );
+
   return (
     <AppShell
       title={workflowName}
@@ -426,6 +593,8 @@ function WorkflowWorkspace() {
           onRun={() => void run()}
           onPublish={() => void publish()}
           onDelete={() => void deleteWorkflow()}
+          onDuplicate={duplicateWorkflow}
+          onExport={exportWorkflow}
           onRename={rename}
           workflowName={workflowName}
           version={version}
@@ -434,12 +603,21 @@ function WorkflowWorkspace() {
       mainClassName="flex min-h-[620px] overflow-hidden bg-background p-0 md:p-0"
       hideFooter
     >
-      <div className="flex min-h-0 min-w-0 flex-1">
-        <section ref={canvasRef} className="relative min-w-0 flex-1 bg-background">
+      <div className="relative flex min-h-0 min-w-0 flex-1">
+        <section
+          ref={canvasRef}
+          tabIndex={0}
+          onPaste={(event) => {
+            if (!workflowClipboardRef.current) return;
+            event.preventDefault();
+            pasteDuplicatedWorkflow();
+          }}
+          className="relative min-w-0 flex-1 bg-background outline-none"
+        >
           <WorkflowNodeActionsContext.Provider value={nodeActions}>
             <ReactFlow<WorkflowNode, WorkflowEdge>
-              nodes={nodes}
-              edges={edges}
+              nodes={renderedNodes}
+              edges={renderedEdges}
               nodeTypes={nodeTypes}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
@@ -459,7 +637,9 @@ function WorkflowWorkspace() {
               colorMode="light"
               defaultEdgeOptions={{
                 type: "smoothstep",
-                markerEnd: { type: MarkerType.ArrowClosed },
+                className: "workflow-edge--connected",
+                style: { stroke: "#22a06b", strokeWidth: 2 },
+                markerEnd: { type: MarkerType.ArrowClosed, color: "#22a06b" },
               }}
               proOptions={{ hideAttribution: true }}
             >
@@ -474,12 +654,10 @@ function WorkflowWorkspace() {
                 resetDraft();
                 setPanelOpen(true);
               }}
-              className="absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded border border-border bg-surface px-4 py-3 text-xs text-foreground/80 shadow-sm hover:border-primary/45 hover:bg-accent"
+              className="workflow-empty-node absolute left-1/2 top-1/2 z-10 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-2xl text-primary"
+              aria-label="Add first node"
             >
-              <span className="grid size-6 place-items-center rounded border border-primary/30 bg-primary/8 text-primary">
-                <Plus className="size-3.5" />
-              </span>
-              Add first step...
+              <Plus className="size-5" />
             </button>
           ) : null}
           <CanvasControls />
@@ -499,23 +677,30 @@ function WorkflowWorkspace() {
           ) : null}
         </section>
 
-        {panelOpen && draftConfiguration && activeProvider ? (
-          <ProviderConfigurationPanel
-            key={`${draftConfiguration.mode}-${draftConfiguration.editingNodeId ?? activeProvider.id}`}
-            provider={activeProvider}
-            initialValues={draftConfiguration.values}
-            editing={draftConfiguration.mode === "edit"}
-            onBack={() => resetDraft(true)}
-            onCancel={() => resetDraft()}
-            onClose={closePanel}
-            onSubmit={saveConfiguredNode}
-            {...(draftConfiguration.mode === "edit" && draftConfiguration.editingNodeId
-              ? { onDelete: () => deleteNode(draftConfiguration.editingNodeId!) }
-              : {})}
-          />
-        ) : panelOpen ? (
+        {panelOpen && !draftConfiguration ? (
           <AddNodePanel onSelectProvider={selectProvider} onClose={closePanel} />
         ) : null}
+
+        {draftConfiguration && activeProvider && typeof document !== "undefined"
+          ? createPortal(
+              <div className="configuration-backdrop fixed inset-0 z-[100] grid place-items-center p-4">
+                <ProviderConfigurationPanel
+                  key={`${draftConfiguration.mode}-${draftConfiguration.editingNodeId ?? activeProvider.id}`}
+                  provider={activeProvider}
+                  initialValues={draftConfiguration.values}
+                  editing={draftConfiguration.mode === "edit"}
+                  onBack={() => resetDraft(true)}
+                  onCancel={() => resetDraft()}
+                  onClose={closePanel}
+                  onSubmit={saveConfiguredNode}
+                  {...(draftConfiguration.mode === "edit" && draftConfiguration.editingNodeId
+                    ? { onDelete: () => deleteNode(draftConfiguration.editingNodeId!) }
+                    : {})}
+                />
+              </div>,
+              document.body,
+            )
+          : null}
       </div>
     </AppShell>
   );

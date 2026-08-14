@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { AlertCircle, Check, Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useContext } from "react";
 
 import { cn } from "@/lib/utils";
@@ -18,84 +18,59 @@ export function WorkflowNodeCard({ id, data, selected }: NodeProps<WorkflowNode>
         if (event.key === "Enter" || event.key === " ") actions.editNode(id);
       }}
       className={cn(
-        "group relative w-64 cursor-pointer rounded-md border bg-card px-3 py-3 text-left shadow-sm transition-colors",
-        selected
-          ? "border-primary ring-1 ring-primary/20"
-          : "border-border hover:border-border-strong",
+        "workflow-node group relative w-44 cursor-pointer rounded-2xl p-px text-left",
+        data.configurationStatus === "configured"
+          ? "workflow-node--configured"
+          : "workflow-node--pending",
+        data.isConnected && "workflow-node--connected",
+        data.hasOutgoingConnection && "workflow-node--handoff-complete",
+        data.isTransferringGlow && "workflow-node--transferring",
+        selected && "workflow-node--selected",
       )}
     >
+      <span className="workflow-node__orbit" aria-hidden="true" />
+      <span className="workflow-node__handoff" aria-hidden="true" />
       <Handle
         id="input"
         type="target"
         position={Position.Left}
-        className="!size-2.5 !border-2 !border-background !bg-border-strong transition-colors group-hover:!bg-primary"
+        className="!z-10 !size-2.5 !border-2 !border-white/70 !shadow-sm transition-all group-hover:!scale-125"
       />
-      <div className="flex min-w-0 items-start gap-2.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded border border-border bg-muted text-foreground">
+      <div className="workflow-node__glass flex min-w-0 items-center gap-2.5 rounded-[15px] px-3 py-2.5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-white/55 bg-white/30 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.75),0_5px_12px_rgba(30,41,59,.08)]">
           <ProviderIcon
             icon={data.icon}
             logoPath={data.logoPath}
             logoUrl={data.logoUrl}
             label={data.providerLabel}
-            className="size-4.5 object-contain"
+            className={cn(
+              "size-4.5 object-contain transition-all duration-500",
+              data.isConnected ? "provider-logo--connected" : "provider-logo--disconnected",
+            )}
           />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-medium text-foreground">
+          <span className="block truncate text-xs font-semibold text-slate-800">
             {data.providerLabel}
           </span>
-          <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
-            {data.categoryLabel}
-          </span>
-          <span className="mono mt-1 block truncate text-[9px] text-muted-foreground/80">
-            {data.nodeType}
-          </span>
         </span>
       </div>
-      <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
-        <span
-          className={cn(
-            "flex items-center gap-1 text-[9px] font-medium",
-            data.configurationStatus === "configured" ? "text-success" : "text-amber-600",
-          )}
-        >
-          {data.configurationStatus === "configured" ? (
-            <Check className="size-3" />
-          ) : (
-            <AlertCircle className="size-3" />
-          )}
-          {data.configurationStatus === "configured" ? "Configured" : "Needs configuration"}
-        </span>
-        <span className="flex items-center gap-1">
-          <button
-            type="button"
-            className="nodrag nopan grid size-6 place-items-center rounded border border-border text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-            aria-label={`Delete ${data.providerLabel}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              actions.deleteNode(id);
-            }}
-          >
-            <Trash2 className="size-3" />
-          </button>
-          <button
-            type="button"
-            className="nodrag nopan grid size-6 place-items-center rounded border border-primary/30 bg-primary/8 text-primary hover:border-primary/55 hover:bg-primary/12"
-            aria-label={`Add node after ${data.providerLabel}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              actions.addNextNode(id);
-            }}
-          >
-            <Plus className="size-3.5" />
-          </button>
-        </span>
-      </div>
+      <button
+        type="button"
+        className="nodrag nopan absolute -top-9 right-2 z-10 grid size-7 translate-y-2 place-items-center rounded-full border border-white/65 bg-white/55 text-slate-500 opacity-0 shadow-[inset_0_1px_0_white,0_5px_15px_rgba(15,23,42,.15)] backdrop-blur-xl transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 hover:!scale-110 hover:border-red-300 hover:text-destructive"
+        aria-label={`Delete ${data.providerLabel}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          actions.deleteNode(id);
+        }}
+      >
+        <Trash2 className="size-3.5" />
+      </button>
       <Handle
         id="output"
         type="source"
         position={Position.Right}
-        className="!size-2.5 !border-2 !border-background !bg-primary transition-colors group-hover:!bg-primary/80"
+        className="!z-10 !size-2.5 !border-2 !border-white/70 !shadow-sm transition-all group-hover:!scale-125"
       />
     </div>
   );

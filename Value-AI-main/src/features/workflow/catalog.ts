@@ -531,10 +531,37 @@ export const workflowCatalog: CatalogBranch[] = [
     icon: "Sparkles",
     children: [
       {
-        id: "orchestrator",
-        label: "ORCHESTRATOR",
+        id: "dev-control",
+        label: "DEV CONTROL",
+        icon: "Code2",
+      },
+      {
+        id: "integration-plane",
+        label: "INTEGRATION PLANE",
         icon: "Network",
-        categories: orchestratorCategories,
+        children: [
+          {
+            id: "orchestrator",
+            label: "ORCHESTRATOR",
+            icon: "Boxes",
+            categories: orchestratorCategories,
+          },
+        ],
+      },
+      {
+        id: "resource-plane",
+        label: "RESOURCE PLANE",
+        icon: "Layers",
+      },
+      {
+        id: "security-plane",
+        label: "SECURITY PLANE",
+        icon: "ShieldCheck",
+      },
+      {
+        id: "observability",
+        label: "OBSERVABILITY",
+        icon: "Activity",
       },
     ],
   },

@@ -97,7 +97,6 @@ function TemplatesPage() {
         description="Backend-owned, versioned paths that create persistent simulated runs for this demo"
         action={<Pill variant="info">3 demo paths</Pill>}
       />
-
       {error ? (
         <div className="panel mb-5 border-destructive/30 p-5">
           <p className="text-sm font-medium text-destructive">Platform API unavailable</p>

@@ -53,10 +53,10 @@ function ParameterFieldRenderer({
               onChange={field.onChange}
               onBlur={field.onBlur}
               placeholder={parameter.placeholder}
-              className="min-h-20 resize-y border-border bg-background text-xs shadow-none"
+              className="min-h-20 resize-y rounded-xl border-white/60 bg-white/25 text-xs shadow-[inset_0_1px_0_white] backdrop-blur-md"
             />
           ) : parameter.type === "boolean" ? (
-            <div className="flex h-9 items-center justify-between rounded border border-border bg-background px-3">
+            <div className="flex h-9 items-center justify-between rounded-xl border border-white/60 bg-white/25 px-3 shadow-[inset_0_1px_0_white]">
               <span className="text-[11px] text-muted-foreground">
                 {field.value ? "Enabled" : "Disabled"}
               </span>
@@ -68,7 +68,7 @@ function ParameterFieldRenderer({
               value={textValue(field.value)}
               onChange={field.onChange}
               onBlur={field.onBlur}
-              className="flex h-9 w-full rounded border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-primary"
+              className="flex h-9 w-full rounded-xl border border-white/60 bg-white/40 px-2.5 text-xs text-foreground shadow-[inset_0_1px_0_white] outline-none focus:border-primary"
             >
               <option value="">Select {parameter.label.toLowerCase()}</option>
               {parameter.options?.map((item) => (
@@ -88,7 +88,7 @@ function ParameterFieldRenderer({
                 )
               }
               onBlur={field.onBlur}
-              className="min-h-20 w-full rounded border border-border bg-background px-2.5 py-2 text-xs text-foreground outline-none focus:border-primary"
+              className="min-h-20 w-full rounded-xl border border-white/60 bg-white/40 px-2.5 py-2 text-xs text-foreground shadow-[inset_0_1px_0_white] outline-none focus:border-primary"
             >
               {parameter.options?.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -103,7 +103,7 @@ function ParameterFieldRenderer({
               onChange={(event) => field.onChange(event.target.value)}
               onBlur={field.onBlur}
               placeholder="KEY=value"
-              className="min-h-20 resize-y border-border bg-background mono text-[11px] shadow-none"
+              className="min-h-20 resize-y rounded-xl border-white/60 bg-white/25 mono text-[11px] shadow-[inset_0_1px_0_white]"
             />
           ) : (
             <Input
@@ -127,7 +127,7 @@ function ParameterFieldRenderer({
               placeholder={parameter.placeholder}
               autoComplete={parameter.type.includes("reference") ? "off" : undefined}
               className={cn(
-                "h-9 border-border bg-background text-xs shadow-none",
+                "h-9 rounded-xl border-white/60 bg-white/25 text-xs shadow-[inset_0_1px_0_white] backdrop-blur-md",
                 fieldState.error && "border-destructive",
               )}
             />
@@ -176,7 +176,7 @@ export function ParameterForm({
           <ParameterFieldRenderer key={parameter.id} parameter={parameter} control={form.control} />
         ))}
       </div>
-      <div className="space-y-2 border-t border-border p-3">
+      <div className="space-y-2 border-t border-white/45 bg-white/10 p-4">
         <div className="flex gap-2">
           <Button
             type="button"

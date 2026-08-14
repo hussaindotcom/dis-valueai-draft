@@ -15,6 +15,8 @@ export function WorkflowHeader({
   onRun,
   onPublish,
   onDelete,
+  onDuplicate,
+  onExport,
   onRename,
   workflowName,
   version,
@@ -24,12 +26,14 @@ export function WorkflowHeader({
   onRun: () => void;
   onPublish: () => void;
   onDelete: () => void;
+  onDuplicate: () => void;
+  onExport: () => void;
   onRename: () => void;
   workflowName: string;
   version: string;
 }) {
   return (
-    <header className="sticky top-0 z-20 flex min-h-[78px] flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-2.5 md:px-5">
+    <header className="workflow-header-glass sticky top-3 z-20 mx-3 mt-3 flex min-h-[78px] flex-wrap items-center gap-3 rounded-2xl border border-white/55 px-4 py-2.5 md:px-5">
       <div className="min-w-[190px] flex-1">
         <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
           <span>workflows</span>
@@ -44,7 +48,7 @@ export function WorkflowHeader({
             type="button"
             onClick={onRename}
             aria-label="Rename workflow"
-            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="rounded p-1 text-muted-foreground hover:!bg-transparent hover:!text-muted-foreground"
           >
             <Pencil className="size-3.5" />
           </button>
@@ -58,7 +62,7 @@ export function WorkflowHeader({
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 border border-border bg-background px-3 text-foreground shadow-none hover:bg-accent"
+          className="h-8 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
         >
           Editor
         </Button>
@@ -66,7 +70,7 @@ export function WorkflowHeader({
           variant="ghost"
           size="sm"
           onClick={onPublish}
-          className="h-8 gap-1.5 border border-border bg-background px-3 text-foreground shadow-none hover:bg-accent"
+          className="h-8 gap-1.5 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
         >
           <Send className="size-3.5" /> Publish
         </Button>
@@ -74,7 +78,7 @@ export function WorkflowHeader({
           variant="ghost"
           size="sm"
           onClick={onDelete}
-          className="h-8 gap-1.5 border border-destructive/30 bg-background px-3 text-destructive shadow-none hover:bg-destructive/10 hover:text-destructive"
+          className="h-8 gap-1.5 border border-destructive/30 bg-white/25 px-3 text-destructive shadow-none hover:!bg-white/25 hover:!text-destructive"
         >
           <Trash2 className="size-3.5" /> Delete
         </Button>
@@ -84,7 +88,7 @@ export function WorkflowHeader({
               variant="ghost"
               size="icon"
               aria-label="More workflow actions"
-              className="size-8 border border-border bg-background text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"
+              className="size-8 border border-white/60 bg-white/25 text-muted-foreground shadow-none hover:!bg-white/25 hover:!text-muted-foreground"
             >
               <Ellipsis className="size-4" />
             </Button>
@@ -93,8 +97,8 @@ export function WorkflowHeader({
             align="end"
             className="border-border bg-popover text-popover-foreground"
           >
-            <DropdownMenuItem>Duplicate workflow</DropdownMenuItem>
-            <DropdownMenuItem>Export JSON</DropdownMenuItem>
+            <DropdownMenuItem onClick={onDuplicate}>Duplicate workflow</DropdownMenuItem>
+            <DropdownMenuItem onClick={onExport}>Export JSON</DropdownMenuItem>
             <DropdownMenuSeparator className="bg-border" />
             <DropdownMenuItem onClick={onDelete} className="text-destructive">
               Delete workflow
@@ -106,7 +110,7 @@ export function WorkflowHeader({
           variant="ghost"
           size="sm"
           onClick={onSave}
-          className="h-8 gap-1.5 text-foreground/75 hover:bg-accent hover:text-foreground"
+          className="h-8 gap-1.5 text-foreground/75 hover:!bg-transparent hover:!text-foreground/75"
         >
           <Save className="size-3.5" /> Save
         </Button>
@@ -114,14 +118,14 @@ export function WorkflowHeader({
           variant="outline"
           size="sm"
           onClick={onValidate}
-          className="h-8 gap-1.5 border-border bg-transparent text-foreground/75 shadow-none hover:bg-accent hover:text-foreground"
+          className="h-8 gap-1.5 border-white/60 bg-white/15 text-foreground/75 shadow-none hover:!bg-white/15 hover:!text-foreground/75"
         >
           <CheckCircle2 className="size-3.5" /> Validate
         </Button>
         <Button
           size="sm"
           onClick={onRun}
-          className="h-8 gap-1.5 bg-primary text-primary-foreground shadow-none hover:bg-primary/90"
+          className="h-8 gap-1.5 bg-primary text-primary-foreground shadow-none hover:!bg-primary hover:!text-primary-foreground"
         >
           <Play className="size-3.5" /> Run
         </Button>
