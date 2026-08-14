@@ -12,11 +12,26 @@ import {
   type Connection,
 } from "@xyflow/react";
 import { LocateFixed, Minus, MousePointer2, PanelRightOpen, Plus } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { AddNodePanel } from "./AddNodePanel";
 import { createConfiguredNodeData, createUnconfiguredNodeData, findProvider } from "./catalog";
 import { defaultConfiguration } from "./parameter-utils";
@@ -24,11 +39,14 @@ import { ProviderConfigurationPanel } from "./ProviderConfigurationPanel";
 import type {
   DraftConfiguration,
   ProviderNodeDefinition,
+  SavedWorkflow,
+  TemplatePlane,
   WorkflowDefinition,
   WorkflowEdge,
   WorkflowNode,
   WorkflowNodeConfiguration,
 } from "./types";
+import { templatePlanes } from "./types";
 import { WorkflowHeader } from "./WorkflowHeader";
 import { WorkflowNodeActionsContext } from "./workflow-node-context";
 import { WorkflowNodeCard } from "./WorkflowNodeCard";
@@ -93,18 +111,78 @@ function edgeDefinition(source: string, target: string): WorkflowEdge {
   };
 }
 
+function restoreTemplate(template: SavedWorkflow) {
+  const restoredNodes = template.workflow.nodes.flatMap((node): WorkflowNode[] => {
+    const provider = findProvider(node.providerId);
+    if (!provider) return [];
+    return [
+      {
+        id: node.id,
+        type: "configuredWorkflowNode",
+        position: node.position,
+        data: {
+          ...createConfiguredNodeData(provider, node.config),
+          configurationStatus: node.configurationStatus,
+        },
+      },
+    ];
+  });
+  const nodeIds = new Set(restoredNodes.map((node) => node.id));
+  const restoredEdges: WorkflowEdge[] = template.workflow.edges
+    .filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))
+    .map((edge) => ({
+      ...edge,
+      type: "smoothstep",
+      markerEnd: { type: MarkerType.ArrowClosed, color: "#6f99c5", width: 16, height: 16 },
+      style: { stroke: "#6f99c5", strokeWidth: 1.5 },
+    }));
+  return { nodes: restoredNodes, edges: restoredEdges };
+}
+
 function WorkflowWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState<WorkflowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<WorkflowEdge>([]);
   const [workflowName, setWorkflowName] = useState("My workflow");
-  const [version] = useState("1.0.0");
+  const [version, setVersion] = useState("1.0.0");
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
+  const [activeTemplatePlane, setActiveTemplatePlane] = useState<TemplatePlane | null>(null);
+  const [templateAction, setTemplateAction] = useState<"save" | "publish" | null>(null);
+  const [selectedTemplatePlane, setSelectedTemplatePlane] =
+    useState<TemplatePlane>("Integration Plane");
   const [panelOpen, setPanelOpen] = useState(true);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [draftConfiguration, setDraftConfiguration] = useState<DraftConfiguration | null>(null);
   const [pendingConnectionSourceId, setPendingConnectionSourceId] = useState<string | null>(null);
   const nodeSequence = useRef(0);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const { screenToFlowPosition } = useReactFlow<WorkflowNode, WorkflowEdge>();
+  const loadedTemplateId = useRef<string | null>(null);
+  const { fitView, screenToFlowPosition } = useReactFlow<WorkflowNode, WorkflowEdge>();
+
+  useEffect(() => {
+    const templateId = workflowService.takeSelectedForCanvas();
+    if (!templateId || loadedTemplateId.current === templateId) return;
+    loadedTemplateId.current = templateId;
+    const template = workflowService.getSaved(templateId);
+    if (!template) {
+      toast.error("Saved template could not be found.");
+      return;
+    }
+    const restored = restoreTemplate(template);
+    setNodes(restored.nodes);
+    setEdges(restored.edges);
+    setWorkflowName(template.workflow.name);
+    setVersion(template.workflow.version);
+    setActiveTemplateId(template.templateId);
+    setActiveTemplatePlane(template.plane);
+    setSelectedTemplatePlane(template.plane);
+    setDraftConfiguration(null);
+    setPendingConnectionSourceId(null);
+    setSelectedNodeId(null);
+    setPanelOpen(false);
+    nodeSequence.current = restored.nodes.length;
+    requestAnimationFrame(() => void fitView({ padding: 0.2 }));
+    toast.success(`${template.workflow.name} opened on the canvas`);
+  }, [fitView, setEdges, setNodes]);
 
   const definition = useCallback(
     (): WorkflowDefinition => ({
@@ -328,42 +406,68 @@ function WorkflowWorkspace() {
     return result;
   }, [definition, edges.length, editNode, nodes.length]);
 
-  const save = useCallback(async () => {
-    const validation = validate();
-    if (!validation.valid) return;
-    try {
-      const result = await workflowService.save(serializeWorkflow(definition()));
-      toast.success("Workflow saved", {
-        description:
-          result.mode === "api"
-            ? "Saved to the workflow API."
-            : "Saved locally until a workflow API is configured.",
-      });
-    } catch (error) {
-      toast.error("Unable to save workflow", {
-        description: error instanceof Error ? error.message : "Unknown error",
-      });
-    }
-  }, [definition, validate]);
-
-  const publish = useCallback(async () => {
-    const validation = validate();
-    if (!validation.valid) return;
-    try {
+  const persistTemplate = useCallback(
+    async (action: "save" | "publish", plane: TemplatePlane) => {
       const payload = serializeWorkflow(definition());
-      const result = await workflowService.publish(payload);
-      toast.success(`${payload.workflow.name} v${payload.workflow.version} published`, {
-        description:
-          result.mode === "api"
-            ? "Published through the workflow API."
-            : "Published locally and added to Templates.",
-      });
-    } catch (error) {
-      toast.error("Unable to publish workflow", {
-        description: error instanceof Error ? error.message : "Unknown error",
-      });
-    }
-  }, [definition, validate]);
+      try {
+        const result =
+          action === "publish"
+            ? await workflowService.publish(payload, plane, activeTemplateId ?? undefined)
+            : await workflowService.save(payload, plane, activeTemplateId ?? undefined);
+        setActiveTemplateId(result.template.templateId);
+        setActiveTemplatePlane(result.template.plane);
+        setSelectedTemplatePlane(result.template.plane);
+        setTemplateAction(null);
+        toast.success(
+          action === "publish"
+            ? `${payload.workflow.name} v${payload.workflow.version} published`
+            : activeTemplateId
+              ? "Template updated"
+              : "Workflow saved as a template",
+          {
+            description:
+              result.mode === "api"
+                ? "Saved to the workflow API and Templates."
+                : `${result.template.plane} · ${activeTemplateId ? "Existing template updated." : "New template created."}`,
+          },
+        );
+      } catch (error) {
+        toast.error(
+          action === "publish" ? "Unable to publish workflow" : "Unable to save template",
+          {
+            description: error instanceof Error ? error.message : "Unknown error",
+          },
+        );
+      }
+    },
+    [activeTemplateId, definition],
+  );
+
+  const beginTemplateAction = useCallback(
+    (action: "save" | "publish") => {
+      const validation = validate();
+      if (!validation.valid) return;
+      if (activeTemplateId && activeTemplatePlane) {
+        void persistTemplate(action, activeTemplatePlane);
+        return;
+      }
+      setTemplateAction(action);
+    },
+    [activeTemplateId, activeTemplatePlane, persistTemplate, validate],
+  );
+
+  const save = useCallback(() => {
+    beginTemplateAction("save");
+  }, [beginTemplateAction]);
+
+  const publish = useCallback(() => {
+    beginTemplateAction("publish");
+  }, [beginTemplateAction]);
+
+  const confirmTemplateAction = useCallback(() => {
+    if (!templateAction) return;
+    void persistTemplate(templateAction, selectedTemplatePlane);
+  }, [persistTemplate, selectedTemplatePlane, templateAction]);
 
   const rename = useCallback(() => {
     const nextName = window.prompt("Rename workflow", workflowName);
@@ -380,20 +484,23 @@ function WorkflowWorkspace() {
   const deleteWorkflow = useCallback(async () => {
     if (!window.confirm(`Delete ${workflowName} and all of its nodes?`)) return;
     try {
-      await workflowService.delete(workflowId);
+      if (activeTemplateId) await workflowService.delete(activeTemplateId);
       setNodes([]);
       setEdges([]);
       setWorkflowName("My workflow");
+      setVersion("1.0.0");
+      setActiveTemplateId(null);
+      setActiveTemplatePlane(null);
       nodeSequence.current = 0;
       resetDraft();
       setPanelOpen(true);
-      toast.success("Workflow deleted");
+      toast.success(activeTemplateId ? "Workflow and its template deleted" : "Workflow deleted");
     } catch (error) {
       toast.error("Unable to delete workflow", {
         description: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  }, [resetDraft, setEdges, setNodes, workflowName]);
+  }, [activeTemplateId, resetDraft, setEdges, setNodes, workflowName]);
 
   const run = useCallback(async () => {
     const validation = validate();
@@ -430,6 +537,7 @@ function WorkflowWorkspace() {
           onRename={rename}
           workflowName={workflowName}
           version={version}
+          saveLabel={activeTemplateId ? "Save Changes" : "Save as Template"}
         />
       )}
       mainClassName="flex min-h-[620px] overflow-hidden bg-background p-0 md:p-0"
@@ -518,6 +626,51 @@ function WorkflowWorkspace() {
           <AddNodePanel onSelectProvider={selectProvider} onClose={closePanel} />
         ) : null}
       </div>
+      <Dialog
+        open={templateAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setTemplateAction(null);
+        }}
+      >
+        <DialogContent className="bg-surface sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {templateAction === "publish" ? "Publish workflow" : "Save as template"}
+            </DialogTitle>
+            <DialogDescription>
+              Select the plane where this workflow template belongs.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <label className="text-xs font-medium text-foreground" htmlFor="template-plane">
+              Plane
+            </label>
+            <Select
+              value={selectedTemplatePlane}
+              onValueChange={(value) => setSelectedTemplatePlane(value as TemplatePlane)}
+            >
+              <SelectTrigger id="template-plane" className="bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {templatePlanes.map((plane) => (
+                  <SelectItem key={plane} value={plane}>
+                    {plane}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTemplateAction(null)}>
+              Cancel
+            </Button>
+            <Button onClick={confirmTemplateAction}>
+              {templateAction === "publish" ? "Publish" : "Save Template"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

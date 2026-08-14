@@ -8,6 +8,16 @@ export type WorkflowPlane =
   | "Security Plane"
   | "Observability Plane";
 
+export const templatePlanes = [
+  "Integration Plane",
+  "Dev Plane",
+  "Security Plane",
+  "Observability Plane",
+  "Resource Plane",
+] as const;
+
+export type TemplatePlane = (typeof templatePlanes)[number];
+
 export type ParameterType =
   | "text"
   | "url"
@@ -75,6 +85,8 @@ export type CatalogBranch = {
   id: string;
   label: string;
   icon?: string;
+  buttonOnly?: boolean;
+  heading?: boolean;
   children?: CatalogBranch[];
   categories?: OrchestratorCategoryDefinition[];
 };
@@ -139,8 +151,11 @@ export type WorkflowPayload = {
 };
 
 export type SavedWorkflow = WorkflowPayload & {
+  templateId: string;
+  plane: TemplatePlane;
   status: "draft" | "published";
-  savedAt: string;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type DraftConfiguration = {

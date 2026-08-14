@@ -151,8 +151,40 @@ function CatalogSection({
   forceOpen: boolean;
   onSelect: (provider: ProviderNodeDefinition) => void;
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const expanded = forceOpen || open;
+
+  if (branch.buttonOnly) {
+    return (
+      <button
+        type="button"
+        className="flex w-full items-center gap-2 border-b border-border px-3 py-3 text-left text-[11px] font-semibold tracking-wide text-foreground/80 hover:bg-accent"
+      >
+        <span className="size-3.5" />
+        <WorkflowIcon name={branch.icon} className="size-3.5 text-primary" />
+        {branch.label}
+      </button>
+    );
+  }
+
+  if (branch.heading) {
+    return (
+      <div>
+        <div className="border-b border-border px-3 py-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          {branch.label}
+        </div>
+        {branch.categories?.map((category) => (
+          <CatalogCategory
+            key={category.id}
+            category={category}
+            forceOpen={forceOpen}
+            onSelect={onSelect}
+          />
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div>
       <button
@@ -233,7 +265,7 @@ export function AddNodePanel({
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search categories or providers..."
+            placeholder="Search nodes..."
             className="h-8 border-border bg-background pl-8 text-xs text-foreground shadow-none placeholder:text-muted-foreground"
           />
         </div>

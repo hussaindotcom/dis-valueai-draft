@@ -526,17 +526,55 @@ export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
 
 export const workflowCatalog: CatalogBranch[] = [
   {
-    id: "value-ai",
-    label: "VALUE AI",
-    icon: "Sparkles",
+    id: "dev-plane",
+    label: "Dev Plane",
+    icon: "Code2",
+    buttonOnly: true,
+  },
+  {
+    id: "integration-plane",
+    label: "Integration Plane",
+    icon: "Cable",
     children: [
       {
-        id: "orchestrator",
-        label: "ORCHESTRATOR",
-        icon: "Network",
-        categories: orchestratorCategories,
+        id: "value-ai",
+        label: "VALUE AI",
+        icon: "Sparkles",
+        children: [
+          {
+            id: "orchestrator",
+            label: "Orchestrator",
+            icon: "Network",
+            children: [
+              {
+                id: "functionality",
+                label: "Functionality",
+                heading: true,
+                categories: orchestratorCategories,
+              },
+            ],
+          },
+        ],
       },
     ],
+  },
+  {
+    id: "resource-plane",
+    label: "Resource Plane",
+    icon: "Boxes",
+    buttonOnly: true,
+  },
+  {
+    id: "security-plane",
+    label: "Security Plane",
+    icon: "ShieldCheck",
+    buttonOnly: true,
+  },
+  {
+    id: "observability-plane",
+    label: "Observability Plane",
+    icon: "Activity",
+    buttonOnly: true,
   },
 ];
 

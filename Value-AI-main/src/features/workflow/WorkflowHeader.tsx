@@ -19,6 +19,7 @@ export function WorkflowHeader({
   onRename,
   workflowName,
   version,
+  saveLabel,
 }: {
   onSave: () => void;
   onValidate: () => void;
@@ -29,6 +30,7 @@ export function WorkflowHeader({
   onRename: () => void;
   workflowName: string;
   version: string;
+  saveLabel: "Save as Template" | "Save Changes";
 }) {
   return (
     <header className="sticky top-0 z-20 flex min-h-[78px] flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-2.5 md:px-5">
@@ -110,7 +112,7 @@ export function WorkflowHeader({
           onClick={onSave}
           className="h-8 gap-1.5 text-foreground/75 hover:bg-accent hover:text-foreground"
         >
-          <Save className="size-3.5" /> Save
+          <Save className="size-3.5" /> {saveLabel}
         </Button>
         <Button
           variant="outline"
