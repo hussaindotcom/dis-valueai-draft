@@ -12,13 +12,10 @@ pipelines:
             - test -n "$DOCKER_USER" && test -n "$DOCKER_PASS"
             - echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
 
-            # The public backend URL is compiled into the Vite browser bundle.
-            - test -n "$VITE_PLATFORM_API_URL"
-
             # Build the Value AI frontend with an immutable build-number tag.
             - VERSION="$BITBUCKET_BUILD_NUMBER"
             - IMAGE_NAME="docker.io/$DOCKER_USER/valueai-frontend"
-            - docker build --pull --build-arg VITE_PLATFORM_API_URL="$VITE_PLATFORM_API_URL" -f Value-AI-main/Dockerfile -t "$IMAGE_NAME:$VERSION" Value-AI-main
+            - docker build --pull -f Value-AI-main/Dockerfile -t "$IMAGE_NAME:$VERSION" Value-AI-main
 
             # Publish the versioned frontend image.
             - docker push "$IMAGE_NAME:$VERSION"

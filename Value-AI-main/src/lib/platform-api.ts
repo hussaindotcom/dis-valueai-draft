@@ -1,5 +1,5 @@
 const configuredUrl = import.meta.env["VITE_PLATFORM_API_URL"] as string | undefined;
-export const platformApiUrl = (configuredUrl ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+export const platformApiUrl = (configuredUrl || "/api/v1").replace(/\/$/, "");
 
 export type InputProperty = {
   type: "string" | "boolean";

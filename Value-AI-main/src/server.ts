@@ -9,6 +9,54 @@ type ServerEntry = {
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
+const DEFAULT_BACKEND_URL = "http://valueai-backend:8000";
+
+function isBackendRequest(pathname: string): boolean {
+  return (
+    pathname === "/api" ||
+    pathname.startsWith("/api/") ||
+    pathname === "/health" ||
+    pathname.startsWith("/health/")
+  );
+}
+
+async function proxyToBackend(request: Request): Promise<Response> {
+  const incomingUrl = new URL(request.url);
+  const configuredBackendUrl = process.env["VALUEAI_BACKEND_URL"] || DEFAULT_BACKEND_URL;
+  const backendUrl = new URL(
+    configuredBackendUrl.endsWith("/") ? configuredBackendUrl : `${configuredBackendUrl}/`,
+  );
+  const targetUrl = new URL(`${incomingUrl.pathname}${incomingUrl.search}`, backendUrl);
+  const headers = new Headers(request.headers);
+
+  // Let fetch generate transport-specific headers for the internal request.
+  headers.delete("connection");
+  headers.delete("content-length");
+  headers.delete("host");
+  headers.set("x-forwarded-host", incomingUrl.host);
+  headers.set("x-forwarded-proto", incomingUrl.protocol.replace(":", ""));
+
+  const init: RequestInit = {
+    method: request.method,
+    headers,
+    redirect: "manual",
+    signal: request.signal,
+  };
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    init.body = await request.arrayBuffer();
+  }
+
+  try {
+    return await fetch(targetUrl, init);
+  } catch (error) {
+    console.error("Value AI backend proxy failed", error);
+    return Response.json(
+      { detail: "Value AI backend is unavailable." },
+      { status: 502, headers: { "cache-control": "no-store" } },
+    );
+  }
+}
+
 async function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
     serverEntryPromise = import("@tanstack/react-start/server-entry").then(
@@ -47,6 +95,9 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (isBackendRequest(new URL(request.url).pathname)) {
+        return await proxyToBackend(request);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

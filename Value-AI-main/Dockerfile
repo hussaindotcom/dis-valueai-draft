@@ -6,12 +6,6 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
-
-# Vite exposes this URL to browser code, so the deployed backend Route must be
-# supplied by the image-building pipeline.
-ARG VITE_PLATFORM_API_URL=http://localhost:8000/api/v1
-ENV VITE_PLATFORM_API_URL=${VITE_PLATFORM_API_URL}
-
 RUN npm run build
 
 FROM node:24-alpine AS runtime
@@ -20,7 +14,8 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=8080 \
     NITRO_HOST=0.0.0.0 \
-    NITRO_PORT=8080
+    NITRO_PORT=8080 \
+    VALUEAI_BACKEND_URL=http://valueai-backend:8000
 
 WORKDIR /app
 
