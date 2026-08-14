@@ -78,17 +78,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Orchestra — AI-Native Infrastructure Orchestration" },
+      { title: "Value AI — Internal Developer Platform" },
       {
         name: "description",
         content:
-          "Orchestra turns developer intent into governed AWS infrastructure: AI copilot, workflow canvas, Terraform runs, policy gates and Git releases.",
+          "Value AI provides governed golden paths, workflow execution, approvals, and operational evidence for internal development teams.",
       },
-      { property: "og:title", content: "Orchestra — AI-Native Infrastructure Orchestration" },
+      { property: "og:title", content: "Value AI — Internal Developer Platform" },
       {
         property: "og:description",
         content:
-          "Intent to infrastructure: AI architecture, visual workflows, policy gates, Terraform and Git releases in one platform.",
+          "Governed golden paths, persistent workflow runs, policy gates, and delivery evidence in one platform.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -139,4 +139,3 @@ function RootComponent() {
     </QueryClientProvider>
   );
 }
-

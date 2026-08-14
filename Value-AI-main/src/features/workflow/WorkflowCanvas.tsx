@@ -419,12 +419,11 @@ function WorkflowWorkspace() {
     <AppShell
       title={workflowName}
       breadcrumb={["workflows", "canvas", workflowName]}
-      customHeader={({ openCopilot }) => (
+      customHeader={() => (
         <WorkflowHeader
           onSave={() => void save()}
           onValidate={() => void validate()}
           onRun={() => void run()}
-          onCopilot={openCopilot}
           onPublish={() => void publish()}
           onDelete={() => void deleteWorkflow()}
           onRename={rename}

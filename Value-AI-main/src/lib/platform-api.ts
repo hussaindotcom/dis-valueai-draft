@@ -1,0 +1,123 @@
+const configuredUrl = import.meta.env["VITE_PLATFORM_API_URL"] as string | undefined;
+export const platformApiUrl = (configuredUrl ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
+export type InputProperty = {
+  type: "string" | "boolean";
+  title: string;
+  default?: string | boolean;
+  enum?: string[];
+};
+
+export type GoldenPath = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+  version: string;
+  input_schema: {
+    required?: string[];
+    properties: Record<string, InputProperty>;
+  };
+  workflow_definition: {
+    summary: string;
+    nodes: { key: string; label: string; executor: string; depends_on: string[] }[];
+  };
+};
+
+export type PlatformWorkflow = {
+  id: string;
+  name: string;
+  slug: string;
+  status: "draft" | "published";
+  configuration: Record<string, unknown>;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type NodeRun = {
+  id: string;
+  node_key: string;
+  label: string;
+  executor: "demo" | "approval";
+  position: number;
+  status: string;
+  attempt: number;
+  output: Record<string, unknown>;
+  logs: string;
+  error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
+export type PlatformRun = {
+  id: string;
+  workflow_version_id: string;
+  status: string;
+  execution_mode: "simulated";
+  inputs: Record<string, unknown>;
+  created_by: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  node_runs: NodeRun[];
+};
+
+export type PlatformApproval = {
+  id: string;
+  run_id: string;
+  node_run_id: string;
+  status: "pending" | "approved" | "rejected";
+  summary: string;
+  requested_at: string;
+  decided_at: string | null;
+  decided_by: string | null;
+  note: string | null;
+};
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${platformApiUrl}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  if (!response.ok) {
+    let detail = `Platform API request failed (${response.status}).`;
+    try {
+      const body = (await response.json()) as { detail?: string | { message?: string } };
+      if (typeof body.detail === "string") detail = body.detail;
+      else if (body.detail?.message) detail = body.detail.message;
+    } catch {
+      // Keep the status-based message for non-JSON errors.
+    }
+    throw new Error(detail);
+  }
+  return (await response.json()) as T;
+}
+
+export const platformApi = {
+  listGoldenPaths: () => request<GoldenPath[]>("/golden-paths"),
+  instantiate: (slug: string, name: string, configuration: Record<string, unknown>) =>
+    request<PlatformWorkflow>(`/golden-paths/${encodeURIComponent(slug)}/instantiate`, {
+      method: "POST",
+      body: JSON.stringify({ name, configuration, created_by: "demo.user" }),
+    }),
+  publish: (workflowId: string) =>
+    request<{ id: string; version: number }>(
+      `/workflows/${encodeURIComponent(workflowId)}/publish`,
+      { method: "POST" },
+    ),
+  startRun: (workflowId: string) =>
+    request<PlatformRun>(`/workflows/${encodeURIComponent(workflowId)}/runs`, {
+      method: "POST",
+      body: JSON.stringify({ inputs: {}, created_by: "demo.user" }),
+    }),
+  listRuns: () => request<PlatformRun[]>("/runs"),
+  listApprovals: (status?: PlatformApproval["status"]) =>
+    request<PlatformApproval[]>(`/approvals${status ? `?approval_status=${status}` : ""}`),
+  decideApproval: (approvalId: string, decision: "approve" | "reject", note?: string) =>
+    request<PlatformApproval>(`/approvals/${encodeURIComponent(approvalId)}/${decision}`, {
+      method: "POST",
+      body: JSON.stringify({ decided_by: "demo.approver", note: note ?? null }),
+    }),
+};

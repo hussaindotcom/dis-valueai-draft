@@ -1,4 +1,4 @@
-import { CheckCircle2, Ellipsis, Pencil, Play, Save, Send, Sparkles, Trash2 } from "lucide-react";
+import { CheckCircle2, Ellipsis, Pencil, Play, Save, Send, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +13,6 @@ export function WorkflowHeader({
   onSave,
   onValidate,
   onRun,
-  onCopilot,
   onPublish,
   onDelete,
   onRename,
@@ -23,7 +22,6 @@ export function WorkflowHeader({
   onSave: () => void;
   onValidate: () => void;
   onRun: () => void;
-  onCopilot: () => void;
   onPublish: () => void;
   onDelete: () => void;
   onRename: () => void;
@@ -126,14 +124,6 @@ export function WorkflowHeader({
           className="h-8 gap-1.5 bg-primary text-primary-foreground shadow-none hover:bg-primary/90"
         >
           <Play className="size-3.5" /> Run
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onCopilot}
-          className="h-8 gap-1.5 text-foreground/75 hover:bg-accent hover:text-foreground"
-        >
-          <Sparkles className="size-3.5 text-primary" /> Copilot
         </Button>
         <div className="grid size-8 place-items-center rounded-full border border-border bg-surface-raised mono text-[10px] font-semibold text-foreground">
           AM

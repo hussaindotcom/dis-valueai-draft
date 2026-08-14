@@ -1,107 +1,261 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Play, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
-import type { SavedWorkflow } from "@/features/workflow/types";
-import { workflowService, workflowsChangedEvent } from "@/features/workflow/workflow-service";
-import { workflowTemplates } from "@/lib/orchestra-data";
+import { Input } from "@/components/ui/input";
+import { type GoldenPath, platformApi, platformApiUrl, type PlatformRun } from "@/lib/platform-api";
 
 export const Route = createFileRoute("/workflows/templates")({
   head: () => ({
     meta: [
-      { title: "Workflow templates — Orchestra" },
+      { title: "Golden paths — Value AI" },
       {
         name: "description",
-        content:
-          "Pre-built governed pipelines: AWS microservice, EKS cluster, database provisioning, GitOps sync and serverless API.",
-      },
-      { property: "og:title", content: "Workflow templates — Orchestra" },
-      {
-        property: "og:description",
-        content: "Start from a vetted pipeline instead of a blank canvas.",
+        content: "Three governed, preconfigured paths for the Value AI platform demo.",
       },
     ],
   }),
   component: TemplatesPage,
 });
 
-function TemplatesPage() {
-  const [savedWorkflows, setSavedWorkflows] = useState<SavedWorkflow[]>([]);
+function defaultsFor(path: GoldenPath): Record<string, string | boolean> {
+  return Object.fromEntries(
+    Object.entries(path.input_schema.properties).map(([key, property]) => [
+      key,
+      property.default ?? (property.type === "boolean" ? false : ""),
+    ]),
+  );
+}
 
-  useEffect(() => {
-    const refresh = () => setSavedWorkflows(workflowService.listSaved());
-    refresh();
-    window.addEventListener("storage", refresh);
-    window.addEventListener(workflowsChangedEvent, refresh);
-    return () => {
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener(workflowsChangedEvent, refresh);
-    };
+function TemplatesPage() {
+  const [paths, setPaths] = useState<GoldenPath[]>([]);
+  const [selected, setSelected] = useState<GoldenPath | null>(null);
+  const [configuration, setConfiguration] = useState<Record<string, string | boolean>>({});
+  const [workflowName, setWorkflowName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submittedRun, setSubmittedRun] = useState<PlatformRun | null>(null);
+
+  const loadPaths = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setPaths(await platformApi.listGoldenPaths());
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error ? loadError.message : "Unable to reach the platform API.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  return (
-    <AppShell title="Workflow templates" breadcrumb={["workflows", "templates"]}>
-      <SectionTitle
-        title="Your workflows"
-        description="Workflows saved from the canvas are available here"
-      />
-      {savedWorkflows.length ? (
-        <div className="mb-7 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-          {savedWorkflows.map((saved) => (
-            <div key={saved.workflow.id} className="panel flex flex-col p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-display truncate text-sm font-semibold">{saved.workflow.name}</p>
-                <Pill variant={saved.status === "published" ? "success" : "neutral"}>
-                  {saved.status}
-                </Pill>
-              </div>
-              <p className="mt-2 flex-1 text-xs text-muted-foreground">
-                Saved workflow v{saved.workflow.version}
-              </p>
-              <p className="mono mt-3 text-[10px] text-muted-foreground">
-                {saved.workflow.nodes.length} nodes · {saved.workflow.edges.length} relationships
-              </p>
-              <p className="mono mt-1 text-[9px] text-muted-foreground">
-                Saved {new Date(saved.savedAt).toLocaleString()}
-              </p>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="panel mb-7 p-5 text-xs text-muted-foreground">
-          Save a configured workflow from the canvas and it will appear here.
-        </div>
-      )}
+  useEffect(() => {
+    void loadPaths();
+  }, [loadPaths]);
 
+  const openPath = (path: GoldenPath) => {
+    const defaults = defaultsFor(path);
+    setSelected(path);
+    setConfiguration(defaults);
+    setWorkflowName(
+      `${String(defaults["service_name"] ?? defaults["database_name"] ?? path.name)} demo`,
+    );
+    setSubmittedRun(null);
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selected) return;
+    setSubmitting(true);
+    try {
+      const workflow = await platformApi.instantiate(selected.slug, workflowName, configuration);
+      await platformApi.publish(workflow.id);
+      const run = await platformApi.startRun(workflow.id);
+      setSubmittedRun(run);
+      toast.success("Demo run started", {
+        description: "The backend is executing deterministic simulated steps.",
+      });
+    } catch (submitError) {
+      toast.error("Unable to start golden path", {
+        description: submitError instanceof Error ? submitError.message : "Unknown error",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <AppShell title="Golden paths" breadcrumb={["orchestrate", "golden paths"]}>
       <SectionTitle
-        title="Vetted pipelines"
-        description="Every template ships with policy, cost and approval nodes wired in"
+        title="Preconfigured developer journeys"
+        description="Backend-owned, versioned paths that create persistent simulated runs for this demo"
+        action={<Pill variant="info">3 demo paths</Pill>}
       />
-      <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-        {workflowTemplates.map((t) => (
-          <div key={t.id} className="panel flex flex-col p-4">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-display text-sm font-semibold">{t.name}</p>
-              <Pill variant="info">{t.category}</Pill>
+
+      {error ? (
+        <div className="panel mb-5 border-destructive/30 p-5">
+          <p className="text-sm font-medium text-destructive">Platform API unavailable</p>
+          <p className="mt-1 text-xs text-muted-foreground">{error}</p>
+          <p className="mono mt-2 text-[10px] text-muted-foreground">{platformApiUrl}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-3 gap-1.5"
+            onClick={() => void loadPaths()}
+          >
+            <RefreshCw className="size-3.5" /> Retry
+          </Button>
+        </div>
+      ) : null}
+
+      {loading ? (
+        <div className="panel p-5 text-sm text-muted-foreground">Loading golden paths…</div>
+      ) : null}
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        {paths.map((path) => (
+          <article key={path.id} className="panel flex flex-col p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="grid size-9 place-items-center rounded-lg border border-primary/20 bg-primary/8 text-primary">
+                <ShieldCheck className="size-4" />
+              </div>
+              <Pill variant="info">{path.category}</Pill>
             </div>
-            <p className="mt-2 flex-1 text-xs text-muted-foreground">{t.description}</p>
-            <p className="mono mt-3 text-[10px] text-muted-foreground">
-              {t.nodes} nodes · {t.runs} runs
+            <h3 className="mt-4 text-base font-semibold">{path.name}</h3>
+            <p className="mt-2 flex-1 text-xs leading-5 text-muted-foreground">
+              {path.description}
             </p>
-            <Button
-              size="sm"
-              variant="outline"
-              className="mt-3"
-              onClick={() => toast.success(`${t.name} cloned to canvas`)}
-            >
-              Use template
+            <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+              <span className="mono text-[10px] text-muted-foreground">
+                v{path.version} · {path.workflow_definition.nodes.length} steps
+              </span>
+              <Pill>simulated</Pill>
+            </div>
+            <Button size="sm" className="mt-4 gap-1.5" onClick={() => openPath(path)}>
+              <Play className="size-3.5" /> Configure and run
             </Button>
-          </div>
+          </article>
         ))}
       </div>
+
+      {selected ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/35 p-4 backdrop-blur-sm">
+          <div className="panel max-h-[90vh] w-full max-w-xl overflow-y-auto p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <Pill variant="info">{selected.category}</Pill>
+                <h2 className="mt-2 text-lg font-semibold">{selected.name}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {selected.workflow_definition.summary}
+                </p>
+              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Close"
+                onClick={() => setSelected(null)}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+
+            {submittedRun ? (
+              <div className="mt-5 rounded-lg border border-success/30 bg-success/8 p-4">
+                <p className="text-sm font-medium text-success">Run accepted by the backend</p>
+                <p className="mono mt-1 text-[10px] text-muted-foreground">{submittedRun.id}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Execution is simulated. Runs with approval nodes will pause until a decision is
+                  made.
+                </p>
+                <Button asChild size="sm" className="mt-4">
+                  <Link to="/workflows/runs">View live run</Link>
+                </Button>
+              </div>
+            ) : (
+              <form className="mt-5 space-y-4" onSubmit={(event) => void submit(event)}>
+                <label className="block text-xs font-medium">
+                  Workflow name
+                  <Input
+                    className="mt-1.5"
+                    required
+                    value={workflowName}
+                    onChange={(event) => setWorkflowName(event.target.value)}
+                  />
+                </label>
+                {Object.entries(selected.input_schema.properties).map(([key, property]) => (
+                  <label key={key} className="block text-xs font-medium">
+                    {property.type === "boolean" ? (
+                      <span className="flex items-center gap-2 rounded-md border border-border p-3">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(configuration[key])}
+                          onChange={(event) =>
+                            setConfiguration((current) => ({
+                              ...current,
+                              [key]: event.target.checked,
+                            }))
+                          }
+                        />
+                        <span>
+                          {property.title}
+                          <span className="block text-[10px] font-normal text-muted-foreground">
+                            Triggers an intentional policy failure for demonstration.
+                          </span>
+                        </span>
+                      </span>
+                    ) : (
+                      <>
+                        {property.title}
+                        {property.enum ? (
+                          <select
+                            className="mt-1.5 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                            value={String(configuration[key] ?? "")}
+                            onChange={(event) =>
+                              setConfiguration((current) => ({
+                                ...current,
+                                [key]: event.target.value,
+                              }))
+                            }
+                          >
+                            {property.enum.map((option) => (
+                              <option key={option}>{option}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <Input
+                            className="mt-1.5"
+                            required={selected.input_schema.required?.includes(key)}
+                            value={String(configuration[key] ?? "")}
+                            onChange={(event) =>
+                              setConfiguration((current) => ({
+                                ...current,
+                                [key]: event.target.value,
+                              }))
+                            }
+                          />
+                        )}
+                      </>
+                    )}
+                  </label>
+                ))}
+                <div className="rounded-md border border-info/25 bg-info/5 p-3 text-xs text-muted-foreground">
+                  This demo stores real workflow, version, run, node, event, and approval records.
+                  External actions are simulated.
+                </div>
+                <Button className="w-full gap-1.5" disabled={submitting}>
+                  <Play className="size-3.5" /> {submitting ? "Creating run…" : "Publish and run"}
+                </Button>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : null}
     </AppShell>
   );
 }
