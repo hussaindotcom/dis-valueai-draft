@@ -16,17 +16,14 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  Sparkle,
   Workflow,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { organization } from "@/lib/orchestra-data";
-import { CopilotPanel } from "./CopilotPanel";
 
 const nav: {
   section: string;
@@ -73,13 +70,12 @@ export function AppShell({
   title: string;
   breadcrumb?: string[];
   actions?: ReactNode;
-  customHeader?: (helpers: { openCopilot: () => void }) => ReactNode;
+  customHeader?: () => ReactNode;
   mainClassName?: string;
   hideFooter?: boolean;
   children: ReactNode;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const [copilotOpen, setCopilotOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname === to);
@@ -163,16 +159,6 @@ export function AppShell({
                     </div>
                   ))}
                 </ScrollArea>
-                <div className="border-t border-sidebar-border p-3">
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start gap-2 border-slate-900/10 bg-white/18 text-sidebar-foreground shadow-none hover:bg-white/28 hover:text-sidebar-foreground"
-                    onClick={() => setCopilotOpen(true)}
-                  >
-                    <Sparkle className="size-4 text-sidebar-primary" />
-                    Ask copilot
-                  </Button>
-                </div>
               </div>
             </div>
           </div>
@@ -181,7 +167,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {customHeader ? (
-          customHeader({ openCopilot: () => setCopilotOpen(true) })
+          customHeader()
         ) : (
           <header className="sticky top-3 z-20 mx-3 mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-white/55 bg-surface px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.72),0_8px_24px_rgba(30,41,59,.07)] md:px-6">
             <div className="min-w-0 flex-1">
@@ -203,10 +189,6 @@ export function AppShell({
             </div>
             <div className="flex items-center gap-2">
               {actions}
-              <Button size="sm" className="gap-1.5" onClick={() => setCopilotOpen(true)}>
-                <Sparkle className="size-4" />
-                Copilot
-              </Button>
               <div className="grid size-8 place-items-center rounded-full bg-surface-raised mono text-xs font-semibold">
                 AM
               </div>
@@ -259,8 +241,6 @@ export function AppShell({
           </footer>
         ) : null}
       </div>
-
-      <CopilotPanel open={copilotOpen} onOpenChange={setCopilotOpen} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { CheckCircle2, Ellipsis, Pencil, Play, Save, Send, Sparkles, Trash2 } from "lucide-react";
+import { Ellipsis, Lock, LockOpen, Pencil, Play, Save, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -11,26 +11,26 @@ import {
 
 export function WorkflowHeader({
   onSave,
-  onValidate,
   onRun,
-  onCopilot,
-  onPublish,
   onDelete,
   onDuplicate,
   onExport,
   onRename,
+  locked,
+  onToggleLock,
+  running,
   workflowName,
   version,
 }: {
   onSave: () => void;
-  onValidate: () => void;
   onRun: () => void;
-  onCopilot: () => void;
-  onPublish: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
   onExport: () => void;
   onRename: () => void;
+  locked: boolean;
+  onToggleLock: () => void;
+  running: boolean;
   workflowName: string;
   version: string;
 }) {
@@ -49,6 +49,7 @@ export function WorkflowHeader({
           <button
             type="button"
             onClick={onRename}
+            disabled={locked}
             aria-label="Rename workflow"
             className="rounded p-1 text-muted-foreground hover:!bg-transparent hover:!text-muted-foreground"
           >
@@ -64,17 +65,12 @@ export function WorkflowHeader({
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
-        >
-          Editor
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onPublish}
+          onClick={onToggleLock}
+          aria-pressed={!locked}
           className="h-8 gap-1.5 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
         >
-          <Send className="size-3.5" /> Publish
+          {locked ? <Lock className="size-3.5" /> : <LockOpen className="size-3.5" />}
+          {locked ? "Locked" : "Editing"}
         </Button>
         <Button
           variant="ghost"
@@ -117,27 +113,12 @@ export function WorkflowHeader({
           <Save className="size-3.5" /> Save
         </Button>
         <Button
-          variant="outline"
-          size="sm"
-          onClick={onValidate}
-          className="h-8 gap-1.5 border-white/60 bg-white/15 text-foreground/75 shadow-none hover:!bg-white/15 hover:!text-foreground/75"
-        >
-          <CheckCircle2 className="size-3.5" /> Validate
-        </Button>
-        <Button
           size="sm"
           onClick={onRun}
+          disabled={running}
           className="h-8 gap-1.5 bg-primary text-primary-foreground shadow-none hover:!bg-primary hover:!text-primary-foreground"
         >
-          <Play className="size-3.5" /> Run
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onCopilot}
-          className="h-8 gap-1.5 text-foreground/75 hover:!bg-transparent hover:!text-foreground/75"
-        >
-          <Sparkles className="size-3.5 text-primary" /> Copilot
+          <Play className="size-3.5" /> {running ? "Running…" : "Run"}
         </Button>
         <div className="grid size-8 place-items-center rounded-full border border-border bg-surface-raised mono text-[10px] font-semibold text-foreground">
           AM

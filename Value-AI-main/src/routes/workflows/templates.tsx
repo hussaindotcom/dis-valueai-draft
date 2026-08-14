@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -38,7 +38,11 @@ export const Route = createFileRoute("/workflows/templates")({
 
 function SavedWorkflowCard({ saved }: { saved: SavedWorkflow }) {
   return (
-    <div className="panel flex flex-col p-4">
+    <Link
+      to="/workflows"
+      search={{ workflowId: saved.workflow.id }}
+      className="panel flex flex-col p-4 transition-transform duration-300 hover:scale-[1.015]"
+    >
       <div className="flex items-center justify-between gap-2">
         <p className="font-display truncate text-sm font-semibold">{saved.workflow.name}</p>
         <Pill variant={saved.status === "published" ? "success" : "neutral"}>{saved.status}</Pill>
@@ -52,7 +56,7 @@ function SavedWorkflowCard({ saved }: { saved: SavedWorkflow }) {
       <p className="mono mt-1 text-[9px] text-muted-foreground">
         Saved {new Date(saved.savedAt).toLocaleString()}
       </p>
-    </div>
+    </Link>
   );
 }
 

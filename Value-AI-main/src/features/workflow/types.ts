@@ -100,6 +100,8 @@ export type WorkflowNodeData = {
   hasOutgoingConnection?: boolean;
   /** Brief canvas-only state while the perimeter glow hands off to a new edge. */
   isTransferringGlow?: boolean;
+  isLocked?: boolean;
+  runStatus?: "pending" | "running" | "succeeded" | "failed";
 };
 
 export type WorkflowNode = Node<WorkflowNodeData, "configuredWorkflowNode">;
@@ -148,6 +150,19 @@ export type WorkflowPayload = {
 export type SavedWorkflow = WorkflowPayload & {
   status: "draft" | "published";
   savedAt: string;
+};
+
+export type WorkflowRunNodeStatus = "pending" | "running" | "succeeded" | "failed";
+
+export type SavedWorkflowRun = {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  startedAt: string;
+  completedAt?: string;
+  status: "running" | "succeeded" | "failed";
+  nodeStatuses: Record<string, WorkflowRunNodeStatus>;
+  payload: WorkflowPayload;
 };
 
 export type DraftConfiguration = {

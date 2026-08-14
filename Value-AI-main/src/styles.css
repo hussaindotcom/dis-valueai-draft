@@ -380,6 +380,11 @@
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--node-glow) 75%, transparent));
 }
 
+.workflow-node--selected .workflow-node__glass {
+  outline: 2px solid rgba(63, 116, 174, 0.3);
+  outline-offset: 3px;
+}
+
 .workflow-node__glass {
   position: relative;
   z-index: 1;
@@ -452,6 +457,71 @@
     0 0 0 1px rgba(218, 170, 43, 0.2),
     0 0 22px rgba(218, 170, 43, 0.3),
     0 14px 35px rgba(30, 41, 59, 0.1);
+}
+
+.workflow-node[class*="workflow-node--run-"] .workflow-node__orbit,
+.workflow-node[class*="workflow-node--run-"] .workflow-node__handoff {
+  display: none;
+}
+
+.workflow-node--run-pending .workflow-node__glass {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: linear-gradient(145deg, rgba(226, 232, 240, 0.62), rgba(190, 199, 209, 0.38));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 8px 22px rgba(71, 85, 105, 0.1);
+  filter: grayscale(0.75);
+}
+
+.workflow-node--run-running .workflow-node__glass {
+  border-color: rgba(249, 155, 66, 0.8);
+  background: linear-gradient(145deg, rgba(255, 247, 237, 0.68), rgba(251, 191, 126, 0.32));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 20px rgba(245, 139, 42, 0.16),
+    0 0 24px rgba(237, 139, 45, 0.38);
+  animation: run-node-pulse 1.1s ease-in-out infinite alternate;
+}
+
+.workflow-node--run-succeeded .workflow-node__glass {
+  border-color: rgba(67, 194, 128, 0.72);
+  background: linear-gradient(145deg, rgba(240, 253, 247, 0.68), rgba(132, 226, 176, 0.25));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 18px rgba(70, 200, 132, 0.14),
+    0 0 20px rgba(58, 183, 118, 0.24);
+}
+
+.workflow-node--run-failed .workflow-node__glass {
+  border-color: rgba(231, 89, 89, 0.78);
+  background: linear-gradient(145deg, rgba(254, 242, 242, 0.72), rgba(248, 150, 150, 0.28));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 0 0 18px rgba(220, 76, 76, 0.14),
+    0 0 21px rgba(220, 76, 76, 0.3);
+}
+
+.workflow-node--run-pending .react-flow__handle {
+  background: #9aa3ad !important;
+}
+
+.workflow-node--run-running .react-flow__handle {
+  background: #ed8b2d !important;
+}
+
+.workflow-node--run-succeeded .react-flow__handle {
+  background: #22a06b !important;
+}
+
+.workflow-node--run-failed .react-flow__handle {
+  background: #dc4c4c !important;
+}
+
+@keyframes run-node-pulse {
+  to {
+    filter: brightness(1.035);
+    scale: 1.015;
+  }
 }
 
 .workflow-node__glass,

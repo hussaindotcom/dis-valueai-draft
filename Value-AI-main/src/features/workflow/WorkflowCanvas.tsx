@@ -25,18 +25,20 @@ import { ProviderConfigurationPanel } from "./ProviderConfigurationPanel";
 import type {
   DraftConfiguration,
   ProviderNodeDefinition,
+  SavedWorkflowRun,
   WorkflowDefinition,
   WorkflowEdge,
   WorkflowNode,
   WorkflowNodeConfiguration,
+  WorkflowPayload,
+  WorkflowRunNodeStatus,
 } from "./types";
 import { WorkflowHeader } from "./WorkflowHeader";
 import { WorkflowNodeActionsContext } from "./workflow-node-context";
 import { WorkflowNodeCard } from "./WorkflowNodeCard";
-import { workflowService } from "./workflow-service";
+import { workflowRunProgressEvent, workflowService } from "./workflow-service";
 import { serializeWorkflow, validateWorkflow } from "./workflow-utils";
 
-const workflowId = "my-workflow";
 const nodeTypes = { configuredWorkflowNode: WorkflowNodeCard };
 const horizontalSpacing = 360;
 
@@ -95,23 +97,89 @@ function edgeDefinition(source: string, target: string): WorkflowEdge {
   };
 }
 
-function WorkflowWorkspace() {
+function hydrateWorkflow(payload: WorkflowPayload) {
+  const nodes = payload.workflow.nodes.flatMap((savedNode) => {
+    const provider = findProvider(savedNode.providerId);
+    if (!provider) return [];
+    const configuredData = createConfiguredNodeData(provider, savedNode.config);
+    const data =
+      savedNode.configurationStatus === "configured"
+        ? configuredData
+        : { ...configuredData, configurationStatus: "unconfigured" as const };
+    return [
+      {
+        id: savedNode.id,
+        type: "configuredWorkflowNode" as const,
+        position: savedNode.position,
+        data,
+      } satisfies WorkflowNode,
+    ];
+  });
+  const nodeIds = new Set(nodes.map((node) => node.id));
+  const edges = payload.workflow.edges.flatMap((savedEdge) => {
+    if (!nodeIds.has(savedEdge.source) || !nodeIds.has(savedEdge.target)) return [];
+    return [
+      {
+        ...edgeDefinition(savedEdge.source, savedEdge.target),
+        ...savedEdge,
+      } satisfies WorkflowEdge,
+    ];
+  });
+  return { nodes, edges };
+}
+
+function WorkflowWorkspace({ workflowId, runId }: { workflowId?: string; runId?: string }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<WorkflowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<WorkflowEdge>([]);
   const [workflowName, setWorkflowName] = useState("My workflow");
+  const [activeWorkflowId, setActiveWorkflowId] = useState(workflowId ?? "my-workflow");
   const [version] = useState("1.0.0");
   const [panelOpen, setPanelOpen] = useState(true);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [draftConfiguration, setDraftConfiguration] = useState<DraftConfiguration | null>(null);
   const [pendingConnectionSourceId, setPendingConnectionSourceId] = useState<string | null>(null);
   const [glowTransferNodeIds, setGlowTransferNodeIds] = useState<Set<string>>(() => new Set());
+  const [locked, setLocked] = useState(Boolean(workflowId || runId));
+  const [runNodeStatuses, setRunNodeStatuses] = useState<
+    Record<string, WorkflowRunNodeStatus> | undefined
+  >();
+  const [runInProgress, setRunInProgress] = useState(false);
   const nodeSequence = useRef(0);
   const glowTransferTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const workflowClipboardRef = useRef<{ nodes: WorkflowNode[]; edges: WorkflowEdge[] } | null>(
     null,
   );
   const canvasRef = useRef<HTMLDivElement>(null);
-  const { screenToFlowPosition } = useReactFlow<WorkflowNode, WorkflowEdge>();
+  const { screenToFlowPosition, fitView } = useReactFlow<WorkflowNode, WorkflowEdge>();
+
+  useEffect(() => {
+    const run = runId ? workflowService.getRun(runId) : null;
+    const saved = !run && workflowId ? workflowService.getSaved(workflowId) : null;
+    const payload = run?.payload ?? saved;
+    if (!payload) return;
+    const hydrated = hydrateWorkflow(payload);
+    setNodes(hydrated.nodes);
+    setEdges(hydrated.edges);
+    setActiveWorkflowId(payload.workflow.id);
+    setWorkflowName(payload.workflow.name);
+    setRunNodeStatuses(run?.nodeStatuses);
+    setLocked(true);
+    setPanelOpen(false);
+    nodeSequence.current = hydrated.nodes.length;
+    requestAnimationFrame(() => void fitView({ padding: 0.2 }));
+  }, [fitView, runId, setEdges, setNodes, workflowId]);
+
+  useEffect(() => {
+    const onProgress = (event: Event) => {
+      const run = (event as CustomEvent<SavedWorkflowRun>).detail;
+      if (run.workflowId !== activeWorkflowId) return;
+      setRunNodeStatuses(run.nodeStatuses);
+      setRunInProgress(run.status === "running");
+      setLocked(true);
+    };
+    window.addEventListener(workflowRunProgressEvent, onProgress);
+    return () => window.removeEventListener(workflowRunProgressEvent, onProgress);
+  }, [activeWorkflowId]);
 
   const triggerGlowTransfer = useCallback((sourceId: string) => {
     const currentTimer = glowTransferTimers.current.get(sourceId);
@@ -148,14 +216,14 @@ function WorkflowWorkspace() {
 
   const definition = useCallback(
     (): WorkflowDefinition => ({
-      id: workflowId,
+      id: activeWorkflowId,
       name: workflowName,
       version,
       nodes,
       edges,
       hasUnsavedDraft: draftConfiguration !== null,
     }),
-    [draftConfiguration, edges, nodes, version, workflowName],
+    [activeWorkflowId, draftConfiguration, edges, nodes, version, workflowName],
   );
 
   const resetDraft = useCallback((keepConnection = false) => {
@@ -171,6 +239,7 @@ function WorkflowWorkspace() {
 
   const editNode = useCallback(
     (nodeId: string) => {
+      if (locked) return;
       const node = nodes.find((item) => item.id === nodeId);
       if (!node || !findProvider(node.data.providerId)) return;
       setSelectedNodeId(nodeId);
@@ -183,15 +252,19 @@ function WorkflowWorkspace() {
       });
       setPanelOpen(true);
     },
-    [nodes],
+    [locked, nodes],
   );
 
-  const addNextNode = useCallback((nodeId: string) => {
-    setSelectedNodeId(nodeId);
-    setPendingConnectionSourceId(nodeId);
-    setDraftConfiguration(null);
-    setPanelOpen(true);
-  }, []);
+  const addNextNode = useCallback(
+    (nodeId: string) => {
+      if (locked) return;
+      setSelectedNodeId(nodeId);
+      setPendingConnectionSourceId(nodeId);
+      setDraftConfiguration(null);
+      setPanelOpen(true);
+    },
+    [locked],
+  );
 
   const findOpenPosition = useCallback(
     (sourceId: string | null) => {
@@ -220,6 +293,7 @@ function WorkflowWorkspace() {
 
   const selectProvider = useCallback(
     (provider: ProviderNodeDefinition) => {
+      if (locked) return;
       const id = `node-${provider.id}-${String(++nodeSequence.current).padStart(3, "0")}`;
       const sourceId = pendingConnectionSourceId;
       const newNode: WorkflowNode = {
@@ -244,11 +318,20 @@ function WorkflowWorkspace() {
         description: "Click the node when you are ready to configure its parameters.",
       });
     },
-    [findOpenPosition, nodes, pendingConnectionSourceId, setEdges, setNodes, triggerGlowTransfer],
+    [
+      findOpenPosition,
+      locked,
+      nodes,
+      pendingConnectionSourceId,
+      setEdges,
+      setNodes,
+      triggerGlowTransfer,
+    ],
   );
 
   const saveConfiguredNode = useCallback(
     (config: WorkflowNodeConfiguration) => {
+      if (locked) return;
       if (!draftConfiguration) return;
       const provider = findProvider(draftConfiguration.providerId);
       if (!provider) {
@@ -294,6 +377,7 @@ function WorkflowWorkspace() {
     [
       draftConfiguration,
       findOpenPosition,
+      locked,
       nodes,
       pendingConnectionSourceId,
       resetDraft,
@@ -305,6 +389,7 @@ function WorkflowWorkspace() {
 
   const deleteNode = useCallback(
     (nodeId: string) => {
+      if (locked) return;
       const node = nodes.find((item) => item.id === nodeId);
       if (!node || !window.confirm(`Delete ${node.data.providerLabel} and its connected edges?`))
         return;
@@ -315,7 +400,7 @@ function WorkflowWorkspace() {
       resetDraft();
       toast.success(`${node.data.providerLabel} deleted`);
     },
-    [nodes, resetDraft, setEdges, setNodes],
+    [locked, nodes, resetDraft, setEdges, setNodes],
   );
 
   const nodeActions = useMemo(
@@ -325,6 +410,7 @@ function WorkflowWorkspace() {
 
   const onConnect = useCallback(
     (connection: Connection) => {
+      if (locked) return;
       if (!connection.source || !connection.target) return;
       if (connection.source === connection.target) {
         toast.error("A node cannot connect to itself.");
@@ -351,7 +437,7 @@ function WorkflowWorkspace() {
       );
       triggerGlowTransfer(connection.source);
     },
-    [edges, nodes, setEdges, triggerGlowTransfer],
+    [edges, locked, nodes, setEdges, triggerGlowTransfer],
   );
 
   const validate = useCallback(() => {
@@ -435,6 +521,7 @@ function WorkflowWorkspace() {
   }, [definition, edges, nodes]);
 
   const pasteDuplicatedWorkflow = useCallback(() => {
+    if (locked) return;
     const copied = workflowClipboardRef.current;
     if (!copied?.nodes.length) return;
 
@@ -475,26 +562,7 @@ function WorkflowWorkspace() {
     toast.success("Workflow pasted", {
       description: `${duplicatedNodes.length} nodes and ${duplicatedEdges.length} connections duplicated.`,
     });
-  }, [setEdges, setNodes]);
-
-  const publish = useCallback(async () => {
-    const validation = validate();
-    if (!validation.valid) return;
-    try {
-      const payload = serializeWorkflow(definition());
-      const result = await workflowService.publish(payload);
-      toast.success(`${payload.workflow.name} v${payload.workflow.version} published`, {
-        description:
-          result.mode === "api"
-            ? "Published through the workflow API."
-            : "Published locally and added to Templates.",
-      });
-    } catch (error) {
-      toast.error("Unable to publish workflow", {
-        description: error instanceof Error ? error.message : "Unknown error",
-      });
-    }
-  }, [definition, validate]);
+  }, [locked, setEdges, setNodes]);
 
   const rename = useCallback(() => {
     const nextName = window.prompt("Rename workflow", workflowName);
@@ -511,10 +579,13 @@ function WorkflowWorkspace() {
   const deleteWorkflow = useCallback(async () => {
     if (!window.confirm(`Delete ${workflowName} and all of its nodes?`)) return;
     try {
-      await workflowService.delete(workflowId);
+      await workflowService.delete(activeWorkflowId);
       setNodes([]);
       setEdges([]);
       setWorkflowName("My workflow");
+      setActiveWorkflowId(`workflow-${Date.now()}`);
+      setRunNodeStatuses(undefined);
+      setLocked(false);
       nodeSequence.current = 0;
       resetDraft();
       setPanelOpen(true);
@@ -526,23 +597,29 @@ function WorkflowWorkspace() {
         description: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  }, [resetDraft, setEdges, setNodes, workflowName]);
+  }, [activeWorkflowId, resetDraft, setEdges, setNodes, workflowName]);
 
   const run = useCallback(async () => {
+    if (runInProgress) return;
     const validation = validate();
     if (!validation.valid) return;
     const payload = serializeWorkflow(definition());
+    setLocked(true);
+    setPanelOpen(false);
+    setRunInProgress(true);
+    setRunNodeStatuses(Object.fromEntries(nodes.map((node) => [node.id, "pending" as const])));
     try {
       await workflowService.run(payload);
       toast.success("Workflow run submitted", {
         description: `${payload.workflow.nodes.length} nodes · ${payload.workflow.edges.length} relationships`,
       });
     } catch (error) {
-      toast.error("Run not submitted", {
+      setRunInProgress(false);
+      toast.error("Workflow run failed", {
         description: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  }, [definition, validate]);
+  }, [definition, nodes, runInProgress, validate]);
 
   const activeProvider = draftConfiguration
     ? findProvider(draftConfiguration.providerId)
@@ -558,6 +635,24 @@ function WorkflowWorkspace() {
       nodes.filter((node) => node.data.configurationStatus === "configured").map((node) => node.id),
     );
     return edges.map((edge) => {
+      if (runNodeStatuses) {
+        const sourceStatus = runNodeStatuses[edge.source] ?? "pending";
+        const targetStatus = runNodeStatuses[edge.target] ?? "pending";
+        const color =
+          targetStatus === "failed"
+            ? "#dc4c4c"
+            : targetStatus === "running"
+              ? "#ed8b2d"
+              : sourceStatus === "succeeded" && targetStatus === "succeeded"
+                ? "#22a06b"
+                : "#9aa3ad";
+        return {
+          ...edge,
+          className: "workflow-edge--run",
+          markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
+          style: { ...edge.style, stroke: color, strokeWidth: 2 },
+        };
+      }
       const configured = configuredNodeIds.has(edge.source) && configuredNodeIds.has(edge.target);
       const color = configured ? "#22a06b" : "#d7a625";
       return {
@@ -567,7 +662,7 @@ function WorkflowWorkspace() {
         style: { ...edge.style, stroke: color, strokeWidth: 2 },
       };
     });
-  }, [edges, nodes]);
+  }, [edges, nodes, runNodeStatuses]);
   const renderedNodes = useMemo(
     () =>
       nodes.map((node) => ({
@@ -577,26 +672,41 @@ function WorkflowWorkspace() {
           isConnected: connectedNodeIds.has(node.id),
           hasOutgoingConnection: outgoingNodeIds.has(node.id),
           isTransferringGlow: glowTransferNodeIds.has(node.id),
+          isLocked: locked,
+          ...(runNodeStatuses ? { runStatus: runNodeStatuses[node.id] ?? "pending" } : {}),
         },
       })),
-    [connectedNodeIds, glowTransferNodeIds, nodes, outgoingNodeIds],
+    [connectedNodeIds, glowTransferNodeIds, locked, nodes, outgoingNodeIds, runNodeStatuses],
   );
 
   return (
     <AppShell
       title={workflowName}
       breadcrumb={["workflows", "canvas", workflowName]}
-      customHeader={({ openCopilot }) => (
+      customHeader={() => (
         <WorkflowHeader
           onSave={() => void save()}
-          onValidate={() => void validate()}
           onRun={() => void run()}
-          onCopilot={openCopilot}
-          onPublish={() => void publish()}
           onDelete={() => void deleteWorkflow()}
           onDuplicate={duplicateWorkflow}
           onExport={exportWorkflow}
           onRename={rename}
+          locked={locked}
+          running={runInProgress}
+          onToggleLock={() => {
+            if (runId) {
+              toast.info("Saved run snapshots are read-only.");
+              return;
+            }
+            setLocked((current) => {
+              const next = !current;
+              if (next) {
+                resetDraft();
+                setPanelOpen(false);
+              }
+              return next;
+            });
+          }}
           workflowName={workflowName}
           version={version}
         />
@@ -628,11 +738,18 @@ function WorkflowWorkspace() {
                 setSelectedNodeId(selectedNodes[0]?.id ?? null)
               }
               onBeforeDelete={async ({ nodes: nodesToDelete }) =>
-                nodesToDelete.length === 0 ||
-                window.confirm("Delete the selected node and its connected edges?")
+                !locked &&
+                (nodesToDelete.length === 0 ||
+                  window.confirm("Delete the selected node and its connected edges?"))
               }
-              deleteKeyCode={["Backspace", "Delete"]}
+              deleteKeyCode={locked ? null : ["Backspace", "Delete"]}
+              nodesDraggable={!locked}
+              nodesConnectable={!locked}
+              edgesReconnectable={!locked}
+              elementsSelectable
+              selectionOnDrag
               selectionMode={SelectionMode.Partial}
+              panOnDrag={[1, 2]}
               panOnScroll
               fitView
               colorMode="light"
@@ -648,7 +765,7 @@ function WorkflowWorkspace() {
             </ReactFlow>
           </WorkflowNodeActionsContext.Provider>
 
-          {nodes.length === 0 ? (
+          {nodes.length === 0 && !locked ? (
             <button
               type="button"
               onClick={() => {
@@ -662,7 +779,7 @@ function WorkflowWorkspace() {
             </button>
           ) : null}
           <CanvasControls />
-          {!panelOpen ? (
+          {!panelOpen && !locked ? (
             <Button
               type="button"
               size="sm"
@@ -678,7 +795,7 @@ function WorkflowWorkspace() {
           ) : null}
         </section>
 
-        {panelOpen && !draftConfiguration ? (
+        {panelOpen && !draftConfiguration && !locked ? (
           <AddNodePanel onSelectProvider={selectProvider} onClose={closePanel} />
         ) : null}
 
@@ -707,10 +824,10 @@ function WorkflowWorkspace() {
   );
 }
 
-export function WorkflowCanvas() {
+export function WorkflowCanvas({ workflowId, runId }: { workflowId?: string; runId?: string }) {
   return (
     <ReactFlowProvider>
-      <WorkflowWorkspace />
+      <WorkflowWorkspace {...(workflowId ? { workflowId } : {})} {...(runId ? { runId } : {})} />
     </ReactFlowProvider>
   );
 }
