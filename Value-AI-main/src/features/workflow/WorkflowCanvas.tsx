@@ -107,6 +107,9 @@ function WorkflowWorkspace() {
   const [glowTransferNodeIds, setGlowTransferNodeIds] = useState<Set<string>>(() => new Set());
   const nodeSequence = useRef(0);
   const glowTransferTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const workflowClipboardRef = useRef<{ nodes: WorkflowNode[]; edges: WorkflowEdge[] } | null>(
+    null,
+  );
   const canvasRef = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition } = useReactFlow<WorkflowNode, WorkflowEdge>();
 
@@ -377,8 +380,8 @@ function WorkflowWorkspace() {
       toast.success("Workflow saved", {
         description:
           result.mode === "api"
-            ? "Saved to the workflow API."
-            : "Saved locally until a workflow API is configured.",
+            ? "Saved to the workflow API and added to Templates."
+            : "Saved locally and added to Templates by workflow plane.",
       });
     } catch (error) {
       toast.error("Unable to save workflow", {
@@ -386,6 +389,93 @@ function WorkflowWorkspace() {
       });
     }
   }, [definition, validate]);
+
+  const exportWorkflow = useCallback(() => {
+    const payload = serializeWorkflow(definition());
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const safeName = workflowName
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    link.href = url;
+    link.download = `${safeName || "workflow"}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success("Workflow JSON exported", {
+      description: "The current canvas was downloaded without changing saved templates.",
+    });
+  }, [definition, workflowName]);
+
+  const duplicateWorkflow = useCallback(() => {
+    if (!nodes.length) {
+      toast.error("Add at least one node before duplicating the workflow.");
+      return;
+    }
+    workflowClipboardRef.current = {
+      nodes: nodes.map((node) => ({
+        ...node,
+        data: { ...node.data, config: { ...node.data.config } },
+      })),
+      edges: edges.map((edge) => ({ ...edge })),
+    };
+    const clipboardPayload = {
+      kind: "value-ai/workflow",
+      payload: serializeWorkflow(definition()),
+    };
+    void navigator.clipboard?.writeText(JSON.stringify(clipboardPayload)).catch(() => undefined);
+    requestAnimationFrame(() => canvasRef.current?.focus());
+    toast.info("Workflow copied", {
+      description: "Click the canvas and press Ctrl+V to paste a duplicate.",
+    });
+  }, [definition, edges, nodes]);
+
+  const pasteDuplicatedWorkflow = useCallback(() => {
+    const copied = workflowClipboardRef.current;
+    if (!copied?.nodes.length) return;
+
+    const idMap = new Map<string, string>();
+    const duplicatedNodes = copied.nodes.map((node) => {
+      const id = `node-${node.data.providerId}-${String(++nodeSequence.current).padStart(3, "0")}`;
+      idMap.set(node.id, id);
+      const duplicatedData = { ...node.data, config: { ...node.data.config } };
+      delete duplicatedData.isConnected;
+      delete duplicatedData.hasOutgoingConnection;
+      delete duplicatedData.isTransferringGlow;
+      return {
+        ...node,
+        id,
+        selected: false,
+        position: { x: node.position.x + 48, y: node.position.y + 48 },
+        data: duplicatedData,
+      } satisfies WorkflowNode;
+    });
+    const duplicatedEdges = copied.edges.flatMap((edge, index) => {
+      const source = idMap.get(edge.source);
+      const target = idMap.get(edge.target);
+      if (!source || !target) return [];
+      return [
+        {
+          ...edge,
+          id: `edge-${source}-to-${target}-${Date.now()}-${index}`,
+          source,
+          target,
+          selected: false,
+        } satisfies WorkflowEdge,
+      ];
+    });
+
+    setNodes((current) => [...current, ...duplicatedNodes]);
+    setEdges((current) => [...current, ...duplicatedEdges]);
+    setSelectedNodeId(duplicatedNodes[0]?.id ?? null);
+    toast.success("Workflow pasted", {
+      description: `${duplicatedNodes.length} nodes and ${duplicatedEdges.length} connections duplicated.`,
+    });
+  }, [setEdges, setNodes]);
 
   const publish = useCallback(async () => {
     const validation = validate();
@@ -428,7 +518,9 @@ function WorkflowWorkspace() {
       nodeSequence.current = 0;
       resetDraft();
       setPanelOpen(true);
-      toast.success("Workflow deleted");
+      toast.success("Current workflow deleted", {
+        description: "Other saved workflows and vetted templates were not changed.",
+      });
     } catch (error) {
       toast.error("Unable to delete workflow", {
         description: error instanceof Error ? error.message : "Unknown error",
@@ -502,6 +594,8 @@ function WorkflowWorkspace() {
           onCopilot={openCopilot}
           onPublish={() => void publish()}
           onDelete={() => void deleteWorkflow()}
+          onDuplicate={duplicateWorkflow}
+          onExport={exportWorkflow}
           onRename={rename}
           workflowName={workflowName}
           version={version}
@@ -511,7 +605,16 @@ function WorkflowWorkspace() {
       hideFooter
     >
       <div className="relative flex min-h-0 min-w-0 flex-1">
-        <section ref={canvasRef} className="relative min-w-0 flex-1 bg-background">
+        <section
+          ref={canvasRef}
+          tabIndex={0}
+          onPaste={(event) => {
+            if (!workflowClipboardRef.current) return;
+            event.preventDefault();
+            pasteDuplicatedWorkflow();
+          }}
+          className="relative min-w-0 flex-1 bg-background outline-none"
+        >
           <WorkflowNodeActionsContext.Provider value={nodeActions}>
             <ReactFlow<WorkflowNode, WorkflowEdge>
               nodes={renderedNodes}

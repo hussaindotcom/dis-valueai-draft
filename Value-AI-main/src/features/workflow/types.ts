@@ -121,6 +121,7 @@ export type SerializedWorkflowNode = {
   label: string;
   category: string;
   categoryLabel: string;
+  plane: WorkflowPlane;
   configurationStatus: "configured" | "unconfigured";
   config: WorkflowNodeConfiguration;
   position: { x: number; y: number };

@@ -112,6 +112,7 @@ export function serializeWorkflow(workflow: WorkflowDefinition): WorkflowPayload
           label: typeof nodeName === "string" && nodeName ? nodeName : node.data.providerLabel,
           category: node.data.categoryId,
           categoryLabel: node.data.categoryLabel,
+          plane: node.data.plane,
           configurationStatus: node.data.configurationStatus,
           config: provider ? sanitizeConfiguration(provider, node.data.config) : {},
           position: { x: node.position.x, y: node.position.y },

@@ -16,6 +16,8 @@ export function WorkflowHeader({
   onCopilot,
   onPublish,
   onDelete,
+  onDuplicate,
+  onExport,
   onRename,
   workflowName,
   version,
@@ -26,12 +28,14 @@ export function WorkflowHeader({
   onCopilot: () => void;
   onPublish: () => void;
   onDelete: () => void;
+  onDuplicate: () => void;
+  onExport: () => void;
   onRename: () => void;
   workflowName: string;
   version: string;
 }) {
   return (
-    <header className="workflow-header-glass sticky top-0 z-20 flex min-h-[78px] flex-wrap items-center gap-3 border-b border-white/55 px-4 py-2.5 md:px-5">
+    <header className="workflow-header-glass sticky top-3 z-20 mx-3 mt-3 flex min-h-[78px] flex-wrap items-center gap-3 rounded-2xl border border-white/55 px-4 py-2.5 md:px-5">
       <div className="min-w-[190px] flex-1">
         <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
           <span>workflows</span>
@@ -95,8 +99,8 @@ export function WorkflowHeader({
             align="end"
             className="border-border bg-popover text-popover-foreground"
           >
-            <DropdownMenuItem>Duplicate workflow</DropdownMenuItem>
-            <DropdownMenuItem>Export JSON</DropdownMenuItem>
+            <DropdownMenuItem onClick={onDuplicate}>Duplicate workflow</DropdownMenuItem>
+            <DropdownMenuItem onClick={onExport}>Export JSON</DropdownMenuItem>
             <DropdownMenuSeparator className="bg-border" />
             <DropdownMenuItem onClick={onDelete} className="text-destructive">
               Delete workflow
