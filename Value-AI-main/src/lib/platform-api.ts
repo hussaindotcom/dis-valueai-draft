@@ -40,7 +40,7 @@ export type NodeRun = {
   id: string;
   node_key: string;
   label: string;
-  executor: "demo" | "approval" | "agent";
+  executor: "demo" | "approval" | "agent" | "catalog";
   position: number;
   status: string;
   attempt: number;
@@ -74,6 +74,24 @@ export type PlatformApproval = {
   decided_at: string | null;
   decided_by: string | null;
   note: string | null;
+};
+
+export type SoftwareComponent = {
+  id: string;
+  slug: string;
+  name: string;
+  owner: string;
+  runtime: string;
+  lifecycle: string;
+  status: string;
+  scm_provider: string;
+  repository_workspace: string;
+  repository_slug: string;
+  repository_url: string;
+  last_onboarding_run_id: string;
+  evidence: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -113,6 +131,9 @@ export const platformApi = {
       body: JSON.stringify({ inputs: {}, created_by: "demo.user" }),
     }),
   listRuns: () => request<PlatformRun[]>("/runs"),
+  listComponents: () => request<SoftwareComponent[]>("/components"),
+  getComponent: (componentId: string) =>
+    request<SoftwareComponent>(`/components/${encodeURIComponent(componentId)}`),
   listApprovals: (status?: PlatformApproval["status"]) =>
     request<PlatformApproval[]>(`/approvals${status ? `?approval_status=${status}` : ""}`),
   decideApproval: (approvalId: string, decision: "approve" | "reject", note?: string) =>

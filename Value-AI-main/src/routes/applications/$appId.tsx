@@ -1,4 +1,5 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   CircleCheck,
@@ -38,11 +39,11 @@ import {
   terraformModules,
   workflowRuns,
 } from "@/lib/orchestra-data";
+import { platformApi, type SoftwareComponent } from "@/lib/platform-api";
 
 export const Route = createFileRoute("/applications/$appId")({
   loader: ({ params }) => {
     const app = findApplication(params.appId);
-    if (!app) throw notFound();
     return { app };
   },
   head: ({ params }) => ({
@@ -78,6 +79,8 @@ const tabs = [
 
 function ApplicationDetail() {
   const { app } = Route.useLoaderData();
+  const { appId } = Route.useParams();
+  if (!app) return <OnboardedComponentDetail componentId={appId} />;
   const appRuns = workflowRuns.filter((r) => r.app === app.name);
 
   return (
@@ -493,6 +496,134 @@ Estimated monthly cost change: +$180.00`}
             </div>
           </TabsContent>
         </Tabs>
+      </div>
+    </AppShell>
+  );
+}
+
+function OnboardedComponentDetail({ componentId }: { componentId: string }) {
+  const [component, setComponent] = useState<SoftwareComponent | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    platformApi
+      .getComponent(componentId)
+      .then((record) => {
+        if (active) setComponent(record);
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Unable to load the software component.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [componentId]);
+
+  if (error) {
+    return (
+      <AppShell title="Application unavailable" breadcrumb={["valuemomentum", "applications"]}>
+        <div className="panel border-destructive/40 p-6 text-sm text-destructive">{error}</div>
+      </AppShell>
+    );
+  }
+
+  if (!component) {
+    return (
+      <AppShell title="Loading application" breadcrumb={["valuemomentum", "applications"]}>
+        <div className="panel p-6 text-sm text-muted-foreground">
+          Loading the persisted software component…
+        </div>
+      </AppShell>
+    );
+  }
+
+  const scmEvidence =
+    typeof component.evidence["evidence"] === "string"
+      ? component.evidence["evidence"]
+      : "No textual SCM evidence was returned.";
+  const scmMetadata = component.evidence["metadata"] ?? {};
+
+  return (
+    <AppShell
+      title={component.name}
+      breadcrumb={["valuemomentum", "applications", component.name]}
+      actions={
+        <>
+          <Button asChild size="sm" variant="ghost" className="gap-1.5">
+            <Link to="/applications">
+              <ArrowLeft className="size-4" /> All apps
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/workflows/runs">View source run</Link>
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <section className="panel flex flex-wrap items-start gap-4 p-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill variant="success">{component.status}</Pill>
+              <Pill>{component.runtime}</Pill>
+              <Pill>{component.lifecycle}</Pill>
+              <Pill variant="info">{component.scm_provider}</Pill>
+            </div>
+            <a
+              href={component.repository_url}
+              target="_blank"
+              rel="noreferrer"
+              className="mono mt-3 block truncate text-xs text-primary hover:underline"
+            >
+              {component.repository_url}
+            </a>
+          </div>
+          <div className="grid grid-cols-2 gap-3 mono text-xs sm:grid-cols-4">
+            <Stat k="owner" v={component.owner} />
+            <Stat k="workspace" v={component.repository_workspace} />
+            <Stat k="repository" v={component.repository_slug} />
+            <Stat k="provider" v={component.scm_provider} />
+          </div>
+        </section>
+
+        <div className="grid gap-4 xl:grid-cols-3">
+          <section className="panel p-4 xl:col-span-2">
+            <SectionTitle
+              title="SCM onboarding evidence"
+              description="Evidence returned by the standalone SCM agent and persisted by Value AI"
+            />
+            <pre className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-background/70 p-3 text-[11px] leading-relaxed text-muted-foreground">
+              {scmEvidence}
+            </pre>
+          </section>
+
+          <section className="panel p-4">
+            <SectionTitle title="Catalog record" />
+            <div className="space-y-2 mono text-[11px] text-muted-foreground">
+              <Row k="component id" v={component.id} />
+              <Row k="source run" v={component.last_onboarding_run_id} />
+              <Row k="created" v={new Date(component.created_at).toLocaleString()} />
+              <Row k="updated" v={new Date(component.updated_at).toLocaleString()} />
+            </div>
+          </section>
+        </div>
+
+        <section className="panel p-4">
+          <SectionTitle
+            title="SCM metadata"
+            description="Structured metadata preserved from the agent response"
+          />
+          <pre className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-background/70 p-3 text-[11px] leading-relaxed text-muted-foreground">
+            {JSON.stringify(scmMetadata, null, 2)}
+          </pre>
+        </section>
       </div>
     </AppShell>
   );

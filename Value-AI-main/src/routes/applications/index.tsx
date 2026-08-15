@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Plus, Search, Sparkle } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { HealthPill, Pill, SectionTitle } from "@/components/orchestra/primitives";
+import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,8 +19,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Progress } from "@/components/ui/progress";
-import { applications } from "@/lib/orchestra-data";
+import { platformApi, type SoftwareComponent } from "@/lib/platform-api";
 
 export const Route = createFileRoute("/applications/")({
   head: () => ({
@@ -50,10 +49,38 @@ function ApplicationsPage() {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>(["PostgreSQL", "Redis"]);
   const [name, setName] = useState("");
+  const [components, setComponents] = useState<SoftwareComponent[]>([]);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(true);
 
-  const filtered = applications.filter((a) =>
-    `${a.name} ${a.project} ${a.owner} ${a.runtime}`.toLowerCase().includes(query.toLowerCase()),
-  );
+  useEffect(() => {
+    let active = true;
+    platformApi
+      .listComponents()
+      .then((records) => {
+        if (active) setComponents(records);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setCatalogError(error instanceof Error ? error.message : "Unable to load applications.");
+        }
+      })
+      .finally(() => {
+        if (active) setCatalogLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return components.filter((component) =>
+      `${component.name} ${component.repository_workspace} ${component.repository_slug} ${component.owner} ${component.runtime}`
+        .toLowerCase()
+        .includes(normalizedQuery),
+    );
+  }, [components, query]);
 
   const toggle = (r: string) =>
     setPicked((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]));
@@ -289,57 +316,66 @@ function ApplicationsPage() {
         </div>
 
         <SectionTitle
-          title={`${filtered.length} applications`}
-          description="Select an application to inspect environments, resources, Git and Terraform state"
+          title={catalogLoading ? "Loading applications" : `${filtered.length} applications`}
+          description="Services registered by Value AI onboarding workflows"
         />
 
+        {catalogError ? (
+          <div className="panel border-destructive/40 p-4 text-sm text-destructive">
+            {catalogError}
+          </div>
+        ) : null}
+
+        {!catalogLoading && !catalogError && components.length === 0 ? (
+          <div className="panel p-6">
+            <p className="text-sm font-medium">No applications have been onboarded yet.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Run the Onboard an existing service golden path to register the first component.
+            </p>
+            <Button asChild size="sm" variant="outline" className="mt-4">
+              <Link to="/workflows/templates">Open golden paths</Link>
+            </Button>
+          </div>
+        ) : null}
+
         <div className="grid gap-3 lg:grid-cols-2">
-          {filtered.map((app) => (
+          {filtered.map((component) => (
             <Link
-              key={app.id}
+              key={component.id}
               to="/applications/$appId"
-              params={{ appId: app.id }}
+              params={{ appId: component.id }}
               className="panel block p-4 transition-colors hover:border-primary/40"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="mono text-sm font-semibold">{app.name}</p>
+                  <p className="mono text-sm font-semibold">{component.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {app.project} · {app.runtime} · {app.owner}
+                    {component.repository_workspace} · {component.runtime} · {component.owner}
                   </p>
                 </div>
-                <HealthPill health={app.health} />
+                <Pill variant="success">{component.status}</Pill>
               </div>
-              <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{app.description}</p>
+              <p className="mono mt-2 truncate text-xs text-primary">
+                {component.repository_url}
+              </p>
 
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {app.environments.map((e) => (
-                  <Pill key={e.id} variant={e.health === "healthy" ? "success" : e.health === "degraded" ? "warning" : "info"}>
-                    {e.type} · {e.region}
-                  </Pill>
-                ))}
+                <Pill variant="info">{component.scm_provider}</Pill>
+                <Pill>{component.lifecycle}</Pill>
+                <Pill>{component.runtime}</Pill>
               </div>
 
-              <div className="mt-3 grid grid-cols-3 gap-3 mono text-[11px] text-muted-foreground">
+              <div className="mt-3 grid grid-cols-2 gap-3 mono text-[11px] text-muted-foreground">
                 <div>
-                  <p className="text-foreground">{app.version}</p>
-                  <p>release</p>
+                  <p className="truncate text-foreground">{component.repository_slug}</p>
+                  <p>repository</p>
                 </div>
                 <div>
-                  <p className="text-foreground">${app.monthlyCost.toLocaleString()}</p>
-                  <p>per month</p>
+                  <p className="text-foreground">
+                    {new Date(component.updated_at).toLocaleString()}
+                  </p>
+                  <p>last registered</p>
                 </div>
-                <div>
-                  <p className={app.drift ? "text-warning" : "text-foreground"}>{app.drift} drift</p>
-                  <p>reconcile</p>
-                </div>
-              </div>
-
-              <div className="mt-3">
-                <Progress value={(app.policyPass / app.policyTotal) * 100} className="h-1.5 bg-muted" />
-                <p className="mono mt-1 text-[10px] text-muted-foreground">
-                  policy {app.policyPass}/{app.policyTotal} passing
-                </p>
               </div>
             </Link>
           ))}
