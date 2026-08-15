@@ -78,8 +78,8 @@ function TemplatesPage() {
       await platformApi.publish(workflow.id);
       const run = await platformApi.startRun(workflow.id);
       setSubmittedRun(run);
-      toast.success("Demo run started", {
-        description: "The backend is executing deterministic simulated steps.",
+      toast.success("Golden-path run started", {
+        description: "Real integrations and simulated preview steps are identified in run history.",
       });
     } catch (submitError) {
       toast.error("Unable to start golden path", {
@@ -94,7 +94,7 @@ function TemplatesPage() {
     <AppShell title="Golden paths" breadcrumb={["orchestrate", "golden paths"]}>
       <SectionTitle
         title="Preconfigured developer journeys"
-        description="Backend-owned, versioned paths that create persistent simulated runs for this demo"
+        description="Backend-owned, versioned paths with persistent approvals and integration evidence"
         action={<Pill variant="info">3 demo paths</Pill>}
       />
       {error ? (
@@ -134,7 +134,11 @@ function TemplatesPage() {
               <span className="mono text-[10px] text-muted-foreground">
                 v{path.version} · {path.workflow_definition.nodes.length} steps
               </span>
-              <Pill>simulated</Pill>
+              <Pill>
+                {path.workflow_definition.nodes.some((node) => node.executor === "agent")
+                  ? "hybrid"
+                  : "simulated"}
+              </Pill>
             </div>
             <Button size="sm" className="mt-4 gap-1.5" onClick={() => openPath(path)}>
               <Play className="size-3.5" /> Configure and run
@@ -169,8 +173,8 @@ function TemplatesPage() {
                 <p className="text-sm font-medium text-success">Run accepted by the backend</p>
                 <p className="mono mt-1 text-[10px] text-muted-foreground">{submittedRun.id}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Execution is simulated. Runs with approval nodes will pause until a decision is
-                  made.
+                  The run is persisted. Approval nodes pause execution, and integration steps record
+                  real external evidence.
                 </p>
                 <Button asChild size="sm" className="mt-4">
                   <Link to="/workflows/runs">View live run</Link>
@@ -244,8 +248,8 @@ function TemplatesPage() {
                   </label>
                 ))}
                 <div className="rounded-md border border-info/25 bg-info/5 p-3 text-xs text-muted-foreground">
-                  This demo stores real workflow, version, run, node, event, and approval records.
-                  External actions are simulated.
+                  Each node labels whether it is a real agent integration or a simulated preview.
+                  Repository changes require an approval before a pull request can be created.
                 </div>
                 <Button className="w-full gap-1.5" disabled={submitting}>
                   <Play className="size-3.5" /> {submitting ? "Creating run…" : "Publish and run"}

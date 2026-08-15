@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RefreshCw } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
@@ -30,6 +30,94 @@ function elapsed(run: PlatformRun): string {
   const end = run.finished_at ? new Date(run.finished_at).getTime() : Date.now();
   const seconds = Math.max(0, Math.floor((end - new Date(run.started_at).getTime()) / 1000));
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function StructuredEvidence({ output }: { output: Record<string, unknown> }) {
+  const plan = record(output["plan"]);
+  const delivery = record(output["delivery"]);
+  const pipeline = record(output["pipeline"]);
+
+  if (plan) {
+    const changes = Array.isArray(plan["changes"])
+      ? plan["changes"].map(record).filter((change) => change !== null)
+      : [];
+    return (
+      <div className="mt-3 rounded-md border border-info/25 bg-info/5 p-3 text-[10px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <Pill variant="info">{String(plan["workload_type"] ?? "delivery plan")}</Pill>
+          <span className="mono text-muted-foreground">{String(plan["image"] ?? "")}</span>
+        </div>
+        <p className="mono mt-2 break-all text-[9px] text-muted-foreground">
+          plan {String(plan["plan_digest"] ?? "")}
+        </p>
+        <div className="mt-2 space-y-1">
+          {changes.map((change) => (
+            <details key={String(change["path"])} className="rounded border border-border p-2">
+              <summary className="cursor-pointer">
+                <span className="mr-2 uppercase text-primary">{String(change["operation"])}</span>
+                <span className="mono">{String(change["path"])}</span>
+              </summary>
+              <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap bg-muted p-2 text-[9px] text-muted-foreground">
+                {String(change["content"] ?? "")}
+              </pre>
+            </details>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (delivery) {
+    return (
+      <div className="mt-3 rounded-md border border-success/25 bg-success/5 p-3 text-[10px]">
+        <p>
+          Pull request #{String(delivery["pull_request_id"] ?? "")} created on{" "}
+          <span className="mono">{String(delivery["branch"] ?? "")}</span>
+        </p>
+        {delivery["pull_request_url"] ? (
+          <a
+            className="mt-2 inline-flex items-center gap-1 text-primary hover:underline"
+            href={String(delivery["pull_request_url"])}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open pull request <ExternalLink className="size-3" />
+          </a>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (pipeline) {
+    return (
+      <div className="mt-3 rounded-md border border-success/25 bg-success/5 p-3 text-[10px]">
+        <div className="flex items-center gap-2">
+          <Pill variant={pipeline["status"] === "successful" ? "success" : "danger"}>
+            {String(pipeline["status"] ?? "unknown")}
+          </Pill>
+          <span>Bitbucket Pipeline #{String(pipeline["build_number"] ?? "")}</span>
+        </div>
+        {pipeline["pipeline_url"] ? (
+          <a
+            className="mt-2 inline-flex items-center gap-1 text-primary hover:underline"
+            href={String(pipeline["pipeline_url"])}
+            target="_blank"
+            rel="noreferrer"
+          >
+            View pipeline <ExternalLink className="size-3" />
+          </a>
+        ) : null}
+      </div>
+    );
+  }
+
+  return null;
 }
 
 function RunsPage() {
@@ -116,6 +204,7 @@ function RunsPage() {
                   {node.error ? (
                     <p className="mt-2 text-[11px] text-destructive">{node.error}</p>
                   ) : null}
+                  <StructuredEvidence output={node.output} />
                   {node.logs ? (
                     <details className="mt-2">
                       <summary className="cursor-pointer text-[10px] text-primary">

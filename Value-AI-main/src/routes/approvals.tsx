@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
-import { platformApi, type PlatformApproval } from "@/lib/platform-api";
+import { platformApi, type PlatformApproval, type PlatformRun } from "@/lib/platform-api";
 
 export const Route = createFileRoute("/approvals")({
   head: () => ({
@@ -20,13 +20,19 @@ export const Route = createFileRoute("/approvals")({
 
 function ApprovalsPage() {
   const [approvals, setApprovals] = useState<PlatformApproval[]>([]);
+  const [runs, setRuns] = useState<PlatformRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [deciding, setDeciding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadApprovals = useCallback(async () => {
     try {
-      setApprovals(await platformApi.listApprovals());
+      const [nextApprovals, nextRuns] = await Promise.all([
+        platformApi.listApprovals(),
+        platformApi.listRuns(),
+      ]);
+      setApprovals(nextApprovals);
+      setRuns(nextRuns);
       setError(null);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load approvals.");
@@ -63,6 +69,15 @@ function ApprovalsPage() {
   const pending = approvals.filter((approval) => approval.status === "pending");
   const decided = approvals.filter((approval) => approval.status !== "pending");
 
+  const planFor = (approval: PlatformApproval) => {
+    const run = runs.find((candidate) => candidate.id === approval.run_id);
+    const planNode = run?.node_runs.find((node) => node.node_key === "generate-change-plan");
+    const plan = planNode?.output["plan"];
+    return plan && typeof plan === "object" && !Array.isArray(plan)
+      ? (plan as Record<string, unknown>)
+      : null;
+  };
+
   return (
     <AppShell title="Approvals" breadcrumb={["orchestrate", "approvals"]}>
       <SectionTitle
@@ -91,41 +106,83 @@ function ApprovalsPage() {
         </div>
       ) : null}
       <div className="grid gap-4 xl:grid-cols-2">
-        {pending.map((approval) => (
-          <article key={approval.id} className="panel p-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Pill variant="warning">pending</Pill>
-              <span className="mono text-[10px] text-muted-foreground">
-                run {approval.run_id.slice(0, 8)}
-              </span>
-              <span className="mono ml-auto text-[10px] text-muted-foreground">
-                {new Date(approval.requested_at).toLocaleString()}
-              </span>
-            </div>
-            <p className="mt-3 text-sm">{approval.summary}</p>
-            <p className="mt-2 text-xs text-muted-foreground">
-              This decision controls a simulated executor. It does not make an external
-              infrastructure change.
-            </p>
-            <div className="mt-4 flex gap-2">
-              <Button
-                className="flex-1 gap-1.5"
-                disabled={deciding === approval.id}
-                onClick={() => void decide(approval, "approve")}
-              >
-                <Check className="size-3.5" /> Approve and resume
-              </Button>
-              <Button
-                className="flex-1 gap-1.5"
-                variant="outline"
-                disabled={deciding === approval.id}
-                onClick={() => void decide(approval, "reject")}
-              >
-                <X className="size-3.5" /> Reject
-              </Button>
-            </div>
-          </article>
-        ))}
+        {pending.map((approval) => {
+          const plan = planFor(approval);
+          const changes = Array.isArray(plan?.["changes"])
+            ? (plan["changes"] as Record<string, unknown>[])
+            : [];
+          return (
+            <article key={approval.id} className="panel p-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Pill variant="warning">pending</Pill>
+                <span className="mono text-[10px] text-muted-foreground">
+                  run {approval.run_id.slice(0, 8)}
+                </span>
+                <span className="mono ml-auto text-[10px] text-muted-foreground">
+                  {new Date(approval.requested_at).toLocaleString()}
+                </span>
+              </div>
+              <p className="mt-3 text-sm">{approval.summary}</p>
+              {plan ? (
+                <div className="mt-3 rounded-md border border-warning/30 bg-warning/5 p-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <Pill variant="warning">{String(plan["workload_type"])}</Pill>
+                    <span className="mono text-[10px] text-muted-foreground">
+                      {String(plan["image"])}
+                    </span>
+                  </div>
+                  <p className="mono mt-2 break-all text-[9px] text-muted-foreground">
+                    Approved plan digest: {String(plan["plan_digest"])}
+                  </p>
+                  <div className="mt-3 space-y-1">
+                    {changes.map((change) => (
+                      <details
+                        key={String(change["path"])}
+                        className="rounded border border-border bg-background/60 p-2 text-[10px]"
+                      >
+                        <summary className="cursor-pointer">
+                          <span className="mr-2 uppercase text-primary">
+                            {String(change["operation"])}
+                          </span>
+                          <span className="mono">{String(change["path"])}</span>
+                        </summary>
+                        <pre className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap bg-muted p-2 text-[9px] text-muted-foreground">
+                          {String(change["content"] ?? "")}
+                        </pre>
+                      </details>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  No generated repository plan is attached to this approval.
+                </p>
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">
+                {plan
+                  ? "Approval authorizes the SCM agent to apply only this plan on a new branch and open a pull request. It does not merge or deploy the change."
+                  : "This approval controls the next workflow step; review the persisted run evidence before deciding."}
+              </p>
+              <div className="mt-4 flex gap-2">
+                <Button
+                  className="flex-1 gap-1.5"
+                  disabled={deciding === approval.id}
+                  onClick={() => void decide(approval, "approve")}
+                >
+                  <Check className="size-3.5" /> Approve and resume
+                </Button>
+                <Button
+                  className="flex-1 gap-1.5"
+                  variant="outline"
+                  disabled={deciding === approval.id}
+                  onClick={() => void decide(approval, "reject")}
+                >
+                  <X className="size-3.5" /> Reject
+                </Button>
+              </div>
+            </article>
+          );
+        })}
       </div>
 
       {decided.length ? (
