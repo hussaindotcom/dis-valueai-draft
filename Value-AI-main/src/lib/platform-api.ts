@@ -40,7 +40,7 @@ export type NodeRun = {
   id: string;
   node_key: string;
   label: string;
-  executor: "demo" | "approval";
+  executor: "demo" | "approval" | "agent";
   position: number;
   status: string;
   attempt: number;
@@ -55,7 +55,7 @@ export type PlatformRun = {
   id: string;
   workflow_version_id: string;
   status: string;
-  execution_mode: "simulated";
+  execution_mode: "simulated" | "hybrid";
   inputs: Record<string, unknown>;
   created_by: string;
   created_at: string;

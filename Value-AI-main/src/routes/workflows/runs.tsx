@@ -126,6 +126,16 @@ function RunsPage() {
                       </pre>
                     </details>
                   ) : null}
+                  {Object.keys(node.output).length ? (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-[10px] text-primary">
+                        View persisted evidence
+                      </summary>
+                      <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 text-[9px] text-muted-foreground">
+                        {JSON.stringify(node.output, null, 2)}
+                      </pre>
+                    </details>
+                  ) : null}
                 </div>
               ))}
             </div>
