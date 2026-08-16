@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: docker.io/ghulam6703/valueai-frontend:3
+          image: docker.io/ghulam6703/valueai-frontend:latest
           imagePullPolicy: Always
           ports:
             - name: http
@@ -107,5 +107,4 @@ spec:
     termination: edge
     insecureEdgeTerminationPolicy: Redirect
   wildcardPolicy: None
-
 

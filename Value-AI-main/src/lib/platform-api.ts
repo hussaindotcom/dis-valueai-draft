@@ -94,6 +94,29 @@ export type SoftwareComponent = {
   updated_at: string;
 };
 
+export type PlatformCatalog = {
+  resource_types: {
+    type: string;
+    classes: string[];
+    owner: string;
+    status: "verified" | "experimental";
+    description: string;
+    cost_policy: string;
+  }[];
+  baselines: {
+    name: string;
+    version: string;
+    implementation: string;
+    verified: boolean;
+  }[];
+  workflow_templates: {
+    slug: string;
+    name: string;
+    description: string;
+    status: "verified" | "experimental";
+  }[];
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${platformApiUrl}${path}`, {
     ...init,
@@ -132,6 +155,7 @@ export const platformApi = {
     }),
   listRuns: () => request<PlatformRun[]>("/runs"),
   listComponents: () => request<SoftwareComponent[]>("/components"),
+  getCatalog: () => request<PlatformCatalog>("/catalog"),
   getComponent: (componentId: string) =>
     request<SoftwareComponent>(`/components/${encodeURIComponent(componentId)}`),
   listApprovals: (status?: PlatformApproval["status"]) =>

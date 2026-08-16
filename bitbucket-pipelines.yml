@@ -15,10 +15,11 @@ pipelines:
             # Build the Value AI frontend with an immutable build-number tag.
             - VERSION="$BITBUCKET_BUILD_NUMBER"
             - IMAGE_NAME="docker.io/$DOCKER_USER/valueai-frontend"
-            - docker build --pull -f Value-AI-main/Dockerfile -t "$IMAGE_NAME:$VERSION" Value-AI-main
+            - docker build --pull -f Value-AI-main/Dockerfile -t "$IMAGE_NAME:$VERSION" -t "$IMAGE_NAME:latest" Value-AI-main
 
-            # Publish the versioned frontend image.
+            # Publish the immutable version and the current feature image.
             - docker push "$IMAGE_NAME:$VERSION"
+            - docker push "$IMAGE_NAME:latest"
 
 definitions:
   services:
