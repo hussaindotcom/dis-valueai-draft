@@ -218,6 +218,7 @@ function TemplatesPage() {
                         {property.enum ? (
                           <select
                             className="mt-1.5 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                            required={selected.input_schema.required?.includes(key)}
                             value={String(configuration[key] ?? "")}
                             onChange={(event) =>
                               setConfiguration((current) => ({
@@ -226,6 +227,11 @@ function TemplatesPage() {
                               }))
                             }
                           >
+                            {property.default === undefined ? (
+                              <option value="" disabled>
+                                Select…
+                              </option>
+                            ) : null}
                             {property.enum.map((option) => (
                               <option key={option}>{option}</option>
                             ))}
