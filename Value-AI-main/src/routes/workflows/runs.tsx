@@ -44,9 +44,66 @@ function StructuredEvidence({ output }: { output: Record<string, unknown> }) {
   const pipeline = record(output["pipeline"]);
 
   if (plan) {
+    const awsPolicy = record(plan["policy"]);
     const changes = Array.isArray(plan["changes"])
       ? plan["changes"].map(record).filter((change) => change !== null)
       : [];
+    const isAwsDatabasePlan = Boolean(plan["stack_name"] && plan["engine"]);
+
+    if (isAwsDatabasePlan) {
+      return (
+        <div className="mt-3 rounded-md border border-info/25 bg-info/5 p-3 text-[10px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill variant="info">AWS RDS</Pill>
+            <span className="mono">{String(plan["stack_name"])}</span>
+            <span className="mono text-muted-foreground">
+              {String(plan["engine"])} · {String(plan["instance_class"])} · {String(plan["region"])}
+            </span>
+          </div>
+          <p className="mono mt-2 break-all text-[9px] text-muted-foreground">
+            plan {String(plan["plan_digest"] ?? "")}
+          </p>
+          <p className="mono mt-1 break-all text-[9px] text-muted-foreground">
+            template {String(plan["template_sha256"] ?? "")}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1">
+            <Pill variant={awsPolicy?.["zero_spend_target"] ? "success" : "warning"}>
+              zero-spend target
+            </Pill>
+            <Pill variant={awsPolicy?.["single_az"] ? "success" : "warning"}>single AZ</Pill>
+            <Pill variant={awsPolicy?.["public_access"] ? "danger" : "success"}>private</Pill>
+            <Pill variant={awsPolicy?.["nat_gateway"] ? "danger" : "success"}>no NAT gateway</Pill>
+            <Pill variant={awsPolicy?.["load_balancer"] ? "danger" : "success"}>no load balancer</Pill>
+          </div>
+          <div className="mt-2 space-y-1">
+            {changes.map((change, index) => (
+              <div
+                key={`${String(change["resource"])}-${index}`}
+                className="flex items-center justify-between rounded border border-border p-2"
+              >
+                <span className="uppercase text-primary">{String(change["action"] ?? "change")}</span>
+                <span className="mono">
+                  {String(change["resource"] ?? "resource")}
+                  {change["count"] ? ` × ${String(change["count"])}` : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+          {plan["template"] ? (
+            <details className="mt-2 rounded border border-border p-2">
+              <summary className="cursor-pointer text-primary">Review CloudFormation template</summary>
+              <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap bg-muted p-2 text-[9px] text-muted-foreground">
+                {String(plan["template"])}
+              </pre>
+            </details>
+          ) : null}
+          {awsPolicy?.["warning"] ? (
+            <p className="mt-2 text-warning">{String(awsPolicy["warning"])}</p>
+          ) : null}
+        </div>
+      );
+    }
+
     return (
       <div className="mt-3 rounded-md border border-info/25 bg-info/5 p-3 text-[10px]">
         <div className="flex flex-wrap items-center gap-2">
