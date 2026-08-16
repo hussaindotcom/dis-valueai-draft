@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Play, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { Eye, Pencil, Play, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -7,7 +7,13 @@ import { AppShell } from "@/components/orchestra/AppShell";
 import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { type GoldenPath, platformApi, platformApiUrl, type PlatformRun } from "@/lib/platform-api";
+import {
+  type GoldenPath,
+  platformApi,
+  platformApiUrl,
+  type PlatformRun,
+  type PlatformWorkflow,
+} from "@/lib/platform-api";
 
 export const Route = createFileRoute("/workflows/templates")({
   head: () => ({
@@ -15,7 +21,7 @@ export const Route = createFileRoute("/workflows/templates")({
       { title: "Golden paths — Value AI" },
       {
         name: "description",
-        content: "Three governed, preconfigured paths for the Value AI platform demo.",
+        content: "Governed, preconfigured paths for the Value AI platform demo.",
       },
     ],
   }),
@@ -33,6 +39,7 @@ function defaultsFor(path: GoldenPath): Record<string, string | boolean> {
 
 function TemplatesPage() {
   const [paths, setPaths] = useState<GoldenPath[]>([]);
+  const [customWorkflows, setCustomWorkflows] = useState<PlatformWorkflow[]>([]);
   const [selected, setSelected] = useState<GoldenPath | null>(null);
   const [configuration, setConfiguration] = useState<Record<string, string | boolean>>({});
   const [workflowName, setWorkflowName] = useState("");
@@ -45,7 +52,12 @@ function TemplatesPage() {
     setLoading(true);
     setError(null);
     try {
-      setPaths(await platformApi.listGoldenPaths());
+      const [goldenPaths, workflows] = await Promise.all([
+        platformApi.listGoldenPaths(),
+        platformApi.listWorkflows(),
+      ]);
+      setPaths(goldenPaths);
+      setCustomWorkflows(workflows.filter((workflow) => workflow.golden_path_id === null));
     } catch (loadError) {
       setError(
         loadError instanceof Error ? loadError.message : "Unable to reach the platform API.",
@@ -95,7 +107,7 @@ function TemplatesPage() {
       <SectionTitle
         title="Preconfigured developer journeys"
         description="Backend-owned, versioned paths with persistent approvals and integration evidence"
-        action={<Pill variant="info">3 demo paths</Pill>}
+        action={<Pill variant="info">{paths.length} golden paths</Pill>}
       />
       {error ? (
         <div className="panel mb-5 border-destructive/30 p-5">
@@ -140,12 +152,49 @@ function TemplatesPage() {
                   : "simulated"}
               </Pill>
             </div>
-            <Button size="sm" className="mt-4 gap-1.5" onClick={() => openPath(path)}>
-              <Play className="size-3.5" /> Configure and run
-            </Button>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Button asChild size="sm" variant="outline" className="gap-1.5">
+                <Link to="/workflows/golden-paths/$slug" params={{ slug: path.slug }}>
+                  <Eye className="size-3.5" /> View
+                </Link>
+              </Button>
+              <Button size="sm" className="gap-1.5" onClick={() => openPath(path)}>
+                <Play className="size-3.5" /> Use path
+              </Button>
+            </div>
           </article>
         ))}
       </div>
+
+      {customWorkflows.length ? (
+        <section className="mt-8">
+          <SectionTitle
+            title="Your workflows"
+            description="Independent drafts duplicated from governed golden paths"
+            action={<Pill>{customWorkflows.length} custom</Pill>}
+          />
+          <div className="grid gap-4 lg:grid-cols-3">
+            {customWorkflows.map((workflow) => (
+              <article key={workflow.id} className="panel flex items-center gap-4 p-5">
+                <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-primary/20 bg-primary/8 text-primary">
+                  <Pencil className="size-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate text-sm font-semibold">{workflow.name}</h3>
+                  <p className="mono mt-1 text-[10px] text-muted-foreground">
+                    {workflow.status} · {new Date(workflow.updated_at).toLocaleString()}
+                  </p>
+                </div>
+                <Button asChild size="sm" variant="outline">
+                  <Link to="/workflows/custom/$workflowId" params={{ workflowId: workflow.id }}>
+                    Edit
+                  </Link>
+                </Button>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {selected ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/35 p-4 backdrop-blur-sm">

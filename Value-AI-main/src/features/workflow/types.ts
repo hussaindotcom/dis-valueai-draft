@@ -100,6 +100,8 @@ export type WorkflowNodeData = {
   hasOutgoingConnection?: boolean;
   /** Brief canvas-only state while the perimeter glow hands off to a new edge. */
   isTransferringGlow?: boolean;
+  isLocked?: boolean;
+  runStatus?: "pending" | "running" | "succeeded" | "failed";
 };
 
 export type WorkflowNode = Node<WorkflowNodeData, "configuredWorkflowNode">;

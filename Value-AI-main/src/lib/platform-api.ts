@@ -21,12 +21,27 @@ export type GoldenPath = {
   };
   workflow_definition: {
     summary: string;
-    nodes: { key: string; label: string; executor: string; depends_on: string[] }[];
+    source_golden_path?: string;
+    source_golden_path_version?: string;
+    nodes: GoldenPathNode[];
   };
+};
+
+export type GoldenPathNode = {
+  key: string;
+  label: string;
+  executor: string;
+  depends_on: string[];
+  agent?: string;
+  action?: string;
+  approval_summary?: string;
+  fail_when_input?: string;
+  position?: { x: number; y: number };
 };
 
 export type PlatformWorkflow = {
   id: string;
+  golden_path_id: string | null;
   name: string;
   slug: string;
   status: "draft" | "published";
@@ -34,6 +49,11 @@ export type PlatformWorkflow = {
   created_by: string;
   created_at: string;
   updated_at: string;
+};
+
+export type PlatformWorkflowDraft = {
+  workflow: PlatformWorkflow;
+  definition: GoldenPath["workflow_definition"];
 };
 
 export type NodeRun = {
@@ -138,6 +158,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const platformApi = {
   listGoldenPaths: () => request<GoldenPath[]>("/golden-paths"),
+  getGoldenPath: (slug: string) => request<GoldenPath>(`/golden-paths/${encodeURIComponent(slug)}`),
+  duplicateGoldenPath: (slug: string, name: string) =>
+    request<PlatformWorkflowDraft>(`/golden-paths/${encodeURIComponent(slug)}/duplicate`, {
+      method: "POST",
+      body: JSON.stringify({ name, created_by: "demo.user" }),
+    }),
   instantiate: (slug: string, name: string, configuration: Record<string, unknown>) =>
     request<PlatformWorkflow>(`/golden-paths/${encodeURIComponent(slug)}/instantiate`, {
       method: "POST",
@@ -148,6 +174,18 @@ export const platformApi = {
       `/workflows/${encodeURIComponent(workflowId)}/publish`,
       { method: "POST" },
     ),
+  getWorkflowDraft: (workflowId: string) =>
+    request<PlatformWorkflowDraft>(`/workflows/${encodeURIComponent(workflowId)}/draft`),
+  listWorkflows: () => request<PlatformWorkflow[]>("/workflows"),
+  updateWorkflowDraft: (
+    workflowId: string,
+    name: string,
+    definition: GoldenPath["workflow_definition"],
+  ) =>
+    request<PlatformWorkflowDraft>(`/workflows/${encodeURIComponent(workflowId)}/draft`, {
+      method: "PUT",
+      body: JSON.stringify({ name, definition }),
+    }),
   startRun: (workflowId: string) =>
     request<PlatformRun>(`/workflows/${encodeURIComponent(workflowId)}/runs`, {
       method: "POST",

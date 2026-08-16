@@ -22,6 +22,8 @@ import { Route as ApplicationsAppIdRouteImport } from './routes/applications/$ap
 import { Route as WorkflowsIndexRouteImport } from './routes/workflows/index'
 import { Route as WorkflowsRunsRouteImport } from './routes/workflows/runs'
 import { Route as WorkflowsTemplatesRouteImport } from './routes/workflows/templates'
+import { Route as WorkflowsCustomWorkflowIdRouteImport } from './routes/workflows/custom/$workflowId'
+import { Route as WorkflowsGoldenPathsSlugRouteImport } from './routes/workflows/golden-paths/$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +90,18 @@ const WorkflowsTemplatesRoute = WorkflowsTemplatesRouteImport.update({
   path: '/workflows/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkflowsCustomWorkflowIdRoute =
+  WorkflowsCustomWorkflowIdRouteImport.update({
+    id: '/workflows/custom/$workflowId',
+    path: '/workflows/custom/$workflowId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const WorkflowsGoldenPathsSlugRoute =
+  WorkflowsGoldenPathsSlugRouteImport.update({
+    id: '/workflows/golden-paths/$slug',
+    path: '/workflows/golden-paths/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -103,6 +117,8 @@ export interface FileRoutesByFullPath {
   '/workflows/templates': typeof WorkflowsTemplatesRoute
   '/applications/': typeof ApplicationsIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
+  '/workflows/custom/$workflowId': typeof WorkflowsCustomWorkflowIdRoute
+  '/workflows/golden-paths/$slug': typeof WorkflowsGoldenPathsSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -118,6 +134,8 @@ export interface FileRoutesByTo {
   '/workflows/templates': typeof WorkflowsTemplatesRoute
   '/applications': typeof ApplicationsIndexRoute
   '/workflows': typeof WorkflowsIndexRoute
+  '/workflows/custom/$workflowId': typeof WorkflowsCustomWorkflowIdRoute
+  '/workflows/golden-paths/$slug': typeof WorkflowsGoldenPathsSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -134,6 +152,8 @@ export interface FileRoutesById {
   '/workflows/templates': typeof WorkflowsTemplatesRoute
   '/applications/': typeof ApplicationsIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
+  '/workflows/custom/$workflowId': typeof WorkflowsCustomWorkflowIdRoute
+  '/workflows/golden-paths/$slug': typeof WorkflowsGoldenPathsSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -151,6 +171,8 @@ export interface FileRouteTypes {
     | '/workflows/templates'
     | '/applications/'
     | '/workflows/'
+    | '/workflows/custom/$workflowId'
+    | '/workflows/golden-paths/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +188,8 @@ export interface FileRouteTypes {
     | '/workflows/templates'
     | '/applications'
     | '/workflows'
+    | '/workflows/custom/$workflowId'
+    | '/workflows/golden-paths/$slug'
   id:
     | '__root__'
     | '/'
@@ -181,6 +205,8 @@ export interface FileRouteTypes {
     | '/workflows/templates'
     | '/applications/'
     | '/workflows/'
+    | '/workflows/custom/$workflowId'
+    | '/workflows/golden-paths/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -197,6 +223,8 @@ export interface RootRouteChildren {
   WorkflowsTemplatesRoute: typeof WorkflowsTemplatesRoute
   ApplicationsIndexRoute: typeof ApplicationsIndexRoute
   WorkflowsIndexRoute: typeof WorkflowsIndexRoute
+  WorkflowsCustomWorkflowIdRoute: typeof WorkflowsCustomWorkflowIdRoute
+  WorkflowsGoldenPathsSlugRoute: typeof WorkflowsGoldenPathsSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -292,6 +320,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkflowsTemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workflows/custom/$workflowId': {
+      id: '/workflows/custom/$workflowId'
+      path: '/workflows/custom/$workflowId'
+      fullPath: '/workflows/custom/$workflowId'
+      preLoaderRoute: typeof WorkflowsCustomWorkflowIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workflows/golden-paths/$slug': {
+      id: '/workflows/golden-paths/$slug'
+      path: '/workflows/golden-paths/$slug'
+      fullPath: '/workflows/golden-paths/$slug'
+      preLoaderRoute: typeof WorkflowsGoldenPathsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -309,6 +351,8 @@ const rootRouteChildren: RootRouteChildren = {
   WorkflowsTemplatesRoute: WorkflowsTemplatesRoute,
   ApplicationsIndexRoute: ApplicationsIndexRoute,
   WorkflowsIndexRoute: WorkflowsIndexRoute,
+  WorkflowsCustomWorkflowIdRoute: WorkflowsCustomWorkflowIdRoute,
+  WorkflowsGoldenPathsSlugRoute: WorkflowsGoldenPathsSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
