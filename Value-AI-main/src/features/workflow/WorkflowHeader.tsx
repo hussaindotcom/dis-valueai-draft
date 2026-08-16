@@ -35,7 +35,7 @@ export function WorkflowHeader({
   version: string;
 }) {
   return (
-    <header className="workflow-header-glass sticky top-3 z-20 mx-3 mt-3 flex min-h-[78px] flex-wrap items-center gap-3 rounded-2xl border border-white/55 px-4 py-2.5 md:px-5">
+    <header className="workflow-header-glass app-topbar-glass sticky top-3 z-[110] mx-3 mt-3 flex min-h-[78px] flex-wrap items-center gap-3 rounded-2xl border px-4 py-2.5 md:px-5">
       <div className="min-w-[190px] flex-1">
         <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
           <span>workflows</span>

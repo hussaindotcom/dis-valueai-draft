@@ -18,6 +18,7 @@ import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { AddNodePanel } from "./AddNodePanel";
 import { createConfiguredNodeData, createUnconfiguredNodeData, findProvider } from "./catalog";
 import { defaultConfiguration } from "./parameter-utils";
@@ -137,6 +138,10 @@ function WorkflowWorkspace({ workflowId, runId }: { workflowId?: string; runId?:
   const [panelOpen, setPanelOpen] = useState(true);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [draftConfiguration, setDraftConfiguration] = useState<DraftConfiguration | null>(null);
+  const [presentedDraft, setPresentedDraft] = useState<DraftConfiguration | null>(null);
+  const [configurationVisible, setConfigurationVisible] = useState(false);
+  const [nodePanelMounted, setNodePanelMounted] = useState(!workflowId && !runId);
+  const [nodePanelVisible, setNodePanelVisible] = useState(!workflowId && !runId);
   const [pendingConnectionSourceId, setPendingConnectionSourceId] = useState<string | null>(null);
   const [glowTransferNodeIds, setGlowTransferNodeIds] = useState<Set<string>>(() => new Set());
   const [locked, setLocked] = useState(Boolean(workflowId || runId));
@@ -213,6 +218,39 @@ function WorkflowWorkspace({ workflowId, runId }: { workflowId?: string; runId?:
     },
     [],
   );
+
+  useEffect(() => {
+    let frame: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (draftConfiguration) {
+      setPresentedDraft(draftConfiguration);
+      frame = requestAnimationFrame(() => setConfigurationVisible(true));
+    } else {
+      setConfigurationVisible(false);
+      timer = setTimeout(() => setPresentedDraft(null), 360);
+    }
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (timer) clearTimeout(timer);
+    };
+  }, [draftConfiguration]);
+
+  useEffect(() => {
+    const shouldShow = panelOpen && !draftConfiguration && !locked;
+    let frame: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (shouldShow) {
+      setNodePanelMounted(true);
+      frame = requestAnimationFrame(() => setNodePanelVisible(true));
+    } else {
+      setNodePanelVisible(false);
+      timer = setTimeout(() => setNodePanelMounted(false), 420);
+    }
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (timer) clearTimeout(timer);
+    };
+  }, [draftConfiguration, locked, panelOpen]);
 
   const definition = useCallback(
     (): WorkflowDefinition => ({
@@ -621,9 +659,7 @@ function WorkflowWorkspace({ workflowId, runId }: { workflowId?: string; runId?:
     }
   }, [definition, nodes, runInProgress, validate]);
 
-  const activeProvider = draftConfiguration
-    ? findProvider(draftConfiguration.providerId)
-    : undefined;
+  const activeProvider = presentedDraft ? findProvider(presentedDraft.providerId) : undefined;
 
   const connectedNodeIds = useMemo(
     () => new Set(edges.flatMap((edge) => [edge.source, edge.target])),
@@ -795,27 +831,49 @@ function WorkflowWorkspace({ workflowId, runId }: { workflowId?: string; runId?:
           ) : null}
         </section>
 
-        {panelOpen && !draftConfiguration && !locked ? (
-          <AddNodePanel onSelectProvider={selectProvider} onClose={closePanel} />
+        {nodePanelMounted ? (
+          <AddNodePanel
+            visible={nodePanelVisible}
+            onSelectProvider={selectProvider}
+            onClose={closePanel}
+          />
         ) : null}
 
-        {draftConfiguration && activeProvider && typeof document !== "undefined"
+        {presentedDraft && activeProvider && typeof document !== "undefined"
           ? createPortal(
-              <div className="configuration-backdrop fixed inset-0 z-[100] grid place-items-center p-4">
-                <ProviderConfigurationPanel
-                  key={`${draftConfiguration.mode}-${draftConfiguration.editingNodeId ?? activeProvider.id}`}
-                  provider={activeProvider}
-                  initialValues={draftConfiguration.values}
-                  editing={draftConfiguration.mode === "edit"}
-                  onBack={() => resetDraft(true)}
-                  onCancel={() => resetDraft()}
-                  onClose={closePanel}
-                  onSubmit={saveConfiguredNode}
-                  {...(draftConfiguration.mode === "edit" && draftConfiguration.editingNodeId
-                    ? { onDelete: () => deleteNode(draftConfiguration.editingNodeId!) }
-                    : {})}
+              <>
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "configuration-backdrop fixed inset-0 z-[900]",
+                    configurationVisible
+                      ? "configuration-backdrop--visible"
+                      : "configuration-backdrop--hidden",
+                  )}
                 />
-              </div>,
+                <div
+                  className={cn(
+                    "configuration-modal-layer fixed inset-0 z-[910] grid place-items-center p-4",
+                    configurationVisible
+                      ? "configuration-modal-layer--visible"
+                      : "configuration-modal-layer--hidden",
+                  )}
+                >
+                  <ProviderConfigurationPanel
+                    key={`${presentedDraft.mode}-${presentedDraft.editingNodeId ?? activeProvider.id}`}
+                    provider={activeProvider}
+                    initialValues={presentedDraft.values}
+                    editing={presentedDraft.mode === "edit"}
+                    onBack={() => resetDraft(true)}
+                    onCancel={() => resetDraft()}
+                    onClose={closePanel}
+                    onSubmit={saveConfiguredNode}
+                    {...(presentedDraft.mode === "edit" && presentedDraft.editingNodeId
+                      ? { onDelete: () => deleteNode(presentedDraft.editingNodeId!) }
+                      : {})}
+                  />
+                </div>
+              </>,
               document.body,
             )
           : null}

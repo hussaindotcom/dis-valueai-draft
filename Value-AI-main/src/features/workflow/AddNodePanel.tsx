@@ -193,9 +193,11 @@ function CatalogSection({
 }
 
 export function AddNodePanel({
+  visible,
   onSelectProvider,
   onClose,
 }: {
+  visible: boolean;
   onSelectProvider: (provider: ProviderNodeDefinition) => void;
   onClose: () => void;
 }) {
@@ -210,7 +212,14 @@ export function AddNodePanel({
   );
 
   return (
-    <aside className="side-panel-glass absolute bottom-4 right-4 top-4 z-20 flex min-h-0 w-[340px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-white/55">
+    <aside
+      className={cn(
+        "side-panel-glass absolute bottom-4 right-4 top-4 z-20 flex min-h-0 w-[340px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-white/55 transition-[transform,opacity,filter] duration-500 ease-[cubic-bezier(.22,1,.36,1)]",
+        visible
+          ? "translate-x-0 opacity-100 blur-0"
+          : "pointer-events-none translate-x-[calc(100%+2rem)] opacity-0 blur-sm",
+      )}
+    >
       <div className="flex items-start border-b border-white/45 px-4 py-3.5">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-foreground">Add Node</h2>

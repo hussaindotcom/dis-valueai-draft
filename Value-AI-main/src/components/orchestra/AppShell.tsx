@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   Boxes,
@@ -58,6 +58,24 @@ const nav: {
   },
 ];
 
+type NavPillPosition = {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  visible: boolean;
+};
+
+// Route components each render their own AppShell. Retaining the last position
+// lets the pill start at the previous tab when the next shell mounts.
+let retainedNavPill: NavPillPosition = {
+  top: 0,
+  left: 0,
+  width: 0,
+  height: 0,
+  visible: false,
+};
+
 export function AppShell({
   title,
   breadcrumb,
@@ -77,21 +95,54 @@ export function AppShell({
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const navContainerRef = useRef<HTMLDivElement>(null);
+  const [navPill, setNavPill] = useState<NavPillPosition>(() => ({ ...retainedNavPill }));
 
   const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname === to);
 
+  useEffect(() => {
+    let measureFrame = 0;
+    const startFrame = requestAnimationFrame(() => {
+      measureFrame = requestAnimationFrame(() => {
+        const container = navContainerRef.current;
+        const active = container?.querySelector<HTMLElement>('[data-sidebar-active="true"]');
+        if (!container || !active) {
+          setNavPill((current) => ({ ...current, visible: false }));
+          return;
+        }
+        const containerRect = container.getBoundingClientRect();
+        const activeRect = active.getBoundingClientRect();
+        const nextPosition = {
+          top: activeRect.top - containerRect.top,
+          left: activeRect.left - containerRect.left,
+          width: activeRect.width,
+          height: activeRect.height,
+          visible: true,
+        };
+        retainedNavPill = nextPosition;
+        setNavPill(nextPosition);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(startFrame);
+      cancelAnimationFrame(measureFrame);
+    };
+  }, [pathname, sidebarCollapsed]);
+
   return (
-    <div className="flex min-h-screen w-full bg-background">
+    <div className="app-shell flex min-h-screen w-full bg-background">
       <div
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 transition-[width] duration-500 ease-[cubic-bezier(.22,1,.36,1)] lg:block",
+          "sticky top-0 z-[100] hidden h-screen shrink-0 transition-[width] duration-500 ease-[cubic-bezier(.22,1,.36,1)] lg:block",
           sidebarCollapsed ? "w-[12.25rem]" : "w-[15.75rem]",
         )}
       >
         <aside
           className={cn(
-            "sidebar-glass absolute left-3 top-3 z-30 flex overflow-hidden rounded-3xl border border-sidebar-border transition-[width,height,box-shadow] duration-500 ease-[cubic-bezier(.22,1,.36,1)]",
-            sidebarCollapsed ? "h-[4.5rem] w-[11.5rem]" : "h-[calc(100vh-1.5rem)] w-60",
+            "sidebar-glass absolute left-3 top-3 flex overflow-hidden rounded-3xl border border-sidebar-border transition-[width,height,box-shadow,backdrop-filter,background] duration-500 ease-[cubic-bezier(.22,1,.36,1)]",
+            sidebarCollapsed
+              ? "sidebar-glass--collapsed h-[4.5rem] w-[11.5rem]"
+              : "h-[calc(100vh-1.5rem)] w-60",
           )}
         >
           <div className="flex min-w-0 flex-1 flex-col">
@@ -100,7 +151,7 @@ export function AppShell({
                 src="/valueai_logo_star_dot.svg"
                 alt="ValueAI"
                 className={cn(
-                  "h-10 object-contain object-left brightness-0 invert transition-[width] duration-500",
+                  "h-10 object-contain object-left brightness-0 transition-[width] duration-500",
                   sidebarCollapsed ? "w-24" : "w-28",
                 )}
               />
@@ -109,7 +160,7 @@ export function AppShell({
                 onClick={() => setSidebarCollapsed((value) => !value)}
                 aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                 title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                className="grid size-8 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.18)] hover:!bg-white/10"
+                className="grid size-8 shrink-0 place-items-center rounded-xl border border-slate-900/15 bg-white/20 text-sidebar-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.45)] hover:!bg-white/20"
               >
                 {sidebarCollapsed ? (
                   <ChevronUp className="size-4" />
@@ -130,34 +181,47 @@ export function AppShell({
               <div className="flex min-h-0 flex-col overflow-hidden">
                 <Separator className="bg-sidebar-border" />
                 <ScrollArea className="min-h-0 flex-1 px-2 py-3">
-                  {nav.map((group) => (
-                    <div key={group.section} className="mb-4">
-                      <p className="px-3 pb-1.5 mono text-[10px] font-bold uppercase tracking-[0.18em] text-sidebar-foreground/65">
-                        {group.section}
-                      </p>
-                      <nav className="space-y-0.5">
-                        {group.items.map((item) => (
-                          <Link
-                            key={item.to}
-                            to={item.to}
-                            className={cn(
-                              "flex items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-sm font-bold text-sidebar-foreground/90 transition-colors hover:bg-white/10 hover:text-sidebar-accent-foreground",
-                              isActive(item.to) &&
-                                "border-sidebar-primary/30 bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_0_0_var(--sidebar-primary)]",
-                            )}
-                          >
-                            <item.icon className="size-4 shrink-0" />
-                            <span className="truncate">{item.label}</span>
-                            {item.badge ? (
-                              <span className="ml-auto mono rounded-full bg-warning/15 px-1.5 text-[10px] font-semibold text-warning">
-                                {item.badge}
-                              </span>
-                            ) : null}
-                          </Link>
-                        ))}
-                      </nav>
-                    </div>
-                  ))}
+                  <div ref={navContainerRef} className="relative">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute z-0 rounded-full border border-white/65 bg-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,.82),inset_0_-1px_0_rgba(53,82,108,.12),0_7px_18px_rgba(45,72,96,.12)] backdrop-blur-xl backdrop-saturate-150 transition-[transform,width,height,opacity] duration-500 ease-[cubic-bezier(.22,1,.36,1)]"
+                      style={{
+                        width: navPill.width,
+                        height: navPill.height,
+                        transform: `translate(${navPill.left}px, ${navPill.top}px)`,
+                        opacity: navPill.visible ? 1 : 0,
+                      }}
+                    />
+                    {nav.map((group) => (
+                      <div key={group.section} className="relative z-10 mb-4">
+                        <p className="px-3 pb-1.5 mono text-[10px] font-bold uppercase tracking-[0.18em] text-sidebar-foreground/65">
+                          {group.section}
+                        </p>
+                        <nav className="space-y-0.5">
+                          {group.items.map((item) => (
+                            <Link
+                              key={item.to}
+                              to={item.to}
+                              data-sidebar-active={isActive(item.to)}
+                              className={cn(
+                                "flex items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-sm font-bold text-sidebar-foreground/90 transition-all duration-300 ease-out hover:bg-white/10 hover:text-sidebar-accent-foreground",
+                                isActive(item.to) &&
+                                  "scale-[1.015] text-[14.5px] text-sidebar-accent-foreground hover:bg-transparent [&>svg]:scale-110 [&>span]:scale-[1.025]",
+                              )}
+                            >
+                              <item.icon className="size-4 shrink-0" />
+                              <span className="truncate">{item.label}</span>
+                              {item.badge ? (
+                                <span className="ml-auto mono rounded-full bg-warning/15 px-1.5 text-[10px] font-semibold text-warning">
+                                  {item.badge}
+                                </span>
+                              ) : null}
+                            </Link>
+                          ))}
+                        </nav>
+                      </div>
+                    ))}
+                  </div>
                 </ScrollArea>
               </div>
             </div>
@@ -169,7 +233,7 @@ export function AppShell({
         {customHeader ? (
           customHeader()
         ) : (
-          <header className="sticky top-3 z-20 mx-3 mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-white/55 bg-surface px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.72),0_8px_24px_rgba(30,41,59,.07)] md:px-6">
+          <header className="app-topbar-glass sticky top-3 z-[110] mx-3 mt-3 flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 md:px-6">
             <div className="min-w-0 flex-1">
               {breadcrumb?.length ? (
                 <div className="flex items-center gap-1 mono text-[11px] text-muted-foreground">
@@ -183,9 +247,12 @@ export function AppShell({
               ) : null}
               <h1 className="truncate text-lg font-semibold md:text-xl">{title}</h1>
             </div>
-            <div className="relative hidden w-64 xl:block">
+            <div className="topbar-search relative hidden w-64 rounded-xl xl:block">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input placeholder="Search apps, resources, runs" className="h-9 pl-8 bg-surface" />
+              <Input
+                placeholder="Search apps, resources, runs"
+                className="topbar-search-field h-9 border-0 bg-transparent pl-8 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+              />
             </div>
             <div className="flex items-center gap-2">
               {actions}
