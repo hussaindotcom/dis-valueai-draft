@@ -45,6 +45,7 @@ function StructuredEvidence({ output }: { output: Record<string, unknown> }) {
 
   if (plan) {
     const awsPolicy = record(plan["policy"]);
+    const awsPreflight = record(plan["preflight"]);
     const changes = Array.isArray(plan["changes"])
       ? plan["changes"].map(record).filter((change) => change !== null)
       : [];
@@ -67,6 +68,17 @@ function StructuredEvidence({ output }: { output: Record<string, unknown> }) {
             template {String(plan["template_sha256"] ?? "")}
           </p>
           <div className="mt-2 flex flex-wrap gap-1">
+            <Pill
+              variant={
+                awsPreflight?.["cloudformation_template_valid"] && awsPreflight?.["rds_orderable"]
+                  ? "success"
+                  : "danger"
+              }
+            >
+              {awsPreflight?.["cloudformation_template_valid"] && awsPreflight?.["rds_orderable"]
+                ? "AWS preflight validated"
+                : "AWS preflight missing"}
+            </Pill>
             <Pill variant={awsPolicy?.["zero_spend_target"] ? "success" : "warning"}>
               zero-spend target
             </Pill>
