@@ -1,7 +1,7 @@
 # Frontend OpenShift deployment
 
 `frontend.yaml` deploys `docker.io/ghulam6703/valueai-frontend:3` into
-`dis-cmb-716155`, creates the internal Service, and exposes the only public Route used by Value AI.
+`dis-cmb-716155`, creates the internal Service, and exposes the only public Route used by Orchestra.
 
 The production image runs the TanStack/Nitro Node server on port `8080`. That server proxies
 `/api/*` and `/health/*` to `http://valueai-backend:8000`, so no backend Route or build-time API URL

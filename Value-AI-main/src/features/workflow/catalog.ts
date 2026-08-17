@@ -527,7 +527,7 @@ export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
 export const workflowCatalog: CatalogBranch[] = [
   {
     id: "value-ai",
-    label: "VALUE AI",
+    label: "ORCHESTRA",
     icon: "Sparkles",
     children: [
       {

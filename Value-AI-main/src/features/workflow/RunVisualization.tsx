@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   Clock3,
   ExternalLink,
+  Radio,
   PlayCircle,
   ShieldCheck,
   TerminalSquare,
@@ -33,6 +34,7 @@ import {
   type PlatformRun,
 } from "@/lib/platform-api";
 import { cn } from "@/lib/utils";
+import { ProviderIcon } from "./ProviderIcon";
 
 type RunCanvasNodeData = {
   run: NodeRun;
@@ -59,19 +61,42 @@ function statusIcon(status: string) {
   return <Clock3 className="size-4 text-muted-foreground" />;
 }
 
+function providerLabel(definition: GoldenPathNode | undefined) {
+  return {
+    valueai: "Orchestra",
+    bitbucket: "Bitbucket",
+    aws: "AWS",
+    openshift: "OpenShift",
+    catalog: "Software catalog",
+  }[definition?.provider ?? "valueai"];
+}
+
+function RunProviderIcon({ definition }: { definition?: GoldenPathNode }) {
+  if (definition?.kind === "trigger") return <Radio className="size-5 text-primary" />;
+  if (definition?.kind === "approval") return <ShieldCheck className="size-5 text-warning" />;
+  return (
+    <ProviderIcon
+      icon={definition?.provider ?? "valueai"}
+      label={providerLabel(definition)}
+      className="size-5 object-contain"
+    />
+  );
+}
+
 function RunNodeCard({ data }: NodeProps<RunCanvasNode>) {
   const { run, definition } = data;
+  const visualStatus = run.output["polling"] ? "running" : run.status;
   return (
     <button
       type="button"
       onClick={() => data.onSelect(run.id)}
       className={cn(
         "group w-60 rounded-2xl border bg-white/65 p-4 text-left shadow-[inset_0_1px_0_white,0_12px_30px_rgba(30,41,59,.10)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg",
-        run.status === "succeeded" && "border-success/40",
-        run.status === "failed" && "border-destructive/40",
-        run.status === "running" && "border-info/50 ring-2 ring-info/10",
-        run.status.includes("approval") && "border-warning/45",
-        run.status === "pending" && "border-white/75",
+        visualStatus === "succeeded" && "border-success/40",
+        visualStatus === "failed" && "border-destructive/40",
+        visualStatus === "running" && "border-info/50 ring-2 ring-info/10",
+        visualStatus.includes("approval") && "border-warning/45",
+        visualStatus === "pending" && "border-white/75",
       )}
     >
       <Handle
@@ -80,18 +105,24 @@ function RunNodeCard({ data }: NodeProps<RunCanvasNode>) {
         className="!size-2.5 !border-2 !border-white !bg-primary"
       />
       <div className="flex items-start gap-2.5">
-        {statusIcon(run.status)}
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-white/70 bg-white/60 shadow-sm">
+          <RunProviderIcon {...(definition ? { definition } : {})} />
+        </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-semibold">{run.label}</p>
           <p className="mono mt-1 truncate text-[9px] text-muted-foreground">
-            {definition?.action ?? definition?.agent ?? run.executor}
+            {definition?.kind ?? "action"} · {providerLabel(definition)}
           </p>
         </div>
-        <Pill variant={tone(run.status)}>{run.status.replaceAll("_", " ")}</Pill>
+        {statusIcon(visualStatus)}
       </div>
       <div className="mt-3 flex items-center justify-between border-t border-white/70 pt-2 text-[9px] text-muted-foreground">
-        <span className="uppercase">{definition?.agent ?? run.executor}</span>
-        <span>attempt {run.attempt}</span>
+        <span className="truncate uppercase">
+          {definition?.action ?? definition?.agent ?? run.executor}
+        </span>
+        <Pill variant={tone(visualStatus)}>
+          {run.output["polling"] ? "monitoring" : run.status.replaceAll("_", " ")}
+        </Pill>
       </div>
       <Handle
         type="source"
@@ -191,6 +222,49 @@ function duration(node: NodeRun) {
   return `${seconds}s`;
 }
 
+function filteredInputs(node: NodeRun, definition?: GoldenPathNode) {
+  if (!definition?.input_keys?.length) return node.input;
+  return Object.fromEntries(
+    definition.input_keys.filter((key) => key in node.input).map((key) => [key, node.input[key]]),
+  );
+}
+
+function providerSnapshot(output: Record<string, unknown>) {
+  const evidence =
+    record(output["aws_stack"]) ??
+    record(output["aws_deployment"]) ??
+    record(output["pipeline"]) ??
+    record(output["deployment"]) ??
+    record(output["delivery"]);
+  if (!evidence) return null;
+  const importantKeys = [
+    "status",
+    "stack_status",
+    "result",
+    "stack_name",
+    "build_number",
+    "branch",
+    "commit_hash",
+    "namespace",
+    "failure_reason",
+    "status_reason",
+  ];
+  const facts = importantKeys.flatMap((key) =>
+    evidence[key] === undefined || evidence[key] === null
+      ? []
+      : [{ label: key.replaceAll("_", " "), value: String(evidence[key]) }],
+  );
+  const records = ["observations", "events", "resources", "stack_resources", "outputs"].flatMap(
+    (key) => {
+      const value = key === "observations" ? output[key] : evidence[key];
+      if (Array.isArray(value)) return value.map((item) => ({ group: key, value: item }));
+      if (record(value)) return [{ group: key, value }];
+      return [];
+    },
+  );
+  return { facts, records };
+}
+
 function StepDrawer({
   node,
   definition,
@@ -208,6 +282,8 @@ function StepDrawer({
   const metadata = record(node.output["metadata"]);
   const taskId = node.output["task_id"];
   const sessionId = metadata?.["orchestrator_session_id"];
+  const snapshot = providerSnapshot(node.output);
+  const visibleInputs = filteredInputs(node, definition);
   return (
     <aside className="fixed bottom-6 right-6 top-24 z-[210] w-[440px] max-w-[calc(100%-3rem)] overflow-y-auto rounded-3xl border border-white/70 bg-white/80 p-5 shadow-[0_24px_70px_rgba(30,41,59,.20)] backdrop-blur-2xl">
       <div className="flex items-start justify-between gap-3">
@@ -266,6 +342,40 @@ function StepDrawer({
         </a>
       ) : null}
 
+      {snapshot ? (
+        <section className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[10px] font-semibold uppercase tracking-wide text-primary">
+              Live {providerLabel(definition)} state
+            </h3>
+            {node.output["polling"] ? <Pill variant="info">auto-refreshing</Pill> : null}
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {snapshot.facts.map((fact) => (
+              <div key={fact.label} className="rounded-lg border border-white/70 bg-white/55 p-2">
+                <p className="text-[8px] uppercase text-muted-foreground">{fact.label}</p>
+                <p className="mono mt-1 break-all text-[9px] font-semibold">{fact.value}</p>
+              </div>
+            ))}
+          </div>
+          {snapshot.records.length ? (
+            <div className="mt-3 space-y-1.5">
+              {snapshot.records.slice(0, 8).map((item, index) => (
+                <div
+                  key={`${item.group}-${index}`}
+                  className="rounded-lg border border-white/70 bg-white/55 p-2"
+                >
+                  <p className="mono text-[8px] uppercase text-primary">{item.group}</p>
+                  <p className="mono mt-1 break-all text-[9px] text-muted-foreground">
+                    {typeof item.value === "string" ? item.value : JSON.stringify(item.value)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
       <section className="mt-5">
         <h3 className="flex items-center gap-2 text-xs font-semibold">
           <TerminalSquare className="size-3.5 text-primary" /> Execution activity
@@ -293,6 +403,11 @@ function StepDrawer({
                   .map(String)
                   .join(" · ")}
               </p>
+              {item["purpose"] ? (
+                <p className="mt-1 text-[9px] leading-4 text-muted-foreground">
+                  {String(item["purpose"])}
+                </p>
+              ) : null}
               {item["parameters"] ? (
                 <details className="mt-2 rounded-lg border border-border bg-muted/35 p-2">
                   <summary className="cursor-pointer text-[9px] text-primary">Parameters</summary>
@@ -320,7 +435,7 @@ function StepDrawer({
           <Wrench className="size-3.5 text-primary" /> Inputs and parameters
         </h3>
         <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-muted/35 p-3 text-[9px] text-muted-foreground">
-          {JSON.stringify(redact(node.input), null, 2)}
+          {JSON.stringify(redact(visibleInputs), null, 2)}
         </pre>
       </section>
 
@@ -431,6 +546,19 @@ function graph(run: PlatformRun, onSelect: (nodeId: string) => void) {
           source: source.id,
           target: target.id,
           type: "smoothstep",
+          label:
+            definition.kind === "approval"
+              ? "policy + exact plan"
+              : definition.kind === "monitor"
+                ? "deployment reference"
+                : definition.action?.startsWith("apply_") ||
+                    definition.action?.startsWith("prepare_")
+                  ? "approved digest"
+                  : "verified output",
+          labelStyle: { fill: "#64748b", fontSize: 9, fontFamily: "monospace" },
+          labelBgStyle: { fill: "rgba(255,255,255,.82)" },
+          labelBgPadding: [5, 3] as [number, number],
+          labelBgBorderRadius: 6,
           animated: target.status === "running",
           markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
           style: { stroke: color, strokeWidth: 2 },

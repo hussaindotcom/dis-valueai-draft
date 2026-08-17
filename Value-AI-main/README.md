@@ -1,6 +1,6 @@
-# Value AI Companion
+# Orchestra
 
-I am building a value ai platform, I am attaching a application requirment .md file, go through the vission in it and build a complete functional ui for me accordingly.
+Orchestra is an internal developer platform for governed golden paths, workflow execution, approvals, and operational evidence.
 
 This project was built with [Lovable](https://lovable.dev).
 

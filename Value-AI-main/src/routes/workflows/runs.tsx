@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/workflows/runs")({
   head: () => ({
     meta: [
-      { title: "Workflow runs — Value AI" },
+      { title: "Workflow runs — Orchestra" },
       {
         name: "description",
         content: "Visual workflow execution, tool activity, and persisted evidence.",
@@ -93,7 +93,8 @@ function RunsPage() {
     selectedRun?.node_runs.filter((node) => node.status === "succeeded").length ?? 0;
   const total = selectedRun?.node_runs.length ?? 0;
   const currentNode = selectedRun?.node_runs.find(
-    (node) => node.status === "running" || node.status.includes("approval"),
+    (node) =>
+      node.status === "running" || node.status.includes("approval") || node.output["polling"],
   );
 
   return (

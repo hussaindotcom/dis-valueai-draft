@@ -42,6 +42,11 @@ export type GoldenPathNode = {
   approval_summary?: string;
   fail_when_input?: string;
   parameters?: Record<string, unknown>;
+  kind?: "trigger" | "action" | "policy" | "approval" | "catalog" | "monitor";
+  provider?: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog";
+  description?: string;
+  input_keys?: string[];
+  output_keys?: string[];
   position?: { x: number; y: number };
 };
 

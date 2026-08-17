@@ -317,7 +317,7 @@ function ApplicationsPage() {
 
         <SectionTitle
           title={catalogLoading ? "Loading applications" : `${filtered.length} applications`}
-          description="Services registered by Value AI onboarding workflows"
+          description="Services registered by Orchestra onboarding workflows"
         />
 
         {catalogError ? (

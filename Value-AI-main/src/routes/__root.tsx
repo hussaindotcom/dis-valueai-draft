@@ -78,13 +78,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Value AI — Internal Developer Platform" },
+      { title: "Orchestra — Internal Developer Platform" },
       {
         name: "description",
         content:
-          "Value AI provides governed golden paths, workflow execution, approvals, and operational evidence for internal development teams.",
+          "Orchestra provides governed golden paths, workflow execution, approvals, and operational evidence for internal development teams.",
       },
-      { property: "og:title", content: "Value AI — Internal Developer Platform" },
+      { property: "og:title", content: "Orchestra — Internal Developer Platform" },
       {
         property: "og:description",
         content:
@@ -106,7 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       {
         rel: "icon",
-        href: "/valueai_logo_star_dot.svg",
+        href: "/orchestra-logo.svg",
         type: "image/svg+xml",
       },
     ],

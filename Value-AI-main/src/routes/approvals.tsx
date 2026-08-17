@@ -15,8 +15,8 @@ export const Route = createFileRoute("/approvals")({
     typeof search["approvalId"] === "string" ? { approvalId: search["approvalId"] } : {},
   head: () => ({
     meta: [
-      { title: "Approvals — Value AI" },
-      { name: "description", content: "Human decisions for paused Value AI workflow runs." },
+      { title: "Approvals — Orchestra" },
+      { name: "description", content: "Human decisions for paused Orchestra workflow runs." },
     ],
   }),
   component: ApprovalsPage,

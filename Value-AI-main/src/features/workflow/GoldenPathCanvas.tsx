@@ -17,12 +17,16 @@ import {
 } from "@xyflow/react";
 import {
   ArrowLeft,
+  BookOpenCheck,
   Copy,
+  GitPullRequestArrow,
   Lock,
   Plus,
+  Radio,
   Save,
   Send,
   Settings2,
+  ShieldCheck,
   Trash2,
   Wrench,
   X,
@@ -41,6 +45,7 @@ import {
   type PlatformWorkflow,
 } from "@/lib/platform-api";
 import { cn } from "@/lib/utils";
+import { ProviderIcon } from "./ProviderIcon";
 
 type CanvasNodeData = {
   definition: GoldenPathNode;
@@ -62,12 +67,36 @@ function executorTone(executor: string) {
   return "border-border bg-surface-raised text-muted-foreground";
 }
 
+function providerLabel(node: GoldenPathNode) {
+  return {
+    valueai: "Orchestra",
+    bitbucket: "Bitbucket",
+    aws: "AWS",
+    openshift: "OpenShift",
+    catalog: "Software catalog",
+  }[node.provider ?? "valueai"];
+}
+
+function NodeIcon({ node }: { node: GoldenPathNode }) {
+  if (node.kind === "trigger") return <Radio className="size-5 text-primary" />;
+  if (node.kind === "approval") return <ShieldCheck className="size-5 text-warning" />;
+  if (node.kind === "policy") return <BookOpenCheck className="size-5 text-success" />;
+  if (node.kind === "catalog") return <GitPullRequestArrow className="size-5 text-success" />;
+  return (
+    <ProviderIcon
+      icon={node.provider ?? "valueai"}
+      label={providerLabel(node)}
+      className="size-5 object-contain"
+    />
+  );
+}
+
 function GoldenPathNodeCard({ data }: NodeProps<CanvasNode>) {
   const node = data.definition;
   return (
     <div
       className={cn(
-        "group relative w-64 rounded-2xl border border-white/70 bg-white/55 p-4 shadow-[inset_0_1px_0_white,0_14px_35px_rgba(30,41,59,.10)] backdrop-blur-xl",
+        "group relative w-60 rounded-2xl border border-white/70 bg-white/55 p-4 shadow-[inset_0_1px_0_white,0_14px_35px_rgba(30,41,59,.10)] backdrop-blur-xl",
         !data.locked && "cursor-grab active:cursor-grabbing",
       )}
       onDoubleClick={() => data.onRename(node.key)}
@@ -78,14 +107,15 @@ function GoldenPathNodeCard({ data }: NodeProps<CanvasNode>) {
         position={Position.Left}
         className="!size-2.5 !border-2 !border-white !bg-primary"
       />
-      <div className="flex items-start justify-between gap-3">
-        <span
-          className={cn(
-            "mono rounded-full border px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.12em]",
-            executorTone(node.executor),
-          )}
-        >
-          {node.agent ?? node.executor}
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/70 bg-white/55 shadow-sm">
+          <NodeIcon node={node} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-foreground">{node.label}</span>
+          <span className="mono mt-1 block truncate text-[9px] uppercase text-primary">
+            {node.kind ?? "action"} · {providerLabel(node)}
+          </span>
         </span>
         {!data.locked ? (
           <button
@@ -101,17 +131,22 @@ function GoldenPathNodeCard({ data }: NodeProps<CanvasNode>) {
           </button>
         ) : null}
       </div>
-      <p className="mt-3 text-sm font-semibold text-foreground">{node.label}</p>
-      <p className="mono mt-1 text-[9px] text-muted-foreground">{node.action ?? node.key}</p>
-      {node.depends_on.length ? (
-        <p className="mt-3 border-t border-white/60 pt-2 text-[10px] text-muted-foreground">
-          After {node.depends_on.join(", ")}
-        </p>
-      ) : (
-        <p className="mt-3 border-t border-white/60 pt-2 text-[10px] text-muted-foreground">
-          Entry step
-        </p>
-      )}
+      <p className="mt-3 line-clamp-2 min-h-8 text-[10px] leading-4 text-muted-foreground">
+        {node.description ?? expectedOutput(node)}
+      </p>
+      <div className="mt-3 flex items-center justify-between border-t border-white/60 pt-2">
+        <span
+          className={cn(
+            "mono rounded-full border px-2 py-1 text-[8px] uppercase",
+            executorTone(node.executor),
+          )}
+        >
+          {node.agent ?? node.executor}
+        </span>
+        <span className="mono max-w-28 truncate text-[8px] text-muted-foreground">
+          {node.action ?? (node.depends_on.length ? "platform step" : "entry trigger")}
+        </span>
+      </div>
       <Handle
         type="source"
         position={Position.Right}
@@ -119,6 +154,18 @@ function GoldenPathNodeCard({ data }: NodeProps<CanvasNode>) {
       />
     </div>
   );
+}
+
+function transitionLabel(node: GoldenPathNode) {
+  if (node.kind === "approval") return "policy + exact plan";
+  if (node.kind === "policy") return "generated evidence";
+  if (node.kind === "monitor") return "deployment reference";
+  if (node.action?.startsWith("plan_")) return "provider metadata";
+  if (node.action?.startsWith("apply_") || node.action?.startsWith("prepare_"))
+    return "approved digest";
+  if (node.action === "inspect_repository") return "validated request";
+  if (node.action === "register_component") return "ownership evidence";
+  return "verified output";
 }
 
 function nodeLevels(definitions: GoldenPathNode[]) {
@@ -165,6 +212,11 @@ function canvasGraph(
       source: dependency,
       target: node.key,
       type: "smoothstep",
+      label: transitionLabel(node),
+      labelStyle: { fill: "#64748b", fontSize: 9, fontFamily: "monospace" },
+      labelBgStyle: { fill: "rgba(255,255,255,.8)" },
+      labelBgPadding: [5, 3] as [number, number],
+      labelBgBorderRadius: 6,
       markerEnd: { type: MarkerType.ArrowClosed, color: "#5b8db8", width: 16, height: 16 },
       style: { stroke: "#5b8db8", strokeWidth: 1.8 },
     })),
@@ -205,6 +257,11 @@ function NodeConfigurationDrawer({
   const [parameters, setParameters] = useState(() =>
     JSON.stringify(node.parameters ?? {}, null, 2),
   );
+  const runtimeInputs = inputSchema
+    ? Object.entries(inputSchema.properties).filter(
+        ([key]) => !node.input_keys?.length || node.input_keys.includes(key),
+      )
+    : [];
   useEffect(() => setParameters(JSON.stringify(node.parameters ?? {}, null, 2)), [node]);
   return (
     <aside className="fixed bottom-6 right-6 top-24 z-[200] w-[380px] max-w-[calc(100%-3rem)] overflow-y-auto rounded-3xl border border-white/70 bg-white/75 p-5 shadow-[0_20px_60px_rgba(30,41,59,.16)] backdrop-blur-2xl">
@@ -222,6 +279,22 @@ function NodeConfigurationDrawer({
       </div>
 
       <div className="mt-5 space-y-4">
+        <div className="rounded-xl border border-info/20 bg-info/5 p-3">
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 place-items-center rounded-xl bg-white/60 shadow-sm">
+              <NodeIcon node={node} />
+            </span>
+            <div>
+              <p className="text-xs font-semibold">{providerLabel(node)}</p>
+              <p className="mono text-[9px] uppercase text-muted-foreground">
+                {node.kind ?? "action"} · {node.agent ?? node.executor}
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-[10px] leading-4 text-muted-foreground">
+            {node.description ?? expectedOutput(node)}
+          </p>
+        </div>
         <label className="block text-xs font-medium">
           Display name
           <Input
@@ -279,7 +352,7 @@ function NodeConfigurationDrawer({
           <p className="text-xs font-semibold">Runtime inputs</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {inputSchema ? (
-              Object.entries(inputSchema.properties).map(([key, property]) => (
+              runtimeInputs.map(([key, property]) => (
                 <span
                   key={key}
                   className="mono rounded-full border border-border bg-white/55 px-2 py-1 text-[9px]"
@@ -291,6 +364,22 @@ function NodeConfigurationDrawer({
               <span className="text-[10px] text-muted-foreground">
                 Inherited from the duplicated path
               </span>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-xs font-semibold">Produces for the next node</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {(node.output_keys?.length ? node.output_keys : [expectedOutput(node)]).map(
+              (output) => (
+                <span
+                  key={output}
+                  className="mono rounded-full border border-success/25 bg-success/5 px-2 py-1 text-[9px] text-success"
+                >
+                  {output}
+                </span>
+              ),
             )}
           </div>
         </div>
@@ -475,7 +564,7 @@ function GoldenPathWorkspace({
     try {
       const saved = await platformApi.updateWorkflowDraft(workflow.id, workflowName, definition);
       setWorkflow(saved.workflow);
-      toast.success("Workflow draft saved", { description: "Changes are persisted by Value AI." });
+      toast.success("Workflow draft saved", { description: "Changes are persisted by Orchestra." });
     } catch (saveError) {
       toast.error("Unable to save workflow", {
         description: saveError instanceof Error ? saveError.message : "Unknown error",

@@ -12,7 +12,7 @@ export const Route = createFileRoute("/catalog")({
       { title: "Catalog — Orchestra" },
       {
         name: "description",
-        content: "Approved resources and delivery baselines exposed by the Value AI backend.",
+        content: "Approved resources and delivery baselines exposed by the Orchestra backend.",
       },
     ],
   }),
@@ -91,7 +91,7 @@ function CatalogPage() {
           <TabsContent value="baselines" className="mt-4">
             <SectionTitle
               title="Approved delivery baselines"
-              description="Versioned implementations used by real Value AI workflows"
+              description="Versioned implementations used by real Orchestra workflows"
             />
             <div className="panel divide-y divide-border">
               {catalog.baselines.map((baseline) => (

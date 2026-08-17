@@ -1,0 +1,11 @@
+<svg viewBox="0 0 440 96" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title">
+  <title id="title">Orchestra</title>
+  <g fill="none" stroke="#141414" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="6" y="14" width="68" height="68" rx="18"/>
+    <circle cx="27" cy="35" r="5" fill="#141414" stroke="none"/>
+    <circle cx="53" cy="35" r="5" fill="#141414" stroke="none"/>
+    <circle cx="40" cy="61" r="5" fill="#141414" stroke="none"/>
+    <path d="M31 38l6 17m12-17l-6 17"/>
+  </g>
+  <text x="94" y="65" fill="#141414" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="54" font-weight="700" letter-spacing="-2">Orchestra</text>
+</svg>

@@ -4,7 +4,7 @@ import { GoldenPathCanvas } from "@/features/workflow/GoldenPathCanvas";
 
 export const Route = createFileRoute("/workflows/golden-paths/$slug")({
   head: () => ({
-    meta: [{ title: "Golden path — Value AI" }],
+    meta: [{ title: "Golden path — Orchestra" }],
   }),
   component: GoldenPathView,
 });

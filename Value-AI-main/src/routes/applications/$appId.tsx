@@ -597,7 +597,7 @@ function OnboardedComponentDetail({ componentId }: { componentId: string }) {
           <section className="panel p-4 xl:col-span-2">
             <SectionTitle
               title="SCM onboarding evidence"
-              description="Evidence returned by the standalone SCM agent and persisted by Value AI"
+              description="Evidence returned by the standalone SCM agent and persisted by Orchestra"
             />
             <pre className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-background/70 p-3 text-[11px] leading-relaxed text-muted-foreground">
               {scmEvidence}

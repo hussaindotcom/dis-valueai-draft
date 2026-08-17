@@ -1,7 +1,7 @@
 # Frontend OpenShift deployment
 
-`frontend.yaml` deploys the Value AI frontend into
-`ai-vo-dev`, creates the internal Service, and exposes the only public Route used by Value AI.
+`frontend.yaml` deploys the Orchestra frontend into
+`ai-vo-dev`, creates the internal Service, and exposes the only public Route used by Orchestra.
 
 The production image runs the TanStack/Nitro Node server on port `8080`. That server proxies
 `/api/*` and `/health/*` to `http://valueai-backend:8000`, so no backend Route or build-time API URL

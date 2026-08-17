@@ -18,10 +18,10 @@ import {
 export const Route = createFileRoute("/workflows/templates")({
   head: () => ({
     meta: [
-      { title: "Golden paths — Value AI" },
+      { title: "Golden paths — Orchestra" },
       {
         name: "description",
-        content: "Governed, preconfigured paths for the Value AI platform demo.",
+        content: "Governed, preconfigured paths for the Orchestra platform demo.",
       },
     ],
   }),

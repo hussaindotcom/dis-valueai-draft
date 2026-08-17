@@ -49,9 +49,9 @@ async function proxyToBackend(request: Request): Promise<Response> {
   try {
     return await fetch(targetUrl, init);
   } catch (error) {
-    console.error("Value AI backend proxy failed", error);
+    console.error("Orchestra backend proxy failed", error);
     return Response.json(
-      { detail: "Value AI backend is unavailable." },
+      { detail: "Orchestra backend is unavailable." },
       { status: 502, headers: { "cache-control": "no-store" } },
     );
   }

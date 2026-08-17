@@ -1,7 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
 
 export type WorkflowPlane =
-  | "Value AI"
+  | "Orchestra"
   | "Dev Plane"
   | "Integration Plane"
   | "Resource Plane"

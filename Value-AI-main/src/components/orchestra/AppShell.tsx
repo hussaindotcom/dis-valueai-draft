@@ -150,8 +150,8 @@ export function AppShell({
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex h-[4.4rem] shrink-0 items-center justify-between gap-2 px-4">
               <img
-                src="/valueai_logo_star_dot.svg"
-                alt="ValueAI"
+                src="/orchestra-logo.svg"
+                alt="Orchestra"
                 className={cn(
                   "h-10 object-contain object-left brightness-0 transition-[width] duration-500",
                   sidebarCollapsed ? "w-24" : "w-28",
