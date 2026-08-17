@@ -21,6 +21,11 @@ export type GoldenPath = {
   };
   workflow_definition: {
     summary: string;
+    deployment_preview?: {
+      target: string;
+      changes: { operation: string; type: string; name: string }[];
+      warnings: string[];
+    };
     source_golden_path?: string;
     source_golden_path_version?: string;
     nodes: GoldenPathNode[];
@@ -36,6 +41,7 @@ export type GoldenPathNode = {
   action?: string;
   approval_summary?: string;
   fail_when_input?: string;
+  parameters?: Record<string, unknown>;
   position?: { x: number; y: number };
 };
 
@@ -65,6 +71,7 @@ export type NodeRun = {
   status: string;
   attempt: number;
   output: Record<string, unknown>;
+  input: Record<string, unknown>;
   logs: string;
   error: string | null;
   started_at: string | null;
@@ -81,6 +88,7 @@ export type PlatformRun = {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  workflow_definition?: GoldenPath["workflow_definition"];
   node_runs: NodeRun[];
 };
 

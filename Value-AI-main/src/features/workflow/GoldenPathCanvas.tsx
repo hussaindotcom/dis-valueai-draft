@@ -15,7 +15,18 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { ArrowLeft, Copy, Lock, Plus, Save, Send, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Copy,
+  Lock,
+  Plus,
+  Save,
+  Send,
+  Settings2,
+  Trash2,
+  Wrench,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -36,6 +47,7 @@ type CanvasNodeData = {
   locked: boolean;
   onDelete: (key: string) => void;
   onRename: (key: string) => void;
+  onSelect: (key: string) => void;
 };
 
 type CanvasNode = Node<CanvasNodeData, "goldenPathNode">;
@@ -59,6 +71,7 @@ function GoldenPathNodeCard({ data }: NodeProps<CanvasNode>) {
         !data.locked && "cursor-grab active:cursor-grabbing",
       )}
       onDoubleClick={() => data.onRename(node.key)}
+      onClick={() => data.onSelect(node.key)}
     >
       <Handle
         type="target"
@@ -131,6 +144,7 @@ function canvasGraph(
   locked: boolean,
   onDelete: (key: string) => void,
   onRename: (key: string) => void,
+  onSelect: (key: string) => void,
 ) {
   const levels = nodeLevels(definitions);
   const counts = new Map<number, number>();
@@ -142,7 +156,7 @@ function canvasGraph(
       id: definition.key,
       type: "goldenPathNode",
       position: definition.position ?? { x: level * 340, y: index * 170 },
-      data: { definition, locked, onDelete, onRename },
+      data: { definition, locked, onDelete, onRename, onSelect },
     };
   });
   const edges: CanvasEdge[] = definitions.flatMap((node) =>
@@ -156,6 +170,164 @@ function canvasGraph(
     })),
   );
   return { nodes, edges };
+}
+
+function expectedOutput(node: GoldenPathNode) {
+  const outputs: Record<string, string> = {
+    inspect_repository: "Repository identity, branch, ownership, and metadata evidence",
+    plan_container_delivery: "Exact file operations, image target, manifest, and plan digest",
+    prepare_container_pull_request: "Branch, commit hash, pull-request ID and URL",
+    wait_for_pipeline: "Pipeline build number, final status, commit, and URL",
+    apply_delivery_resources: "Applied Deployment, Service, Route, namespace, and resource links",
+    plan_managed_database: "Validated CloudFormation template, resource inventory, and plan digest",
+    apply_managed_database: "CloudFormation stack ID and submission status",
+    get_managed_database_status: "Terminal stack status, resources, and failure reason",
+    plan_two_tier_stack: "Validated VPC, EC2, RDS, S3 and IAM CloudFormation plan",
+    apply_two_tier_stack: "CloudFormation stack ID and submission status",
+    get_two_tier_stack_status: "Terminal two-tier stack status and provisioned resources",
+  };
+  return outputs[node.action ?? ""] ?? "Persisted step output and execution evidence";
+}
+
+function NodeConfigurationDrawer({
+  node,
+  locked,
+  inputSchema,
+  onClose,
+  onUpdate,
+}: {
+  node: GoldenPathNode;
+  locked: boolean;
+  inputSchema?: GoldenPath["input_schema"];
+  onClose: () => void;
+  onUpdate: (patch: Partial<GoldenPathNode>) => void;
+}) {
+  const [parameters, setParameters] = useState(() =>
+    JSON.stringify(node.parameters ?? {}, null, 2),
+  );
+  useEffect(() => setParameters(JSON.stringify(node.parameters ?? {}, null, 2)), [node]);
+  return (
+    <aside className="fixed bottom-6 right-6 top-24 z-[200] w-[380px] max-w-[calc(100%-3rem)] overflow-y-auto rounded-3xl border border-white/70 bg-white/75 p-5 shadow-[0_20px_60px_rgba(30,41,59,.16)] backdrop-blur-2xl">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <Settings2 className="size-4 text-primary" />
+            <h2 className="text-sm font-semibold">Node configuration</h2>
+          </div>
+          <p className="mono mt-1 text-[9px] text-muted-foreground">{node.key}</p>
+        </div>
+        <Button size="icon" variant="ghost" aria-label="Close node configuration" onClick={onClose}>
+          <X className="size-4" />
+        </Button>
+      </div>
+
+      <div className="mt-5 space-y-4">
+        <label className="block text-xs font-medium">
+          Display name
+          <Input
+            className="mt-1.5 bg-white/55"
+            disabled={locked}
+            value={node.label}
+            onChange={(event) => onUpdate({ label: event.target.value })}
+          />
+        </label>
+        <label className="block text-xs font-medium">
+          Executor
+          <select
+            className="mt-1.5 h-9 w-full rounded-md border border-input bg-white/55 px-3 text-sm"
+            disabled={locked}
+            value={node.executor}
+            onChange={(event) => onUpdate({ executor: event.target.value })}
+          >
+            <option value="demo">Platform policy/demo</option>
+            <option value="agent">Agent</option>
+            <option value="approval">Human approval</option>
+            <option value="catalog">Software catalog</option>
+          </select>
+        </label>
+        {node.executor === "agent" ? (
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-xs font-medium">
+              Agent
+              <Input
+                className="mt-1.5 bg-white/55"
+                disabled={locked}
+                value={node.agent ?? ""}
+                onChange={(event) => onUpdate({ agent: event.target.value })}
+              />
+            </label>
+            <label className="block text-xs font-medium">
+              MCP action
+              <Input
+                className="mt-1.5 bg-white/55"
+                disabled={locked}
+                value={node.action ?? ""}
+                onChange={(event) => onUpdate({ action: event.target.value })}
+              />
+            </label>
+          </div>
+        ) : null}
+
+        <div className="rounded-xl border border-border bg-muted/35 p-3">
+          <p className="flex items-center gap-2 text-xs font-semibold">
+            <Wrench className="size-3.5 text-primary" /> Expected output
+          </p>
+          <p className="mt-2 text-[10px] leading-4 text-muted-foreground">{expectedOutput(node)}</p>
+        </div>
+
+        <div>
+          <p className="text-xs font-semibold">Runtime inputs</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {inputSchema ? (
+              Object.entries(inputSchema.properties).map(([key, property]) => (
+                <span
+                  key={key}
+                  className="mono rounded-full border border-border bg-white/55 px-2 py-1 text-[9px]"
+                >
+                  {key}: {property.type}
+                </span>
+              ))
+            ) : (
+              <span className="text-[10px] text-muted-foreground">
+                Inherited from the duplicated path
+              </span>
+            )}
+          </div>
+        </div>
+
+        <label className="block text-xs font-medium">
+          Node-specific parameters (JSON)
+          <textarea
+            className="mono mt-1.5 min-h-28 w-full rounded-xl border border-input bg-white/55 p-3 text-[10px]"
+            disabled={locked}
+            value={parameters}
+            onChange={(event) => setParameters(event.target.value)}
+            onBlur={() => {
+              if (locked) return;
+              try {
+                onUpdate({ parameters: JSON.parse(parameters) as Record<string, unknown> });
+              } catch {
+                toast.error("Node parameters must be valid JSON");
+              }
+            }}
+          />
+        </label>
+
+        <div>
+          <p className="text-xs font-semibold">Depends on</p>
+          <p className="mono mt-1 text-[10px] text-muted-foreground">
+            {node.depends_on.length ? node.depends_on.join(" → ") : "Entry node"}
+          </p>
+        </div>
+        {locked ? (
+          <div className="flex gap-2 rounded-xl border border-info/25 bg-info/5 p-3 text-[10px] leading-4 text-muted-foreground">
+            <Lock className="mt-0.5 size-3.5 shrink-0 text-info" />
+            This is a canonical golden-path node. Duplicate the workflow to edit its configuration.
+          </div>
+        ) : null}
+      </div>
+    </aside>
+  );
 }
 
 function GoldenPathWorkspace({
@@ -179,6 +351,7 @@ function GoldenPathWorkspace({
   const [saving, setSaving] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedNodeKey, setSelectedNodeKey] = useState<string | null>(null);
 
   const deleteNode = useCallback(
     (key: string) => {
@@ -224,8 +397,12 @@ function GoldenPathWorkspace({
           path: null,
           workflow: draft.workflow,
           source: {
-            source_golden_path: draft.definition.source_golden_path,
-            source_golden_path_version: draft.definition.source_golden_path_version,
+            ...(draft.definition.source_golden_path
+              ? { source_golden_path: draft.definition.source_golden_path }
+              : {}),
+            ...(draft.definition.source_golden_path_version
+              ? { source_golden_path_version: draft.definition.source_golden_path_version }
+              : {}),
           },
         }));
     void load
@@ -236,7 +413,13 @@ function GoldenPathWorkspace({
         setWorkflowName(result.name);
         setSummary(result.summary);
         setSourceMetadata(result.source);
-        const graph = canvasGraph(result.definitions, locked, deleteNode, renameNode);
+        const graph = canvasGraph(
+          result.definitions,
+          locked,
+          deleteNode,
+          renameNode,
+          setSelectedNodeKey,
+        );
         setNodes(graph.nodes);
         setEdges(graph.edges);
       })
@@ -334,7 +517,13 @@ function GoldenPathWorkspace({
         id: key,
         type: "goldenPathNode",
         position: { x: 120 + current.length * 40, y: 120 + current.length * 30 },
-        data: { definition, locked: false, onDelete: deleteNode, onRename: renameNode },
+        data: {
+          definition,
+          locked: false,
+          onDelete: deleteNode,
+          onRename: renameNode,
+          onSelect: setSelectedNodeKey,
+        },
       },
     ]);
   };
@@ -363,6 +552,7 @@ function GoldenPathWorkspace({
     },
     [locked, setEdges],
   );
+  const selectedNode = nodes.find((node) => node.id === selectedNodeKey);
 
   return (
     <AppShell
@@ -488,6 +678,29 @@ function GoldenPathWorkspace({
           </ReactFlow>
         )}
       </section>
+      {selectedNodeKey && selectedNode ? (
+        <NodeConfigurationDrawer
+          node={selectedNode.data.definition}
+          locked={locked}
+          {...(goldenPath ? { inputSchema: goldenPath.input_schema } : {})}
+          onClose={() => setSelectedNodeKey(null)}
+          onUpdate={(nodePatch) =>
+            setNodes((current) =>
+              current.map((node) =>
+                node.id === selectedNodeKey
+                  ? {
+                      ...node,
+                      data: {
+                        ...node.data,
+                        definition: { ...node.data.definition, ...nodePatch },
+                      },
+                    }
+                  : node,
+              ),
+            )
+          }
+        />
+      ) : null}
     </AppShell>
   );
 }

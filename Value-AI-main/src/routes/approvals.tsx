@@ -8,7 +8,11 @@ import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { platformApi, type PlatformApproval, type PlatformRun } from "@/lib/platform-api";
 
+type ApprovalsSearch = { approvalId?: string };
+
 export const Route = createFileRoute("/approvals")({
+  validateSearch: (search: Record<string, unknown>): ApprovalsSearch =>
+    typeof search["approvalId"] === "string" ? { approvalId: search["approvalId"] } : {},
   head: () => ({
     meta: [
       { title: "Approvals — Value AI" },
@@ -19,6 +23,7 @@ export const Route = createFileRoute("/approvals")({
 });
 
 function ApprovalsPage() {
+  const { approvalId } = Route.useSearch();
   const [approvals, setApprovals] = useState<PlatformApproval[]>([]);
   const [runs, setRuns] = useState<PlatformRun[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,6 +51,14 @@ function ApprovalsPage() {
     const timer = window.setInterval(() => void loadApprovals(), 1500);
     return () => window.clearInterval(timer);
   }, [loadApprovals]);
+
+  useEffect(() => {
+    if (!approvalId || loading) return;
+    document.getElementById(`approval-${approvalId}`)?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [approvalId, loading]);
 
   const decide = async (approval: PlatformApproval, decision: "approve" | "reject") => {
     setDeciding(approval.id);
@@ -112,7 +125,11 @@ function ApprovalsPage() {
             ? (plan["changes"] as Record<string, unknown>[])
             : [];
           return (
-            <article key={approval.id} className="panel p-5">
+            <article
+              id={`approval-${approval.id}`}
+              key={approval.id}
+              className={`panel p-5 ${approval.id === approvalId ? "border-warning/60 ring-4 ring-warning/10" : ""}`}
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <Pill variant="warning">pending</Pill>
                 <span className="mono text-[10px] text-muted-foreground">

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Eye, Pencil, Play, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, Boxes, Eye, Pencil, Play, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -34,6 +34,57 @@ function defaultsFor(path: GoldenPath): Record<string, string | boolean> {
       key,
       property.default ?? (property.type === "boolean" ? false : ""),
     ]),
+  );
+}
+
+function interpolate(value: string, configuration: Record<string, string | boolean>) {
+  return value.replace(/\{([^}]+)\}/g, (_match, key: string) =>
+    String(configuration[key] ?? `{${key}}`),
+  );
+}
+
+function DeploymentPreview({
+  path,
+  configuration,
+}: {
+  path: GoldenPath;
+  configuration: Record<string, string | boolean>;
+}) {
+  const preview = path.workflow_definition.deployment_preview;
+  if (!preview) return null;
+  return (
+    <aside className="rounded-2xl border border-info/25 bg-info/5 p-4">
+      <div className="flex items-center gap-2">
+        <Boxes className="size-4 text-info" />
+        <div>
+          <h3 className="text-sm font-semibold">What this path will change</h3>
+          <p className="text-[10px] text-muted-foreground">
+            Target: {interpolate(preview.target, configuration)}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 space-y-2">
+        {preview.changes.map((change, index) => (
+          <div
+            key={`${change.type}-${index}`}
+            className="rounded-xl border border-white/70 bg-white/55 p-3 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold">{change.type}</span>
+              <Pill variant="info">{change.operation}</Pill>
+            </div>
+            <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
+              {interpolate(change.name, configuration)}
+            </p>
+          </div>
+        ))}
+      </div>
+      {preview.warnings.map((warning) => (
+        <p key={warning} className="mt-3 flex gap-2 text-[10px] leading-4 text-warning">
+          <AlertTriangle className="mt-0.5 size-3 shrink-0" /> {warning}
+        </p>
+      ))}
+    </aside>
   );
 }
 
@@ -198,7 +249,7 @@ function TemplatesPage() {
 
       {selected ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/35 p-4 backdrop-blur-sm">
-          <div className="panel max-h-[90vh] w-full max-w-xl overflow-y-auto p-5 shadow-xl">
+          <div className="panel max-h-[92vh] w-full max-w-5xl overflow-y-auto p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <Pill variant="info">{selected.category}</Pill>
@@ -230,84 +281,90 @@ function TemplatesPage() {
                 </Button>
               </div>
             ) : (
-              <form className="mt-5 space-y-4" onSubmit={(event) => void submit(event)}>
-                <label className="block text-xs font-medium">
-                  Workflow name
-                  <Input
-                    className="mt-1.5"
-                    required
-                    value={workflowName}
-                    onChange={(event) => setWorkflowName(event.target.value)}
-                  />
-                </label>
-                {Object.entries(selected.input_schema.properties).map(([key, property]) => (
-                  <label key={key} className="block text-xs font-medium">
-                    {property.type === "boolean" ? (
-                      <span className="flex items-center gap-2 rounded-md border border-border p-3">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(configuration[key])}
-                          onChange={(event) =>
-                            setConfiguration((current) => ({
-                              ...current,
-                              [key]: event.target.checked,
-                            }))
-                          }
-                        />
-                        <span>
-                          {property.title}
-                          <span className="block text-[10px] font-normal text-muted-foreground">
-                            Triggers an intentional policy failure for demonstration.
+              <form className="mt-5" onSubmit={(event) => void submit(event)}>
+                <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,.9fr)]">
+                  <div className="space-y-4">
+                    <label className="block text-xs font-medium">
+                      Workflow name
+                      <Input
+                        className="mt-1.5"
+                        required
+                        value={workflowName}
+                        onChange={(event) => setWorkflowName(event.target.value)}
+                      />
+                    </label>
+                    {Object.entries(selected.input_schema.properties).map(([key, property]) => (
+                      <label key={key} className="block text-xs font-medium">
+                        {property.type === "boolean" ? (
+                          <span className="flex items-center gap-2 rounded-md border border-border p-3">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(configuration[key])}
+                              onChange={(event) =>
+                                setConfiguration((current) => ({
+                                  ...current,
+                                  [key]: event.target.checked,
+                                }))
+                              }
+                            />
+                            <span>
+                              {property.title}
+                              <span className="block text-[10px] font-normal text-muted-foreground">
+                                Triggers an intentional policy failure for demonstration.
+                              </span>
+                            </span>
                           </span>
-                        </span>
-                      </span>
-                    ) : (
-                      <>
-                        {property.title}
-                        {property.enum ? (
-                          <select
-                            className="mt-1.5 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                            required={selected.input_schema.required?.includes(key)}
-                            value={String(configuration[key] ?? "")}
-                            onChange={(event) =>
-                              setConfiguration((current) => ({
-                                ...current,
-                                [key]: event.target.value,
-                              }))
-                            }
-                          >
-                            {property.default === undefined ? (
-                              <option value="" disabled>
-                                Select…
-                              </option>
-                            ) : null}
-                            {property.enum.map((option) => (
-                              <option key={option}>{option}</option>
-                            ))}
-                          </select>
                         ) : (
-                          <Input
-                            className="mt-1.5"
-                            required={selected.input_schema.required?.includes(key)}
-                            value={String(configuration[key] ?? "")}
-                            onChange={(event) =>
-                              setConfiguration((current) => ({
-                                ...current,
-                                [key]: event.target.value,
-                              }))
-                            }
-                          />
+                          <>
+                            {property.title}
+                            {property.enum ? (
+                              <select
+                                className="mt-1.5 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                required={selected.input_schema.required?.includes(key)}
+                                value={String(configuration[key] ?? "")}
+                                onChange={(event) =>
+                                  setConfiguration((current) => ({
+                                    ...current,
+                                    [key]: event.target.value,
+                                  }))
+                                }
+                              >
+                                {property.default === undefined ? (
+                                  <option value="" disabled>
+                                    Select…
+                                  </option>
+                                ) : null}
+                                {property.enum.map((option) => (
+                                  <option key={option}>{option}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <Input
+                                className="mt-1.5"
+                                required={selected.input_schema.required?.includes(key)}
+                                value={String(configuration[key] ?? "")}
+                                onChange={(event) =>
+                                  setConfiguration((current) => ({
+                                    ...current,
+                                    [key]: event.target.value,
+                                  }))
+                                }
+                              />
+                            )}
+                          </>
                         )}
-                      </>
-                    )}
-                  </label>
-                ))}
-                <div className="rounded-md border border-info/25 bg-info/5 p-3 text-xs text-muted-foreground">
-                  Each node labels whether it is a real agent integration or a simulated preview.
-                  Repository changes require an approval before a pull request can be created.
+                      </label>
+                    ))}
+                    <div className="rounded-md border border-info/25 bg-info/5 p-3 text-xs text-muted-foreground">
+                      Starting the run generates the exact plan. No external change is applied until
+                      its approval step succeeds.
+                    </div>
+                  </div>
+                  <DeploymentPreview path={selected} configuration={configuration} />
                 </div>
-                <Button className="w-full gap-1.5" disabled={submitting}>
-                  <Play className="size-3.5" /> {submitting ? "Creating run…" : "Publish and run"}
+                <Button className="mt-5 w-full gap-1.5" disabled={submitting}>
+                  <Play className="size-3.5" />{" "}
+                  {submitting ? "Creating run…" : "Confirm and start run"}
                 </Button>
               </form>
             )}
