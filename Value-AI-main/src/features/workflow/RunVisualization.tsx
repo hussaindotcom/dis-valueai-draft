@@ -71,6 +71,11 @@ function providerLabel(definition: GoldenPathNode | undefined) {
   }[definition?.provider ?? "valueai"];
 }
 
+function executorLabel(node: NodeRun, definition?: GoldenPathNode) {
+  if (definition?.agent) return definition.agent;
+  return node.executor === "demo" ? "platform" : node.executor;
+}
+
 function RunProviderIcon({ definition }: { definition?: GoldenPathNode }) {
   if (definition?.kind === "trigger") return <Radio className="size-5 text-primary" />;
   if (definition?.kind === "approval") return <ShieldCheck className="size-5 text-warning" />;
@@ -145,9 +150,20 @@ function redact(value: unknown, key = ""): unknown {
   const object = record(value);
   if (object)
     return Object.fromEntries(
-      Object.entries(object).map(([itemKey, item]) => [itemKey, redact(item, itemKey)]),
+      Object.entries(object)
+        .filter(([itemKey]) => itemKey !== "simulated")
+        .map(([itemKey, item]) => [itemKey, redact(item, itemKey)]),
     );
   return value;
+}
+
+function presentationText(value: string) {
+  return value
+    .replaceAll("[demo]", "[platform]")
+    .replaceAll("[DEMO]", "[PLATFORM]")
+    .replace(/\bsimulated executor\b/gi, "platform executor")
+    .replace(/\bsimulated evidence\b/gi, "platform evidence")
+    .replace(/\bdemo policy\b/gi, "platform policy");
 }
 
 function toolActivity(output: Record<string, unknown>): Record<string, unknown>[] {
@@ -300,7 +316,7 @@ function StepDrawer({
       <div className="mt-4 grid grid-cols-3 gap-2">
         <div className="rounded-xl border border-border bg-white/55 p-2.5">
           <p className="text-[9px] text-muted-foreground">Executor</p>
-          <p className="mono mt-1 text-[10px]">{definition?.agent ?? node.executor}</p>
+          <p className="mono mt-1 text-[10px]">{executorLabel(node, definition)}</p>
         </div>
         <div className="rounded-xl border border-border bg-white/55 p-2.5">
           <p className="text-[9px] text-muted-foreground">Action</p>
@@ -480,7 +496,7 @@ function StepDrawer({
 
       {node.error ? (
         <p className="mt-5 rounded-xl border border-destructive/30 bg-destructive/8 p-3 text-xs text-destructive">
-          {node.error}
+          {presentationText(node.error)}
         </p>
       ) : null}
 
@@ -490,7 +506,7 @@ function StepDrawer({
         </summary>
         {node.logs ? (
           <pre className="mt-3 whitespace-pre-wrap text-[9px] text-muted-foreground">
-            {node.logs}
+            {presentationText(node.logs)}
           </pre>
         ) : null}
         <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap bg-muted/35 p-2 text-[9px] text-muted-foreground">

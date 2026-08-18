@@ -67,6 +67,18 @@ function executorTone(executor: string) {
   return "border-border bg-surface-raised text-muted-foreground";
 }
 
+function executorLabel(node: GoldenPathNode) {
+  if (node.agent) return node.agent;
+  return (
+    {
+      demo: "platform",
+      approval: "approval",
+      catalog: "catalog",
+      agent: "agent",
+    }[node.executor] ?? node.executor
+  );
+}
+
 function providerLabel(node: GoldenPathNode) {
   return {
     valueai: "Orchestra",
@@ -141,7 +153,7 @@ function GoldenPathNodeCard({ data }: NodeProps<CanvasNode>) {
             executorTone(node.executor),
           )}
         >
-          {node.agent ?? node.executor}
+          {executorLabel(node)}
         </span>
         <span className="mono max-w-28 truncate text-[8px] text-muted-foreground">
           {node.action ?? (node.depends_on.length ? "platform step" : "entry trigger")}
@@ -287,7 +299,7 @@ function NodeConfigurationDrawer({
             <div>
               <p className="text-xs font-semibold">{providerLabel(node)}</p>
               <p className="mono text-[9px] uppercase text-muted-foreground">
-                {node.kind ?? "action"} · {node.agent ?? node.executor}
+                {node.kind ?? "action"} · {executorLabel(node)}
               </p>
             </div>
           </div>
@@ -312,7 +324,7 @@ function NodeConfigurationDrawer({
             value={node.executor}
             onChange={(event) => onUpdate({ executor: event.target.value })}
           >
-            <option value="demo">Platform policy/demo</option>
+            <option value="demo">Platform step</option>
             <option value="agent">Agent</option>
             <option value="approval">Human approval</option>
             <option value="catalog">Software catalog</option>

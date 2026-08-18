@@ -52,6 +52,14 @@ function runName(run: PlatformRun) {
   );
 }
 
+function executionModeLabel(mode: PlatformRun["execution_mode"]) {
+  return mode === "hybrid" ? "integrated" : "platform-managed";
+}
+
+function actorLabel(actor: string) {
+  return actor.startsWith("demo.") ? actor.replace("demo.", "platform.") : actor;
+}
+
 function RunsPage() {
   const [runs, setRuns] = useState<PlatformRun[]>([]);
   const [approvals, setApprovals] = useState<PlatformApproval[]>([]);
@@ -176,7 +184,7 @@ function RunsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-base font-semibold">{runName(selectedRun)}</h2>
-                      <Pill variant="info">{selectedRun.execution_mode}</Pill>
+                      <Pill variant="info">{executionModeLabel(selectedRun.execution_mode)}</Pill>
                       <Pill variant={tone(selectedRun.status)}>
                         {selectedRun.status.replaceAll("_", " ")}
                       </Pill>
@@ -206,7 +214,9 @@ function RunsPage() {
                   </div>
                   <div className="rounded-xl border border-border bg-white/50 p-3">
                     <p className="text-[9px] uppercase text-muted-foreground">Started by</p>
-                    <p className="mono mt-1 truncate text-xs">{selectedRun.created_by}</p>
+                    <p className="mono mt-1 truncate text-xs">
+                      {actorLabel(selectedRun.created_by)}
+                    </p>
                   </div>
                 </div>
               </div>

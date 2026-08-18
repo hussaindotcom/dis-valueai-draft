@@ -1,5 +1,5 @@
 /**
- * Orchestra demo dataset.
+ * Orchestra presentation dataset.
  * Front-end only fixtures modelled on the Orchestra domain model
  * (Organization → Project → Application → Environment → Resource).
  */

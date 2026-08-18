@@ -299,9 +299,9 @@ export function AppShell({
         {!hideFooter ? (
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 mono text-[11px] text-muted-foreground md:px-6">
             <span>
-              {organization.name} · {organization.plan} · platform demo
+              {organization.name} · {organization.plan} · governed automation
             </span>
-            <span>control-plane v0.1.0 · hybrid execution</span>
+            <span>control-plane v0.1.0 · integrated execution</span>
           </footer>
         ) : null}
       </div>

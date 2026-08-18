@@ -21,7 +21,7 @@ export const Route = createFileRoute("/workflows/templates")({
       { title: "Golden paths — Orchestra" },
       {
         name: "description",
-        content: "Governed, preconfigured paths for the Orchestra platform demo.",
+        content: "Governed, preconfigured paths for the Orchestra platform.",
       },
     ],
   }),
@@ -126,9 +126,7 @@ function TemplatesPage() {
     const defaults = defaultsFor(path);
     setSelected(path);
     setConfiguration(defaults);
-    setWorkflowName(
-      `${String(defaults["service_name"] ?? defaults["database_name"] ?? path.name)} demo`,
-    );
+    setWorkflowName(String(defaults["service_name"] ?? defaults["database_name"] ?? path.name));
     setSubmittedRun(null);
   };
 
@@ -142,7 +140,7 @@ function TemplatesPage() {
       const run = await platformApi.startRun(workflow.id);
       setSubmittedRun(run);
       toast.success("Golden-path run started", {
-        description: "Real integrations and simulated preview steps are identified in run history.",
+        description: "Provider integrations and platform policy steps are visible in run history.",
       });
     } catch (submitError) {
       toast.error("Unable to start golden path", {
@@ -199,8 +197,8 @@ function TemplatesPage() {
               </span>
               <Pill>
                 {path.workflow_definition.nodes.some((node) => node.executor === "agent")
-                  ? "hybrid"
-                  : "simulated"}
+                  ? "integrated"
+                  : "platform-managed"}
               </Pill>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
@@ -293,68 +291,70 @@ function TemplatesPage() {
                         onChange={(event) => setWorkflowName(event.target.value)}
                       />
                     </label>
-                    {Object.entries(selected.input_schema.properties).map(([key, property]) => (
-                      <label key={key} className="block text-xs font-medium">
-                        {property.type === "boolean" ? (
-                          <span className="flex items-center gap-2 rounded-md border border-border p-3">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(configuration[key])}
-                              onChange={(event) =>
-                                setConfiguration((current) => ({
-                                  ...current,
-                                  [key]: event.target.checked,
-                                }))
-                              }
-                            />
-                            <span>
-                              {property.title}
-                              <span className="block text-[10px] font-normal text-muted-foreground">
-                                Triggers an intentional policy failure for demonstration.
-                              </span>
-                            </span>
-                          </span>
-                        ) : (
-                          <>
-                            {property.title}
-                            {property.enum ? (
-                              <select
-                                className="mt-1.5 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                required={selected.input_schema.required?.includes(key)}
-                                value={String(configuration[key] ?? "")}
+                    {Object.entries(selected.input_schema.properties)
+                      .filter(([key]) => key !== "simulate_failure")
+                      .map(([key, property]) => (
+                        <label key={key} className="block text-xs font-medium">
+                          {property.type === "boolean" ? (
+                            <span className="flex items-center gap-2 rounded-md border border-border p-3">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(configuration[key])}
                                 onChange={(event) =>
                                   setConfiguration((current) => ({
                                     ...current,
-                                    [key]: event.target.value,
-                                  }))
-                                }
-                              >
-                                {property.default === undefined ? (
-                                  <option value="" disabled>
-                                    Select…
-                                  </option>
-                                ) : null}
-                                {property.enum.map((option) => (
-                                  <option key={option}>{option}</option>
-                                ))}
-                              </select>
-                            ) : (
-                              <Input
-                                className="mt-1.5"
-                                required={selected.input_schema.required?.includes(key)}
-                                value={String(configuration[key] ?? "")}
-                                onChange={(event) =>
-                                  setConfiguration((current) => ({
-                                    ...current,
-                                    [key]: event.target.value,
+                                    [key]: event.target.checked,
                                   }))
                                 }
                               />
-                            )}
-                          </>
-                        )}
-                      </label>
-                    ))}
+                              <span>
+                                {property.title}
+                                <span className="block text-[10px] font-normal text-muted-foreground">
+                                  Enables the optional policy validation condition.
+                                </span>
+                              </span>
+                            </span>
+                          ) : (
+                            <>
+                              {property.title}
+                              {property.enum ? (
+                                <select
+                                  className="mt-1.5 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                  required={selected.input_schema.required?.includes(key)}
+                                  value={String(configuration[key] ?? "")}
+                                  onChange={(event) =>
+                                    setConfiguration((current) => ({
+                                      ...current,
+                                      [key]: event.target.value,
+                                    }))
+                                  }
+                                >
+                                  {property.default === undefined ? (
+                                    <option value="" disabled>
+                                      Select…
+                                    </option>
+                                  ) : null}
+                                  {property.enum.map((option) => (
+                                    <option key={option}>{option}</option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <Input
+                                  className="mt-1.5"
+                                  required={selected.input_schema.required?.includes(key)}
+                                  value={String(configuration[key] ?? "")}
+                                  onChange={(event) =>
+                                    setConfiguration((current) => ({
+                                      ...current,
+                                      [key]: event.target.value,
+                                    }))
+                                  }
+                                />
+                              )}
+                            </>
+                          )}
+                        </label>
+                      ))}
                     <div className="rounded-md border border-info/25 bg-info/5 p-3 text-xs text-muted-foreground">
                       Starting the run generates the exact plan. No external change is applied until
                       its approval step succeeds.

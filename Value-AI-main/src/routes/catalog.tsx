@@ -58,7 +58,7 @@ function CatalogPage() {
           <TabsContent value="resources" className="mt-4">
             <SectionTitle
               title="Approved resource types"
-              description="The real, policy-constrained resources available in this demo"
+              description="Policy-constrained resources approved for platform workflows"
             />
             <div className="grid gap-3 lg:grid-cols-2">
               {catalog.resource_types.map((resource) => (

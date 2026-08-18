@@ -10,6 +10,11 @@ import { platformApi, type PlatformApproval, type PlatformRun } from "@/lib/plat
 
 type ApprovalsSearch = { approvalId?: string };
 
+function actorLabel(actor: string | null) {
+  if (!actor) return "platform.approver";
+  return actor.startsWith("demo.") ? actor.replace("demo.", "platform.") : actor;
+}
+
 export const Route = createFileRoute("/approvals")({
   validateSearch: (search: Record<string, unknown>): ApprovalsSearch =>
     typeof search["approvalId"] === "string" ? { approvalId: search["approvalId"] } : {},
@@ -66,7 +71,7 @@ function ApprovalsPage() {
       await platformApi.decideApproval(
         approval.id,
         decision,
-        decision === "approve" ? "Demo evidence reviewed" : "Rejected during demo review",
+        decision === "approve" ? "Plan and evidence reviewed" : "Plan rejected during review",
       );
       toast.success(decision === "approve" ? "Run approved and resumed" : "Run rejected");
       await loadApprovals();
@@ -213,7 +218,7 @@ function ApprovalsPage() {
                 </Pill>
                 <span className="text-xs">{approval.summary}</span>
                 <span className="mono ml-auto text-[10px] text-muted-foreground">
-                  {approval.decided_by} ·{" "}
+                  {actorLabel(approval.decided_by)} ·{" "}
                   {approval.decided_at ? new Date(approval.decided_at).toLocaleString() : ""}
                 </span>
               </div>

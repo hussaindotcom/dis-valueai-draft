@@ -175,12 +175,12 @@ export const platformApi = {
   duplicateGoldenPath: (slug: string, name: string) =>
     request<PlatformWorkflowDraft>(`/golden-paths/${encodeURIComponent(slug)}/duplicate`, {
       method: "POST",
-      body: JSON.stringify({ name, created_by: "demo.user" }),
+      body: JSON.stringify({ name, created_by: "platform.user" }),
     }),
   instantiate: (slug: string, name: string, configuration: Record<string, unknown>) =>
     request<PlatformWorkflow>(`/golden-paths/${encodeURIComponent(slug)}/instantiate`, {
       method: "POST",
-      body: JSON.stringify({ name, configuration, created_by: "demo.user" }),
+      body: JSON.stringify({ name, configuration, created_by: "platform.user" }),
     }),
   publish: (workflowId: string) =>
     request<{ id: string; version: number }>(
@@ -202,7 +202,7 @@ export const platformApi = {
   startRun: (workflowId: string) =>
     request<PlatformRun>(`/workflows/${encodeURIComponent(workflowId)}/runs`, {
       method: "POST",
-      body: JSON.stringify({ inputs: {}, created_by: "demo.user" }),
+      body: JSON.stringify({ inputs: {}, created_by: "platform.user" }),
     }),
   listRuns: () => request<PlatformRun[]>("/runs"),
   listComponents: () => request<SoftwareComponent[]>("/components"),
@@ -214,6 +214,6 @@ export const platformApi = {
   decideApproval: (approvalId: string, decision: "approve" | "reject", note?: string) =>
     request<PlatformApproval>(`/approvals/${encodeURIComponent(approvalId)}/${decision}`, {
       method: "POST",
-      body: JSON.stringify({ decided_by: "demo.approver", note: note ?? null }),
+      body: JSON.stringify({ decided_by: "platform.approver", note: note ?? null }),
     }),
 };
