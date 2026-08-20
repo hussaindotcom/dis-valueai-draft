@@ -29,7 +29,9 @@ function providerMatches(provider: ProviderNodeDefinition, query: string) {
 }
 
 function filterCategory(category: OrchestratorCategoryDefinition, query: string) {
-  if (!query) return category;
+  const availableProviders = category.providers.filter((provider) => provider.runtime);
+  if (!availableProviders.length) return null;
+  if (!query) return { ...category, providers: availableProviders };
   const categoryMatches = [
     category.label,
     category.id,
@@ -41,13 +43,12 @@ function filterCategory(category: OrchestratorCategoryDefinition, query: string)
     .toLowerCase()
     .includes(query);
   const providers = categoryMatches
-    ? category.providers
-    : category.providers.filter((provider) => providerMatches(provider, query));
+    ? availableProviders
+    : availableProviders.filter((provider) => providerMatches(provider, query));
   return providers.length ? { ...category, providers } : null;
 }
 
 function filterBranch(branch: CatalogBranch, query: string): CatalogBranch | null {
-  if (!query) return branch;
   const categories = branch.categories
     ?.map((category) => filterCategory(category, query))
     .filter((category): category is OrchestratorCategoryDefinition => category !== null);
@@ -90,9 +91,6 @@ function ProviderOption({
         </span>
         <span className="mono flex items-center gap-1.5 truncate text-[9px] text-muted-foreground">
           {provider.id}
-          <span className={provider.runtime ? "text-success" : "text-muted-foreground"}>
-            · {provider.runtime ? "executable" : "design only"}
-          </span>
         </span>
       </span>
     </button>

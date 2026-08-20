@@ -1,6 +1,8 @@
-import { CheckCircle2, Ellipsis, Pencil, Play, Save, Send, Trash2 } from "lucide-react";
+import { Check, CheckCircle2, Ellipsis, Pencil, Play, Save, Send, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,10 +30,32 @@ export function WorkflowHeader({
   onDelete: () => void;
   onDuplicate: () => void;
   onExport: () => void;
-  onRename: () => void;
+  onRename: (name: string) => void;
   workflowName: string;
   version: string;
 }) {
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState(workflowName);
+
+  useEffect(() => {
+    if (!editingName) setDraftName(workflowName);
+  }, [editingName, workflowName]);
+
+  const cancelRename = () => {
+    setDraftName(workflowName);
+    setEditingName(false);
+  };
+
+  const commitRename = () => {
+    const nextName = draftName.trim();
+    if (!nextName) {
+      cancelRename();
+      return;
+    }
+    onRename(nextName);
+    setEditingName(false);
+  };
+
   return (
     <header className="workflow-header-glass sticky top-3 z-20 mx-3 mt-3 flex min-h-[78px] flex-wrap items-center gap-3 rounded-2xl border border-white/55 px-4 py-2.5 md:px-5">
       <div className="min-w-[190px] flex-1">
@@ -43,15 +67,49 @@ export function WorkflowHeader({
           <span className="text-foreground/75">{workflowName}</span>
         </div>
         <div className="mt-1 flex items-center gap-2">
-          <h1 className="truncate text-base font-semibold text-foreground">{workflowName}</h1>
-          <button
-            type="button"
-            onClick={onRename}
-            aria-label="Rename workflow"
-            className="rounded p-1 text-muted-foreground hover:!bg-transparent hover:!text-muted-foreground"
-          >
-            <Pencil className="size-3.5" />
-          </button>
+          {editingName ? (
+            <div className="flex min-w-0 items-center gap-1">
+              <Input
+                autoFocus
+                value={draftName}
+                onChange={(event) => setDraftName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") commitRename();
+                  if (event.key === "Escape") cancelRename();
+                }}
+                aria-label="Workflow name"
+                className="h-8 w-[min(320px,42vw)] border-primary/35 bg-white/45 text-sm font-semibold"
+              />
+              <button
+                type="button"
+                onClick={commitRename}
+                aria-label="Save workflow name"
+                className="rounded p-1.5 text-success hover:bg-success/10"
+              >
+                <Check className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={cancelRename}
+                aria-label="Cancel workflow rename"
+                className="rounded p-1.5 text-muted-foreground hover:bg-accent"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          ) : (
+            <>
+              <h1 className="truncate text-base font-semibold text-foreground">{workflowName}</h1>
+              <button
+                type="button"
+                onClick={() => setEditingName(true)}
+                aria-label="Rename workflow"
+                className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                <Pencil className="size-3.5" />
+              </button>
+            </>
+          )}
           <span className="mono rounded-full border border-border bg-muted px-2 py-0.5 text-[9px] text-muted-foreground">
             v{version}
           </span>

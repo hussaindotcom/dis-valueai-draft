@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Button } from "@/components/ui/button";
 import { AddNodePanel } from "./AddNodePanel";
-import { createConfiguredNodeData, createUnconfiguredNodeData, findProvider } from "./catalog";
+import { createConfiguredNodeData, findProvider } from "./catalog";
 import { defaultConfiguration } from "./parameter-utils";
 import { ProviderConfigurationPanel } from "./ProviderConfigurationPanel";
 import type {
@@ -98,7 +98,9 @@ function edgeDefinition(source: string, target: string): WorkflowEdge {
 function WorkflowWorkspace() {
   const [nodes, setNodes, onNodesChange] = useNodesState<WorkflowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<WorkflowEdge>([]);
-  const [workflowName, setWorkflowName] = useState("My workflow");
+  const [workflowName, setWorkflowName] = useState(
+    () => workflowService.rememberedName() ?? "My workflow",
+  );
   const [version] = useState("1.0.0");
   const [panelOpen, setPanelOpen] = useState(true);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -128,7 +130,7 @@ function WorkflowWorkspace() {
         },
       ];
     });
-    setWorkflowName(saved.workflow.name);
+    setWorkflowName(workflowService.rememberedName() ?? saved.workflow.name);
     setNodes(restoredNodes);
     setEdges(
       saved.workflow.edges.map((edge) => ({
@@ -245,34 +247,15 @@ function WorkflowWorkspace() {
     [nodes, screenToFlowPosition],
   );
 
-  const selectProvider = useCallback(
-    (provider: ProviderNodeDefinition) => {
-      const id = `node-${provider.id}-${String(++nodeSequence.current).padStart(3, "0")}`;
-      const sourceId = pendingConnectionSourceId;
-      const newNode: WorkflowNode = {
-        id,
-        type: "configuredWorkflowNode",
-        position: findOpenPosition(sourceId),
-        data: {
-          ...createUnconfiguredNodeData(provider),
-          config: defaultConfiguration(provider),
-        },
-      };
-      setNodes((current) => [...current, newNode]);
-      if (sourceId && nodes.some((node) => node.id === sourceId)) {
-        setEdges((current) => addEdge(edgeDefinition(sourceId, id), current));
-        triggerGlowTransfer(sourceId);
-      }
-      setDraftConfiguration(null);
-      setPendingConnectionSourceId(null);
-      setSelectedNodeId(id);
-      setPanelOpen(false);
-      toast.success(`${provider.label} added`, {
-        description: "Click the node when you are ready to configure its parameters.",
-      });
-    },
-    [findOpenPosition, nodes, pendingConnectionSourceId, setEdges, setNodes, triggerGlowTransfer],
-  );
+  const selectProvider = useCallback((provider: ProviderNodeDefinition) => {
+    setSelectedNodeId(null);
+    setDraftConfiguration({
+      mode: "create",
+      providerId: provider.id,
+      values: defaultConfiguration(provider),
+    });
+    setPanelOpen(true);
+  }, []);
 
   const saveConfiguredNode = useCallback(
     (config: WorkflowNodeConfiguration) => {
@@ -523,17 +506,16 @@ function WorkflowWorkspace() {
     }
   }, [definition, validate]);
 
-  const rename = useCallback(() => {
-    const nextName = window.prompt("Rename workflow", workflowName);
-    if (nextName === null) return;
+  const rename = useCallback((nextName: string) => {
     const trimmedName = nextName.trim();
     if (!trimmedName) {
       toast.error("Workflow name cannot be empty.");
       return;
     }
     setWorkflowName(trimmedName);
+    workflowService.rememberName(trimmedName);
     toast.success(`Workflow renamed to ${trimmedName}`);
-  }, [workflowName]);
+  }, []);
 
   const deleteWorkflow = useCallback(async () => {
     if (!window.confirm(`Delete ${workflowName} and all of its nodes?`)) return;

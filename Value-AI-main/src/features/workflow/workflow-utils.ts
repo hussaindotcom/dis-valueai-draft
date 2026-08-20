@@ -53,7 +53,7 @@ export function validateWorkflow(workflow: WorkflowDefinition): WorkflowValidati
     if (!provider.runtime) {
       errors.push({
         nodeId: node.id,
-        message: `${node.data.providerLabel} is available for architecture design but has no executable runtime contract yet. Choose an executable action from the relevant domain section.`,
+        message: `${node.data.providerLabel} is not supported by the execution runtime. Choose an available action from the relevant domain section.`,
       });
       continue;
     }

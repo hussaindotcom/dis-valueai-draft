@@ -966,10 +966,3 @@ export function createConfiguredNodeData(
     ...(provider.logoUrl ? { logoUrl: provider.logoUrl } : {}),
   };
 }
-
-export function createUnconfiguredNodeData(provider: ProviderNodeDefinition): WorkflowNodeData {
-  return {
-    ...createConfiguredNodeData(provider, {}),
-    configurationStatus: "unconfigured",
-  };
-}

@@ -6,6 +6,7 @@ const legacyStorageKey = "value-ai.workflow.my-workflow";
 const savedWorkflowsKey = "value-ai.saved-workflows";
 export const workflowsChangedEvent = "value-ai-workflows-changed";
 const backendWorkflowIdKey = "orchestra.workflow.backend-id.my-workflow";
+const workflowNameKey = "orchestra.workflow.name.my-workflow";
 
 function readSavedWorkflows(): SavedWorkflow[] {
   if (typeof window === "undefined") return [];
@@ -36,6 +37,13 @@ function removeSavedWorkflow(workflowId: string) {
 export const workflowService = {
   endpoint: platformApiUrl,
   listSaved: readSavedWorkflows,
+  rememberedName() {
+    if (typeof window === "undefined") return null;
+    return localStorage.getItem(workflowNameKey);
+  },
+  rememberName(name: string) {
+    localStorage.setItem(workflowNameKey, name);
+  },
   async save(payload: WorkflowPayload) {
     const definition = toPlatformDefinition(payload);
     let workflowId = localStorage.getItem(backendWorkflowIdKey);
@@ -67,6 +75,7 @@ export const workflowService = {
   async delete(workflowId: string) {
     removeSavedWorkflow(workflowId);
     localStorage.removeItem(backendWorkflowIdKey);
+    localStorage.removeItem(workflowNameKey);
     return { mode: "local" as const };
   },
   async run(payload: WorkflowPayload): Promise<{ mode: "api"; run: PlatformRun }> {
