@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -122,12 +122,16 @@ function CatalogCategory({
   onSelect: (provider: ProviderNodeDefinition) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const expanded = forceOpen || open;
+  useEffect(() => {
+    if (forceOpen) setOpen(true);
+  }, [forceOpen]);
+  const expanded = open;
   return (
     <div className="mx-2 my-1 overflow-hidden rounded-2xl border border-white/45 bg-white/16 shadow-[inset_0_1px_0_rgba(255,255,255,.7),0_8px_20px_rgba(30,41,59,.07)]">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
+        aria-expanded={expanded}
         className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-all duration-300 hover:bg-white/35"
       >
         {expanded ? (
@@ -170,12 +174,16 @@ function CatalogSection({
   onSelect: (provider: ProviderNodeDefinition) => void;
 }) {
   const [open, setOpen] = useState(true);
-  const expanded = forceOpen || open;
+  useEffect(() => {
+    if (forceOpen) setOpen(true);
+  }, [forceOpen]);
+  const expanded = open;
   return (
     <div className={cn(depth === 0 && "py-1")}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
+        aria-expanded={expanded}
         className={cn(
           "mx-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-xl border border-transparent px-3 py-2.5 text-left text-[11px] font-semibold tracking-wide text-foreground/80 transition-all duration-300 hover:border-white/45 hover:bg-white/30",
           depth === 0 && "text-[10px] tracking-[0.16em] text-muted-foreground",
