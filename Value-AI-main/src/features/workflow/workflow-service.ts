@@ -112,6 +112,8 @@ export const workflowService = {
     return { mode: "api" as const, workflowId };
   },
   async delete(workflowId: string) {
+    const backendWorkflowId = localStorage.getItem(backendWorkflowIdKey);
+    if (backendWorkflowId) await platformApi.deleteWorkflow(backendWorkflowId);
     removeSavedWorkflow(workflowId);
     localStorage.removeItem(backendWorkflowIdKey);
     localStorage.removeItem(workflowNameKey);

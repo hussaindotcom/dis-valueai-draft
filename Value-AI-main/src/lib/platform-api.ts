@@ -166,6 +166,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new Error(detail);
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -209,12 +210,16 @@ export const platformApi = {
       method: "PUT",
       body: JSON.stringify({ name, description, definition }),
     }),
+  deleteWorkflow: (workflowId: string) =>
+    request<void>(`/workflows/${encodeURIComponent(workflowId)}`, { method: "DELETE" }),
   startRun: (workflowId: string, inputs: Record<string, unknown> = {}) =>
     request<PlatformRun>(`/workflows/${encodeURIComponent(workflowId)}/runs`, {
       method: "POST",
       body: JSON.stringify({ inputs, created_by: "platform.user" }),
     }),
   listRuns: () => request<PlatformRun[]>("/runs"),
+  deleteRun: (runId: string) =>
+    request<void>(`/runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
   listComponents: () => request<SoftwareComponent[]>("/components"),
   getCatalog: () => request<PlatformCatalog>("/catalog"),
   getComponent: (componentId: string) =>

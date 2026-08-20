@@ -1,10 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, CircleDashed, Clock3, RefreshCw, Search } from "lucide-react";
+import { CheckCircle2, CircleDashed, Clock3, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { RunVisualization } from "@/features/workflow/RunVisualization";
 import {
@@ -88,6 +96,8 @@ function RunsPage() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingRun, setDeletingRun] = useState(false);
 
   const loadRuns = useCallback(
     async (showLoading = false) => {
@@ -165,6 +175,28 @@ function RunsPage() {
     (node) =>
       node.status === "running" || node.status.includes("approval") || node.output["polling"],
   );
+
+  const deleteSelectedRun = async () => {
+    if (!selectedRun) return;
+    setDeletingRun(true);
+    try {
+      await platformApi.deleteRun(selectedRun.id);
+      const remaining = runs.filter((run) => run.id !== selectedRun.id);
+      const nextRun = remaining[0] ?? null;
+      setRuns(remaining);
+      setApprovals((current) => current.filter((approval) => approval.run_id !== selectedRun.id));
+      setSelectedRunId(nextRun?.id ?? null);
+      setDeleteDialogOpen(false);
+      await navigate({
+        search: nextRun ? { runId: nextRun.id } : {},
+        replace: true,
+      });
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "Unable to delete run.");
+    } finally {
+      setDeletingRun(false);
+    }
+  };
 
   return (
     <AppShell title="Workflow runs" breadcrumb={["orchestrate", "runs"]}>
@@ -294,9 +326,26 @@ function RunsPage() {
                           "Persisted platform workflow execution"}
                       </p>
                     </div>
-                    <div className="mono text-right text-[10px] text-muted-foreground">
-                      <p>{new Date(selectedRun.created_at).toLocaleString()}</p>
-                      <p className="mt-1">elapsed {elapsed(selectedRun)}</p>
+                    <div className="flex items-start gap-2">
+                      <div className="mono text-right text-[10px] text-muted-foreground">
+                        <p>{new Date(selectedRun.created_at).toLocaleString()}</p>
+                        <p className="mt-1">elapsed {elapsed(selectedRun)}</p>
+                      </div>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="size-8 text-destructive hover:text-destructive"
+                        aria-label="Delete run"
+                        title={
+                          isActive(selectedRun.status)
+                            ? "Active runs cannot be deleted"
+                            : "Delete run"
+                        }
+                        disabled={isActive(selectedRun.status)}
+                        onClick={() => setDeleteDialogOpen(true)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
                     </div>
                   </div>
                   <div className="mt-4 grid gap-2 sm:grid-cols-3">
@@ -326,6 +375,33 @@ function RunsPage() {
           </div>
         </>
       ) : null}
+
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete run?</DialogTitle>
+            <DialogDescription>
+              This permanently removes the selected run, its node evidence, events and approvals.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-6">
+            <Button
+              variant="outline"
+              disabled={deletingRun}
+              onClick={() => setDeleteDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deletingRun}
+              onClick={() => void deleteSelectedRun()}
+            >
+              {deletingRun ? "Deleting..." : "Delete run"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

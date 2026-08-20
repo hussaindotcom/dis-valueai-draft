@@ -118,6 +118,8 @@ function WorkflowWorkspace() {
   const [publishTitle, setPublishTitle] = useState("");
   const [publishDescription, setPublishDescription] = useState("");
   const [publishing, setPublishing] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingWorkflow, setDeletingWorkflow] = useState(false);
   const [version] = useState("1.0.0");
   const [panelOpen, setPanelOpen] = useState(true);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -584,7 +586,7 @@ function WorkflowWorkspace() {
   }, []);
 
   const deleteWorkflow = useCallback(async () => {
-    if (!window.confirm(`Delete ${workflowName} and all of its nodes?`)) return;
+    setDeletingWorkflow(true);
     try {
       await workflowService.delete(workflowId);
       setNodes([]);
@@ -593,15 +595,18 @@ function WorkflowWorkspace() {
       nodeSequence.current = 0;
       resetDraft();
       setPanelOpen(true);
+      setDeleteDialogOpen(false);
       toast.success("Current workflow deleted", {
-        description: "Other saved workflows and vetted templates were not changed.",
+        description: "The workflow and its persisted backend record were removed.",
       });
     } catch (error) {
       toast.error("Unable to delete workflow", {
         description: error instanceof Error ? error.message : "Unknown error",
       });
+    } finally {
+      setDeletingWorkflow(false);
     }
-  }, [resetDraft, setEdges, setNodes, workflowName]);
+  }, [resetDraft, setEdges, setNodes]);
 
   const run = useCallback(async () => {
     const validation = validate();
@@ -668,7 +673,7 @@ function WorkflowWorkspace() {
           onValidate={() => void validate()}
           onRun={() => void run()}
           onPublish={openPublishDialog}
-          onDelete={() => void deleteWorkflow()}
+          onDelete={() => setDeleteDialogOpen(true)}
           onDuplicate={duplicateWorkflow}
           onExport={exportWorkflow}
           onRename={rename}
@@ -835,6 +840,35 @@ function WorkflowWorkspace() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete workflow?</DialogTitle>
+            <DialogDescription>
+              This permanently removes <strong>{workflowName}</strong> from the canvas and Your
+              workflows. Completed runs belonging to it are also removed.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-6">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deletingWorkflow}
+              onClick={() => setDeleteDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deletingWorkflow}
+              onClick={() => void deleteWorkflow()}
+            >
+              {deletingWorkflow ? "Deleting..." : "Delete workflow"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </AppShell>

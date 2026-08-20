@@ -1,11 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, Boxes, Eye, Pencil, Play, RefreshCw, ShieldCheck, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Boxes,
+  Eye,
+  Pencil,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   type GoldenPath,
@@ -115,6 +133,8 @@ function TemplatesPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [usingWorkflowId, setUsingWorkflowId] = useState<string | null>(null);
+  const [workflowToDelete, setWorkflowToDelete] = useState<PlatformWorkflowDraft | null>(null);
+  const [deletingWorkflow, setDeletingWorkflow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedRun, setSubmittedRun] = useState<PlatformRun | null>(null);
 
@@ -223,6 +243,27 @@ function TemplatesPage() {
     await startCustomWorkflow(selectedCustom, customConfiguration);
   };
 
+  const deleteCustomWorkflow = async () => {
+    if (!workflowToDelete) return;
+    setDeletingWorkflow(true);
+    try {
+      await platformApi.deleteWorkflow(workflowToDelete.workflow.id);
+      setCustomWorkflows((current) =>
+        current.filter((item) => item.workflow.id !== workflowToDelete.workflow.id),
+      );
+      setWorkflowToDelete(null);
+      toast.success("Workflow deleted", {
+        description: "It has been removed from Your workflows.",
+      });
+    } catch (deleteError) {
+      toast.error("Unable to delete workflow", {
+        description: deleteError instanceof Error ? deleteError.message : "Unknown error",
+      });
+    } finally {
+      setDeletingWorkflow(false);
+    }
+  };
+
   return (
     <AppShell title="Golden paths" breadcrumb={["orchestrate", "golden paths"]}>
       <SectionTitle
@@ -323,7 +364,7 @@ function TemplatesPage() {
                       {workflow.status} · {new Date(workflow.updated_at).toLocaleString()}
                     </p>
                   </div>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
+                  <div className="mt-4 grid grid-cols-3 gap-2">
                     <Button asChild size="sm" variant="outline" className="gap-1.5">
                       <Link to="/workflows/custom/$workflowId" params={{ workflowId: workflow.id }}>
                         <Eye className="size-3.5" /> View
@@ -337,6 +378,14 @@ function TemplatesPage() {
                     >
                       <Play className="size-3.5" />
                       {usingWorkflowId === workflow.id ? "Starting…" : "Use path"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 text-destructive hover:text-destructive"
+                      onClick={() => setWorkflowToDelete(draft)}
+                    >
+                      <Trash2 className="size-3.5" /> Delete
                     </Button>
                   </div>
                 </article>
@@ -578,6 +627,37 @@ function TemplatesPage() {
           </div>
         </div>
       ) : null}
+
+      <Dialog
+        open={Boolean(workflowToDelete)}
+        onOpenChange={(open) => !open && setWorkflowToDelete(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete workflow?</DialogTitle>
+            <DialogDescription>
+              This permanently removes <strong>{workflowToDelete?.workflow.name}</strong> from Your
+              workflows and deletes its completed run history.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-6">
+            <Button
+              variant="outline"
+              disabled={deletingWorkflow}
+              onClick={() => setWorkflowToDelete(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deletingWorkflow}
+              onClick={() => void deleteCustomWorkflow()}
+            >
+              {deletingWorkflow ? "Deleting..." : "Delete workflow"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
