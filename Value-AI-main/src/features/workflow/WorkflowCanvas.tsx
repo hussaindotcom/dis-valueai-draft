@@ -113,6 +113,33 @@ function WorkflowWorkspace() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition } = useReactFlow<WorkflowNode, WorkflowEdge>();
 
+  useEffect(() => {
+    const saved = workflowService.listSaved().find((item) => item.workflow.id === workflowId);
+    if (!saved) return;
+    const restoredNodes = saved.workflow.nodes.flatMap((node) => {
+      const provider = findProvider(node.providerId);
+      if (!provider) return [];
+      return [
+        {
+          id: node.id,
+          type: "configuredWorkflowNode" as const,
+          position: node.position,
+          data: createConfiguredNodeData(provider, node.config),
+        },
+      ];
+    });
+    setWorkflowName(saved.workflow.name);
+    setNodes(restoredNodes);
+    setEdges(
+      saved.workflow.edges.map((edge) => ({
+        ...edge,
+        type: "smoothstep",
+      })),
+    );
+    nodeSequence.current = restoredNodes.length;
+    if (restoredNodes.length) setPanelOpen(false);
+  }, [setEdges, setNodes]);
+
   const triggerGlowTransfer = useCallback((sourceId: string) => {
     const currentTimer = glowTransferTimers.current.get(sourceId);
     if (currentTimer) clearTimeout(currentTimer);
@@ -533,10 +560,11 @@ function WorkflowWorkspace() {
     if (!validation.valid) return;
     const payload = serializeWorkflow(definition());
     try {
-      await workflowService.run(payload);
+      const result = await workflowService.run(payload);
       toast.success("Workflow run submitted", {
         description: `${payload.workflow.nodes.length} nodes · ${payload.workflow.edges.length} relationships`,
       });
+      window.location.assign(`/workflows/runs?runId=${encodeURIComponent(result.run.id)}`);
     } catch (error) {
       toast.error("Run not submitted", {
         description: error instanceof Error ? error.message : "Unknown error",

@@ -88,7 +88,12 @@ function ProviderOption({
         <span className="block truncate text-[11px] font-medium text-foreground">
           {provider.label}
         </span>
-        <span className="mono block truncate text-[9px] text-muted-foreground">{provider.id}</span>
+        <span className="mono flex items-center gap-1.5 truncate text-[9px] text-muted-foreground">
+          {provider.id}
+          <span className={provider.runtime ? "text-success" : "text-muted-foreground"}>
+            · {provider.runtime ? "executable" : "design only"}
+          </span>
+        </span>
       </span>
     </button>
   );

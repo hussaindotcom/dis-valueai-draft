@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, CircleDashed, Clock3, RefreshCw } from "lucide-react";
+import { CheckCircle2, CircleDashed, Clock3, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { RunVisualization } from "@/features/workflow/RunVisualization";
 import {
   platformApi,
@@ -14,7 +15,12 @@ import {
 } from "@/lib/platform-api";
 import { cn } from "@/lib/utils";
 
+type RunsSearch = { runId?: string };
+type RunFilter = "active" | "all" | "succeeded" | "failed";
+
 export const Route = createFileRoute("/workflows/runs")({
+  validateSearch: (search: Record<string, unknown>): RunsSearch =>
+    typeof search["runId"] === "string" ? { runId: search["runId"] } : {},
   head: () => ({
     meta: [
       { title: "Workflow runs — Orchestra" },
@@ -60,32 +66,53 @@ function actorLabel(actor: string) {
   return actor.startsWith("demo.") ? actor.replace("demo.", "platform.") : actor;
 }
 
+function isActive(status: string) {
+  return status === "queued" || status === "running" || status === "awaiting_approval";
+}
+
+function relativeTime(value: string) {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86400)}d ago`;
+}
+
 function RunsPage() {
+  const { runId: linkedRunId } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [runs, setRuns] = useState<PlatformRun[]>([]);
   const [approvals, setApprovals] = useState<PlatformApproval[]>([]);
-  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(linkedRunId ?? null);
+  const [filter, setFilter] = useState<RunFilter>(linkedRunId ? "all" : "active");
+  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadRuns = useCallback(async (showLoading = false) => {
-    if (showLoading) setLoading(true);
-    try {
-      const [nextRuns, nextApprovals] = await Promise.all([
-        platformApi.listRuns(),
-        platformApi.listApprovals(),
-      ]);
-      setRuns(nextRuns);
-      setApprovals(nextApprovals);
-      setSelectedRunId((current) =>
-        current && nextRuns.some((run) => run.id === current) ? current : (nextRuns[0]?.id ?? null),
-      );
-      setError(null);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load runs.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadRuns = useCallback(
+    async (showLoading = false) => {
+      if (showLoading) setLoading(true);
+      try {
+        const [nextRuns, nextApprovals] = await Promise.all([
+          platformApi.listRuns(),
+          platformApi.listApprovals(),
+        ]);
+        setRuns(nextRuns);
+        setApprovals(nextApprovals);
+        setSelectedRunId((current) => {
+          if (linkedRunId && nextRuns.some((run) => run.id === linkedRunId)) return linkedRunId;
+          if (current && nextRuns.some((run) => run.id === current)) return current;
+          return nextRuns.find((run) => isActive(run.status))?.id ?? nextRuns[0]?.id ?? null;
+        });
+        setError(null);
+      } catch (loadError) {
+        setError(loadError instanceof Error ? loadError.message : "Unable to load runs.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [linkedRunId],
+  );
 
   useEffect(() => {
     void loadRuns(true);
@@ -97,6 +124,40 @@ function RunsPage() {
     () => runs.find((run) => run.id === selectedRunId) ?? runs[0],
     [runs, selectedRunId],
   );
+  const filteredRuns = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return runs.filter((run) => {
+      const matchesFilter =
+        filter === "all" || (filter === "active" && isActive(run.status)) || run.status === filter;
+      const matchesQuery =
+        !normalizedQuery ||
+        [runName(run), run.id, run.status, run.created_by]
+          .join(" ")
+          .toLowerCase()
+          .includes(normalizedQuery);
+      return matchesFilter && matchesQuery;
+    });
+  }, [filter, query, runs]);
+  const selectRun = useCallback(
+    (runId: string) => {
+      setSelectedRunId(runId);
+      void navigate({ search: { runId }, replace: true });
+    },
+    [navigate],
+  );
+  const changeFilter = (nextFilter: RunFilter) => {
+    setFilter(nextFilter);
+    const nextRun = runs.find((run) => {
+      if (nextFilter === "all") return true;
+      if (nextFilter === "active") return isActive(run.status);
+      return run.status === nextFilter;
+    });
+    if (nextRun) selectRun(nextRun.id);
+  };
+  const activeCount = runs.filter((run) => isActive(run.status)).length;
+  useEffect(() => {
+    if (!loading && filter === "active" && activeCount === 0) setFilter("all");
+  }, [activeCount, filter, loading]);
   const completed =
     selectedRun?.node_runs.filter((node) => node.status === "succeeded").length ?? 0;
   const total = selectedRun?.node_runs.length ?? 0;
@@ -138,92 +199,132 @@ function RunsPage() {
       ) : null}
 
       {runs.length ? (
-        <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
-          <aside className="space-y-2 xl:max-h-[680px] xl:overflow-y-auto xl:pr-1">
-            {runs.map((run) => {
-              const isSelected = run.id === selectedRun?.id;
-              const succeeded = run.node_runs.filter((node) => node.status === "succeeded").length;
-              return (
-                <button
-                  key={run.id}
-                  type="button"
-                  onClick={() => setSelectedRunId(run.id)}
-                  className={cn(
-                    "panel w-full p-3 text-left transition hover:border-primary/30",
-                    isSelected && "border-primary/40 bg-white/70 ring-2 ring-primary/10",
-                  )}
-                >
-                  <div className="flex items-center gap-2">
-                    {run.status === "succeeded" ? (
-                      <CheckCircle2 className="size-4 text-success" />
-                    ) : run.status === "running" ? (
-                      <CircleDashed className="size-4 animate-spin text-info" />
-                    ) : (
-                      <Clock3 className="size-4 text-muted-foreground" />
+        <>
+          <div className="panel mb-4 flex flex-wrap items-center gap-2 p-3">
+            <div className="relative min-w-56 flex-1">
+              <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Find a run by name, ID, status, or owner"
+                className="h-9 bg-white/55 pl-9"
+              />
+            </div>
+            {(["active", "all", "succeeded", "failed"] as RunFilter[]).map((item) => (
+              <Button
+                key={item}
+                size="sm"
+                variant={filter === item ? "default" : "outline"}
+                onClick={() => changeFilter(item)}
+              >
+                {item === "active"
+                  ? `Active (${activeCount})`
+                  : item[0]!.toUpperCase() + item.slice(1)}
+              </Button>
+            ))}
+          </div>
+          <div className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
+            <aside className="space-y-2 xl:max-h-[680px] xl:overflow-y-auto xl:pr-1">
+              {!filteredRuns.length ? (
+                <div className="panel p-4 text-xs text-muted-foreground">
+                  No runs match this view. Choose All or clear the search.
+                </div>
+              ) : null}
+              {filteredRuns.map((run) => {
+                const isSelected = run.id === selectedRun?.id;
+                const succeeded = run.node_runs.filter(
+                  (node) => node.status === "succeeded",
+                ).length;
+                return (
+                  <button
+                    key={run.id}
+                    type="button"
+                    onClick={() => selectRun(run.id)}
+                    className={cn(
+                      "panel w-full p-3 text-left transition hover:border-primary/30",
+                      isSelected && "border-primary/40 bg-white/70 ring-2 ring-primary/10",
                     )}
-                    <span className="min-w-0 flex-1 truncate text-xs font-semibold">
-                      {runName(run)}
-                    </span>
-                    <Pill variant={tone(run.status)}>{run.status.replaceAll("_", " ")}</Pill>
-                  </div>
-                  <div className="mono mt-2 flex justify-between text-[9px] text-muted-foreground">
-                    <span>{run.id.slice(0, 8)}</span>
-                    <span>
-                      {succeeded}/{run.node_runs.length} steps
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </aside>
-
-          {selectedRun ? (
-            <main className="min-w-0">
-              <div className="panel mb-3 p-4">
-                <div className="flex flex-wrap items-start gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold">{runName(selectedRun)}</h2>
-                      <Pill variant="info">{executionModeLabel(selectedRun.execution_mode)}</Pill>
-                      <Pill variant={tone(selectedRun.status)}>
-                        {selectedRun.status.replaceAll("_", " ")}
-                      </Pill>
+                  >
+                    <div className="flex items-center gap-2">
+                      {run.status === "succeeded" ? (
+                        <CheckCircle2 className="size-4 text-success" />
+                      ) : run.status === "running" ? (
+                        <CircleDashed className="size-4 animate-spin text-info" />
+                      ) : (
+                        <Clock3 className="size-4 text-muted-foreground" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate text-xs font-semibold">
+                        {runName(run)}
+                      </span>
+                      <Pill variant={tone(run.status)}>{run.status.replaceAll("_", " ")}</Pill>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {selectedRun.workflow_definition?.summary ||
-                        "Persisted platform workflow execution"}
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {run.id === runs[0]?.id ? <Pill variant="info">latest</Pill> : null}
+                      {isSelected ? <Pill variant="neutral">viewing</Pill> : null}
+                      {isActive(run.status) ? <Pill variant="warning">live</Pill> : null}
+                    </div>
+                    <div className="mono mt-2 flex justify-between text-[9px] text-muted-foreground">
+                      <span>{run.id.slice(0, 8)}</span>
+                      <span>
+                        {succeeded}/{run.node_runs.length} steps
+                      </span>
+                    </div>
+                    <p className="mt-1 text-right text-[9px] text-muted-foreground">
+                      {relativeTime(run.created_at)}
                     </p>
+                  </button>
+                );
+              })}
+            </aside>
+
+            {selectedRun ? (
+              <main className="min-w-0">
+                <div className="panel mb-3 p-4">
+                  <div className="flex flex-wrap items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-semibold">{runName(selectedRun)}</h2>
+                        <Pill variant="info">{executionModeLabel(selectedRun.execution_mode)}</Pill>
+                        <Pill variant={tone(selectedRun.status)}>
+                          {selectedRun.status.replaceAll("_", " ")}
+                        </Pill>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {selectedRun.workflow_definition?.summary ||
+                          "Persisted platform workflow execution"}
+                      </p>
+                    </div>
+                    <div className="mono text-right text-[10px] text-muted-foreground">
+                      <p>{new Date(selectedRun.created_at).toLocaleString()}</p>
+                      <p className="mt-1">elapsed {elapsed(selectedRun)}</p>
+                    </div>
                   </div>
-                  <div className="mono text-right text-[10px] text-muted-foreground">
-                    <p>{new Date(selectedRun.created_at).toLocaleString()}</p>
-                    <p className="mt-1">elapsed {elapsed(selectedRun)}</p>
+                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                    <div className="rounded-xl border border-border bg-white/50 p-3">
+                      <p className="text-[9px] uppercase text-muted-foreground">Progress</p>
+                      <p className="mono mt-1 text-xs">
+                        {completed} / {total} complete
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-border bg-white/50 p-3">
+                      <p className="text-[9px] uppercase text-muted-foreground">Current step</p>
+                      <p className="mono mt-1 truncate text-xs">
+                        {currentNode?.label ?? selectedRun.status}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-border bg-white/50 p-3">
+                      <p className="text-[9px] uppercase text-muted-foreground">Started by</p>
+                      <p className="mono mt-1 truncate text-xs">
+                        {actorLabel(selectedRun.created_by)}
+                      </p>
+                    </div>
                   </div>
                 </div>
-                <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                  <div className="rounded-xl border border-border bg-white/50 p-3">
-                    <p className="text-[9px] uppercase text-muted-foreground">Progress</p>
-                    <p className="mono mt-1 text-xs">
-                      {completed} / {total} complete
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-white/50 p-3">
-                    <p className="text-[9px] uppercase text-muted-foreground">Current step</p>
-                    <p className="mono mt-1 truncate text-xs">
-                      {currentNode?.label ?? selectedRun.status}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-white/50 p-3">
-                    <p className="text-[9px] uppercase text-muted-foreground">Started by</p>
-                    <p className="mono mt-1 truncate text-xs">
-                      {actorLabel(selectedRun.created_by)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <RunVisualization run={selectedRun} approvals={approvals} />
-            </main>
-          ) : null}
-        </div>
+                <RunVisualization run={selectedRun} approvals={approvals} />
+              </main>
+            ) : null}
+          </div>
+        </>
       ) : null}
     </AppShell>
   );

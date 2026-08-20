@@ -293,7 +293,282 @@ function makeCategory(
   return { id, label, description, icon, keywords, plane, providers };
 }
 
+type ExecutableSpec = {
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+  executor: "demo" | "agent" | "approval" | "catalog";
+  kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";
+  provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog";
+  agent?: "scm" | "cloud" | "kubernetes";
+  action?: string;
+  parameters?: ParameterDefinition[];
+};
+
+const executableProvider = (spec: ExecutableSpec): ProviderNodeDefinition => ({
+  id: spec.id,
+  label: spec.label,
+  categoryId: "orchestra_actions",
+  categoryLabel: "Orchestra executable actions",
+  plane: "Orchestra",
+  description: spec.description,
+  icon: spec.icon,
+  keywords: ["orchestra", "executable", spec.provider, spec.action ?? spec.kind],
+  nodeType: `orchestra.${spec.executor}.${spec.action ?? spec.id}`,
+  parameters: [nodeName, ...(spec.parameters ?? [])],
+  inputs: ["verified input"],
+  outputs: ["persisted evidence"],
+  runtime: {
+    executor: spec.executor,
+    kind: spec.kind,
+    provider: spec.provider,
+    ...(spec.agent ? { agent: spec.agent } : {}),
+    ...(spec.action ? { action: spec.action } : {}),
+  },
+});
+
+const requiredText = (id: string, label: string, placeholder: string) =>
+  field(id, label, "text", "Braces", true, { placeholder });
+const regionField = field("region", "AWS region", "region", "MapPin", true, {
+  defaultValue: "us-east-1",
+  placeholder: "us-east-1",
+});
+const repositoryFields = [
+  requiredText("workspace", "Bitbucket workspace", "sl-project"),
+  requiredText("repository", "Repository slug", "customer-api"),
+  requiredText("service_name", "Service name", "customer-api"),
+  requiredText("owner", "Owner", "team-platform"),
+];
+const containerFields = [
+  ...repositoryFields,
+  field("workload_type", "Workload type", "select", "Boxes", true, {
+    options: [
+      option("Vite frontend", "vite-frontend"),
+      option("FastAPI backend", "fastapi-backend"),
+    ],
+  }),
+  requiredText("image_repository", "Container image", "docker.io/team/customer-api"),
+  requiredText("health_path", "Health path", "/health"),
+];
+const databaseFields = [
+  requiredText("database_name", "Database name", "orders-db"),
+  requiredText("owner", "Owner", "team-orders"),
+  field("engine", "Database engine", "select", "Database", true, {
+    options: [option("MySQL", "mysql"), option("PostgreSQL", "postgresql")],
+    defaultValue: "mysql",
+  }),
+  requiredText("instance_class", "Instance class", "db.t3.micro"),
+  regionField,
+];
+const twoTierFields = [
+  requiredText("service_name", "Service name", "customer-app"),
+  requiredText("owner", "Owner", "team-platform"),
+  regionField,
+  requiredText("ec2_instance_type", "EC2 instance type", "t3.micro"),
+  requiredText("db_instance_class", "RDS instance class", "db.t3.micro"),
+  field("cost_acknowledgement", "Free Tier usage acknowledged", "select", "BadgeDollarSign", true, {
+    defaultValue: "accepted",
+    options: [option("Accepted", "accepted")],
+  }),
+];
+
+const orchestraActions: OrchestratorCategoryDefinition = {
+  id: "orchestra_actions",
+  label: "Orchestra executable actions",
+  description: "Validated workflow nodes backed by the current platform runtime and agents.",
+  icon: "Workflow",
+  keywords: ["workflow", "agent", "approval", "mcp", "runtime"],
+  plane: "Orchestra",
+  providers: [
+    executableProvider({
+      id: "orchestra_manual_trigger",
+      label: "Manual trigger",
+      description: "Start a workflow from the canvas with its saved node configuration.",
+      icon: "Radio",
+      executor: "demo",
+      kind: "trigger",
+      provider: "valueai",
+    }),
+    executableProvider({
+      id: "orchestra_policy_check",
+      label: "Platform policy check",
+      description: "Run a deterministic policy gate and persist its evidence.",
+      icon: "ShieldCheck",
+      executor: "demo",
+      kind: "policy",
+      provider: "valueai",
+    }),
+    executableProvider({
+      id: "orchestra_approval",
+      label: "Human approval",
+      description: "Pause the run until an approver reviews and decides on the exact plan.",
+      icon: "UserCheck",
+      executor: "approval",
+      kind: "approval",
+      provider: "valueai",
+      parameters: [
+        requiredText("approval_summary", "Approval request", "Approve the exact generated plan"),
+      ],
+    }),
+    executableProvider({
+      id: "scm_inspect_repository",
+      label: "Inspect Bitbucket repository",
+      description:
+        "Read repository identity, branch, ownership, and metadata through the SCM agent.",
+      icon: "bitbucket",
+      executor: "agent",
+      kind: "action",
+      provider: "bitbucket",
+      agent: "scm",
+      action: "inspect_repository",
+      parameters: repositoryFields,
+    }),
+    executableProvider({
+      id: "scm_plan_container_delivery",
+      label: "Plan container delivery",
+      description:
+        "Generate the exact repository files and governed delivery plan without mutation.",
+      icon: "bitbucket",
+      executor: "agent",
+      kind: "action",
+      provider: "bitbucket",
+      agent: "scm",
+      action: "plan_container_delivery",
+      parameters: containerFields,
+    }),
+    executableProvider({
+      id: "scm_prepare_container_pr",
+      label: "Open container baseline pull request",
+      description:
+        "Apply the approved repository plan on a branch and open a Bitbucket pull request.",
+      icon: "bitbucket",
+      executor: "agent",
+      kind: "action",
+      provider: "bitbucket",
+      agent: "scm",
+      action: "prepare_container_pull_request",
+      parameters: containerFields,
+    }),
+    executableProvider({
+      id: "scm_wait_for_pipeline",
+      label: "Monitor Bitbucket Pipeline",
+      description:
+        "Read the pipeline started from the delivery commit until it reaches a final state.",
+      icon: "bitbucket",
+      executor: "agent",
+      kind: "monitor",
+      provider: "bitbucket",
+      agent: "scm",
+      action: "wait_for_pipeline",
+      parameters: repositoryFields.slice(0, 2),
+    }),
+    executableProvider({
+      id: "aws_plan_database",
+      label: "Plan managed database",
+      description: "Author and live-validate the exact Free Tier-targeted RDS CloudFormation plan.",
+      icon: "aws",
+      executor: "agent",
+      kind: "action",
+      provider: "aws",
+      agent: "cloud",
+      action: "plan_managed_database",
+      parameters: databaseFields,
+    }),
+    executableProvider({
+      id: "aws_apply_database",
+      label: "Submit managed database",
+      description: "Submit only the approved and hash-matched database CloudFormation template.",
+      icon: "aws",
+      executor: "agent",
+      kind: "action",
+      provider: "aws",
+      agent: "cloud",
+      action: "apply_managed_database",
+      parameters: databaseFields,
+    }),
+    executableProvider({
+      id: "aws_monitor_database",
+      label: "Monitor managed database",
+      description: "Read CloudFormation events until the database stack reaches a terminal state.",
+      icon: "aws",
+      executor: "agent",
+      kind: "monitor",
+      provider: "aws",
+      agent: "cloud",
+      action: "get_managed_database_status",
+      parameters: [databaseFields[0]!, regionField],
+    }),
+    executableProvider({
+      id: "aws_plan_two_tier",
+      label: "Plan two-tier AWS stack",
+      description: "Author and live-validate VPC, EC2, RDS, S3, IAM, and security resources.",
+      icon: "aws",
+      executor: "agent",
+      kind: "action",
+      provider: "aws",
+      agent: "cloud",
+      action: "plan_two_tier_stack",
+      parameters: twoTierFields,
+    }),
+    executableProvider({
+      id: "aws_apply_two_tier",
+      label: "Submit two-tier AWS stack",
+      description: "Submit only the approved and hash-matched two-tier CloudFormation template.",
+      icon: "aws",
+      executor: "agent",
+      kind: "action",
+      provider: "aws",
+      agent: "cloud",
+      action: "apply_two_tier_stack",
+      parameters: twoTierFields,
+    }),
+    executableProvider({
+      id: "aws_monitor_two_tier",
+      label: "Monitor two-tier AWS stack",
+      description:
+        "Continuously read CloudFormation status and events to keep progress in Orchestra.",
+      icon: "aws",
+      executor: "agent",
+      kind: "monitor",
+      provider: "aws",
+      agent: "cloud",
+      action: "get_two_tier_stack_status",
+      parameters: [twoTierFields[0]!, regionField],
+    }),
+    executableProvider({
+      id: "openshift_apply_delivery",
+      label: "Apply OpenShift delivery resources",
+      description:
+        "Apply the approved Deployment, Service, and Route through the Kubernetes agent.",
+      icon: "openshift",
+      executor: "agent",
+      kind: "action",
+      provider: "openshift",
+      agent: "kubernetes",
+      action: "apply_delivery_resources",
+      parameters: [
+        requiredText("service_name", "Service name", "customer-api"),
+        requiredText("environment", "Environment or namespace", "development"),
+      ],
+    }),
+    executableProvider({
+      id: "catalog_register_component",
+      label: "Register software component",
+      description:
+        "Persist the inspected repository as an owned component in the software catalog.",
+      icon: "Library",
+      executor: "catalog",
+      kind: "catalog",
+      provider: "catalog",
+      action: "register_component",
+      parameters: [...repositoryFields, requiredText("runtime", "Runtime", "kubernetes")],
+    }),
+  ],
+};
+
 export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
+  orchestraActions,
   makeCategory(
     "scm",
     "SCM Source Control",

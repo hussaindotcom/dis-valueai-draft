@@ -2,6 +2,26 @@ import { findProvider } from "./catalog";
 import { sanitizeConfiguration, validateProviderConfiguration } from "./parameter-utils";
 import type { WorkflowDefinition, WorkflowPayload, WorkflowValidationResult } from "./types";
 
+export type PlatformWorkflowDefinition = {
+  summary: string;
+  nodes: Array<{
+    key: string;
+    label: string;
+    executor: "demo" | "agent" | "approval" | "catalog";
+    depends_on: string[];
+    kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";
+    provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog";
+    agent?: "scm" | "cloud" | "kubernetes";
+    action?: string;
+    description?: string;
+    parameters?: Record<string, unknown>;
+    input_keys?: string[];
+    output_keys?: string[];
+    approval_summary?: string;
+    position: { x: number; y: number };
+  }>;
+};
+
 export function validateWorkflow(workflow: WorkflowDefinition): WorkflowValidationResult {
   const errors: WorkflowValidationResult["errors"] = [];
   const warnings: WorkflowValidationResult["warnings"] = [];
@@ -27,6 +47,13 @@ export function validateWorkflow(workflow: WorkflowDefinition): WorkflowValidati
       errors.push({
         nodeId: node.id,
         message: `${node.data.providerLabel} references an unknown provider definition.`,
+      });
+      continue;
+    }
+    if (!provider.runtime) {
+      errors.push({
+        nodeId: node.id,
+        message: `${node.data.providerLabel} is available for architecture design but has no executable Orchestra contract yet. Choose a node from Orchestra executable actions.`,
       });
       continue;
     }
@@ -85,6 +112,67 @@ export function validateWorkflow(workflow: WorkflowDefinition): WorkflowValidati
     }
   }
 
+  const dependencies = new Map(workflow.nodes.map((node) => [node.id, [] as string[]]));
+  for (const edge of workflow.edges) dependencies.get(edge.target)?.push(edge.source);
+  const nodeById = new Map(workflow.nodes.map((node) => [node.id, node]));
+  const ancestors = (nodeId: string) => {
+    const result = new Set<string>();
+    const pending = [...(dependencies.get(nodeId) ?? [])];
+    while (pending.length) {
+      const dependency = pending.pop();
+      if (!dependency || result.has(dependency)) continue;
+      result.add(dependency);
+      pending.push(...(dependencies.get(dependency) ?? []));
+    }
+    return result;
+  };
+  const guardedActions = new Set([
+    "prepare_container_pull_request",
+    "apply_delivery_resources",
+    "apply_managed_database",
+    "apply_two_tier_stack",
+  ]);
+  const requiredAncestorAction = new Map([
+    ["prepare_container_pull_request", "plan_container_delivery"],
+    ["wait_for_pipeline", "prepare_container_pull_request"],
+    ["apply_delivery_resources", "plan_container_delivery"],
+    ["apply_managed_database", "plan_managed_database"],
+    ["get_managed_database_status", "apply_managed_database"],
+    ["apply_two_tier_stack", "plan_two_tier_stack"],
+    ["get_two_tier_stack_status", "apply_two_tier_stack"],
+    ["register_component", "inspect_repository"],
+  ]);
+  for (const node of workflow.nodes) {
+    const provider = findProvider(node.data.providerId);
+    const action = provider?.runtime?.action;
+    if (!action) continue;
+    const ancestorIds = [...ancestors(node.id)];
+    const requiredAction = requiredAncestorAction.get(action);
+    if (
+      requiredAction &&
+      !ancestorIds.some(
+        (nodeId) =>
+          findProvider(nodeById.get(nodeId)?.data.providerId ?? "")?.runtime?.action ===
+          requiredAction,
+      )
+    ) {
+      errors.push({
+        nodeId: node.id,
+        message: `${node.data.providerLabel} requires an upstream ${requiredAction} action.`,
+      });
+    }
+    if (!guardedActions.has(action)) continue;
+    const hasApproval = ancestorIds.some(
+      (nodeId) => nodeById.get(nodeId)?.data.providerId === "orchestra_approval",
+    );
+    if (!hasApproval) {
+      errors.push({
+        nodeId: node.id,
+        message: `${node.data.providerLabel} changes an external system and requires an upstream Human approval node.`,
+      });
+    }
+  }
+
   if (workflow.nodes.length === 1) {
     const onlyNode = workflow.nodes[0];
     warnings.push({
@@ -126,5 +214,40 @@ export function serializeWorkflow(workflow: WorkflowDefinition): WorkflowPayload
         ...(edge.targetHandle ? { targetHandle: edge.targetHandle } : {}),
       })),
     },
+  };
+}
+
+export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflowDefinition {
+  const incoming = new Map(payload.workflow.nodes.map((node) => [node.id, [] as string[]]));
+  for (const edge of payload.workflow.edges) incoming.get(edge.target)?.push(edge.source);
+
+  return {
+    summary: payload.workflow.name,
+    nodes: payload.workflow.nodes.map((node) => {
+      const provider = findProvider(node.providerId);
+      if (!provider?.runtime) {
+        throw new Error(`${node.label} does not have an executable Orchestra contract.`);
+      }
+      const { nodeName: _nodeName, approval_summary, ...configuredParameters } = node.config;
+      const parameters = Object.fromEntries(
+        Object.entries(configuredParameters).filter(([, value]) => value !== null && value !== ""),
+      );
+      return {
+        key: node.id,
+        label: node.label,
+        executor: provider.runtime.executor,
+        depends_on: incoming.get(node.id) ?? [],
+        kind: provider.runtime.kind,
+        provider: provider.runtime.provider,
+        ...(provider.runtime.agent ? { agent: provider.runtime.agent } : {}),
+        ...(provider.runtime.action ? { action: provider.runtime.action } : {}),
+        description: provider.description,
+        ...(Object.keys(parameters).length ? { parameters } : {}),
+        input_keys: Object.keys(parameters),
+        output_keys: provider.outputs,
+        ...(typeof approval_summary === "string" && approval_summary ? { approval_summary } : {}),
+        position: node.position,
+      };
+    }),
   };
 }

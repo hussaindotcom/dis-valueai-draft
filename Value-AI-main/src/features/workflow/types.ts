@@ -59,6 +59,13 @@ export type ProviderNodeDefinition = {
   parameters: ParameterDefinition[];
   inputs: string[];
   outputs: string[];
+  runtime?: {
+    executor: "demo" | "agent" | "approval" | "catalog";
+    agent?: "scm" | "cloud" | "kubernetes";
+    action?: string;
+    kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";
+    provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog";
+  };
 };
 
 export type OrchestratorCategoryDefinition = {
