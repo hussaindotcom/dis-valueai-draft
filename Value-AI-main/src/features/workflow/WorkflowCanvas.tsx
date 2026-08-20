@@ -18,6 +18,16 @@ import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { AddNodePanel } from "./AddNodePanel";
 import { createConfiguredNodeData, findProvider } from "./catalog";
 import { defaultConfiguration } from "./parameter-utils";
@@ -101,6 +111,13 @@ function WorkflowWorkspace() {
   const [workflowName, setWorkflowName] = useState(
     () => workflowService.rememberedName() ?? "My workflow",
   );
+  const [workflowDescription, setWorkflowDescription] = useState(
+    () => workflowService.rememberedDescription() ?? "",
+  );
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
+  const [publishTitle, setPublishTitle] = useState("");
+  const [publishDescription, setPublishDescription] = useState("");
+  const [publishing, setPublishing] = useState(false);
   const [version] = useState("1.0.0");
   const [panelOpen, setPanelOpen] = useState(true);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -386,7 +403,10 @@ function WorkflowWorkspace() {
     const validation = validate();
     if (!validation.valid) return;
     try {
-      const result = await workflowService.save(serializeWorkflow(definition()));
+      const result = await workflowService.save(
+        serializeWorkflow(definition()),
+        workflowDescription,
+      );
       toast.success("Workflow saved", {
         description:
           result.mode === "api"
@@ -398,7 +418,7 @@ function WorkflowWorkspace() {
         description: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  }, [definition, validate]);
+  }, [definition, validate, workflowDescription]);
 
   const exportWorkflow = useCallback(() => {
     const payload = serializeWorkflow(definition());
@@ -487,12 +507,34 @@ function WorkflowWorkspace() {
     });
   }, [setEdges, setNodes]);
 
-  const publish = useCallback(async () => {
+  const openPublishDialog = useCallback(() => {
     const validation = validate();
     if (!validation.valid) return;
+    setPublishTitle(workflowName);
+    setPublishDescription(workflowDescription);
+    setPublishDialogOpen(true);
+  }, [validate, workflowDescription, workflowName]);
+
+  const publish = useCallback(async () => {
+    const title = publishTitle.trim();
+    const description = publishDescription.trim();
+    if (title.length < 2) {
+      toast.error("Enter a workflow title with at least 2 characters.");
+      return;
+    }
+    if (!description) {
+      toast.error("Add a short description so users know what this workflow does.");
+      return;
+    }
+    setPublishing(true);
     try {
-      const payload = serializeWorkflow(definition());
-      const result = await workflowService.publish(payload);
+      const payload = serializeWorkflow({ ...definition(), name: title });
+      const result = await workflowService.publish(payload, description);
+      setWorkflowName(title);
+      setWorkflowDescription(description);
+      workflowService.rememberName(title);
+      workflowService.rememberDescription(description);
+      setPublishDialogOpen(false);
       toast.success(`${payload.workflow.name} v${payload.workflow.version} published`, {
         description:
           result.mode === "api"
@@ -503,8 +545,10 @@ function WorkflowWorkspace() {
       toast.error("Unable to publish workflow", {
         description: error instanceof Error ? error.message : "Unknown error",
       });
+    } finally {
+      setPublishing(false);
     }
-  }, [definition, validate]);
+  }, [definition, publishDescription, publishTitle]);
 
   const rename = useCallback((nextName: string) => {
     const trimmedName = nextName.trim();
@@ -601,7 +645,7 @@ function WorkflowWorkspace() {
           onSave={() => void save()}
           onValidate={() => void validate()}
           onRun={() => void run()}
-          onPublish={() => void publish()}
+          onPublish={openPublishDialog}
           onDelete={() => void deleteWorkflow()}
           onDuplicate={duplicateWorkflow}
           onExport={exportWorkflow}
@@ -712,6 +756,65 @@ function WorkflowWorkspace() {
             )
           : null}
       </div>
+      <Dialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
+        <DialogContent className="max-w-xl">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void publish();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Publish workflow</DialogTitle>
+              <DialogDescription>
+                Give this reusable workflow a clear title and description. Both are shown in Your
+                workflows after publishing.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="mt-5 space-y-4">
+              <label className="block text-xs font-medium">
+                Workflow title
+                <Input
+                  autoFocus
+                  className="mt-1.5"
+                  value={publishTitle}
+                  onChange={(event) => setPublishTitle(event.target.value)}
+                  minLength={2}
+                  maxLength={160}
+                  required
+                />
+              </label>
+              <label className="block text-xs font-medium">
+                Description
+                <Textarea
+                  className="mt-1.5 min-h-28 resize-y"
+                  value={publishDescription}
+                  onChange={(event) => setPublishDescription(event.target.value)}
+                  placeholder="Explain what this workflow automates and when someone should use it."
+                  maxLength={500}
+                  required
+                />
+                <span className="mt-1 block text-right text-[10px] text-muted-foreground">
+                  {publishDescription.length}/500
+                </span>
+              </label>
+            </div>
+            <DialogFooter className="mt-6">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={publishing}
+                onClick={() => setPublishDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={publishing}>
+                {publishing ? "Publishing…" : "Publish workflow"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

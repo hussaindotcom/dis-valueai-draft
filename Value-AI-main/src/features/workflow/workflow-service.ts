@@ -7,6 +7,7 @@ const savedWorkflowsKey = "value-ai.saved-workflows";
 export const workflowsChangedEvent = "value-ai-workflows-changed";
 const backendWorkflowIdKey = "orchestra.workflow.backend-id.my-workflow";
 const workflowNameKey = "orchestra.workflow.name.my-workflow";
+const workflowDescriptionKey = "orchestra.workflow.description.my-workflow";
 
 function readSavedWorkflows(): SavedWorkflow[] {
   if (typeof window === "undefined") return [];
@@ -44,12 +45,24 @@ export const workflowService = {
   rememberName(name: string) {
     localStorage.setItem(workflowNameKey, name);
   },
-  async save(payload: WorkflowPayload) {
+  rememberedDescription() {
+    if (typeof window === "undefined") return null;
+    return localStorage.getItem(workflowDescriptionKey);
+  },
+  rememberDescription(description: string) {
+    localStorage.setItem(workflowDescriptionKey, description);
+  },
+  async save(payload: WorkflowPayload, description = this.rememberedDescription() ?? "") {
     const definition = toPlatformDefinition(payload);
     let workflowId = localStorage.getItem(backendWorkflowIdKey);
     if (workflowId) {
       try {
-        await platformApi.updateWorkflowDraft(workflowId, payload.workflow.name, definition);
+        await platformApi.updateWorkflowDraft(
+          workflowId,
+          payload.workflow.name,
+          description,
+          definition,
+        );
       } catch (error) {
         if (!(error instanceof Error) || !error.message.toLowerCase().includes("not found")) {
           throw error;
@@ -59,15 +72,19 @@ export const workflowService = {
       }
     }
     if (!workflowId) {
-      const created = await platformApi.createWorkflow(payload.workflow.name, definition);
+      const created = await platformApi.createWorkflow(
+        payload.workflow.name,
+        description,
+        definition,
+      );
       workflowId = created.workflow.id;
       localStorage.setItem(backendWorkflowIdKey, workflowId);
     }
     writeSavedWorkflow(payload, "draft");
     return { mode: "api" as const, workflowId };
   },
-  async publish(payload: WorkflowPayload) {
-    const { workflowId } = await this.save(payload);
+  async publish(payload: WorkflowPayload, description = this.rememberedDescription() ?? "") {
+    const { workflowId } = await this.save(payload, description);
     await platformApi.publish(workflowId);
     writeSavedWorkflow(payload, "published");
     return { mode: "api" as const, workflowId };
@@ -76,10 +93,11 @@ export const workflowService = {
     removeSavedWorkflow(workflowId);
     localStorage.removeItem(backendWorkflowIdKey);
     localStorage.removeItem(workflowNameKey);
+    localStorage.removeItem(workflowDescriptionKey);
     return { mode: "local" as const };
   },
   async run(payload: WorkflowPayload): Promise<{ mode: "api"; run: PlatformRun }> {
-    const { workflowId } = await this.publish(payload);
+    const { workflowId } = await this.publish(payload, this.rememberedDescription() ?? "");
     const run = await platformApi.startRun(workflowId);
     return { mode: "api", run };
   },

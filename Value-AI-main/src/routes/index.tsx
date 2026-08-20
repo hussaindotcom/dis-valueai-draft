@@ -22,13 +22,7 @@ import {
 } from "recharts";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import {
-  HealthPill,
-  Metric,
-  SectionTitle,
-  StatusPill,
-  Pill,
-} from "@/components/orchestra/primitives";
+import { HealthPill, Metric, SectionTitle, StatusPill } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -89,12 +83,9 @@ function Dashboard() {
         </section>
         <section className="panel gradient-signal relative overflow-hidden p-6">
           <div className="signal-grid absolute inset-0 opacity-30" />
-          <div className="relative flex flex-wrap items-center justify-between gap-6">
-            <div className="max-w-xl">
-              <Pill variant="info">core loop</Pill>
-              <h2 className="mt-3 font-display text-2xl font-semibold md:text-3xl">
-                Intent → Architecture → Workflow → Policy → Terraform → AWS
-              </h2>
+          <div className="relative">
+            <div className="max-w-2xl">
+              <h2 className="font-display text-2xl font-semibold md:text-3xl">Orchestra</h2>
               <p className="mt-2 text-sm text-muted-foreground">
                 Every change entering AWS passes through the same governed pipeline: AI-proposed
                 architecture, policy evaluation, cost estimation, human approval, and a versioned
@@ -104,25 +95,7 @@ function Dashboard() {
                 <Button asChild size="sm">
                   <Link to="/workflows">Open workflow canvas</Link>
                 </Button>
-                <Button asChild size="sm" variant="outline">
-                  <Link to="/approvals">Review 3 approvals</Link>
-                </Button>
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3 mono text-xs">
-              {[
-                { k: "reconcile loop", v: "every 6h" },
-                { k: "drift open", v: "3 resources" },
-                { k: "policy pass rate", v: "96.4%" },
-                { k: "mean apply time", v: "4m 12s" },
-              ].map((s) => (
-                <div key={s.k} className="rounded-md border border-border bg-background/60 p-3">
-                  <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                    {s.k}
-                  </p>
-                  <p className="mt-1 text-sm text-foreground">{s.v}</p>
-                </div>
-              ))}
             </div>
           </div>
         </section>

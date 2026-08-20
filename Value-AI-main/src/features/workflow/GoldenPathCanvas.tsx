@@ -575,7 +575,12 @@ function GoldenPathWorkspace({
     if (!workflow || !nodes.length) return;
     setSaving(true);
     try {
-      const saved = await platformApi.updateWorkflowDraft(workflow.id, workflowName, definition);
+      const saved = await platformApi.updateWorkflowDraft(
+        workflow.id,
+        workflowName,
+        summary,
+        definition,
+      );
       setWorkflow(saved.workflow);
       toast.success("Workflow draft saved", { description: "Changes are persisted by Orchestra." });
     } catch (saveError) {
@@ -591,7 +596,7 @@ function GoldenPathWorkspace({
     if (!workflow) return;
     setSaving(true);
     try {
-      await platformApi.updateWorkflowDraft(workflow.id, workflowName, definition);
+      await platformApi.updateWorkflowDraft(workflow.id, workflowName, summary, definition);
       await platformApi.publish(workflow.id);
       toast.success("Custom workflow published", {
         description: "It is now versioned independently from the golden path.",
@@ -609,7 +614,7 @@ function GoldenPathWorkspace({
     if (!workflow) return;
     setSaving(true);
     try {
-      await platformApi.updateWorkflowDraft(workflow.id, workflowName, definition);
+      await platformApi.updateWorkflowDraft(workflow.id, workflowName, summary, definition);
       await platformApi.publish(workflow.id);
       const submitted = await platformApi.startRun(workflow.id);
       window.location.assign(`/workflows/runs?runId=${encodeURIComponent(submitted.id)}`);

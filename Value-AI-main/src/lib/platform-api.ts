@@ -177,10 +177,14 @@ export const platformApi = {
       method: "POST",
       body: JSON.stringify({ name, created_by: "platform.user" }),
     }),
-  createWorkflow: (name: string, definition: GoldenPath["workflow_definition"]) =>
+  createWorkflow: (
+    name: string,
+    description: string,
+    definition: GoldenPath["workflow_definition"],
+  ) =>
     request<PlatformWorkflowDraft>("/workflows", {
       method: "POST",
-      body: JSON.stringify({ name, definition, created_by: "platform.user" }),
+      body: JSON.stringify({ name, description, definition, created_by: "platform.user" }),
     }),
   instantiate: (slug: string, name: string, configuration: Record<string, unknown>) =>
     request<PlatformWorkflow>(`/golden-paths/${encodeURIComponent(slug)}/instantiate`, {
@@ -198,11 +202,12 @@ export const platformApi = {
   updateWorkflowDraft: (
     workflowId: string,
     name: string,
+    description: string,
     definition: GoldenPath["workflow_definition"],
   ) =>
     request<PlatformWorkflowDraft>(`/workflows/${encodeURIComponent(workflowId)}/draft`, {
       method: "PUT",
-      body: JSON.stringify({ name, definition }),
+      body: JSON.stringify({ name, description, definition }),
     }),
   startRun: (workflowId: string) =>
     request<PlatformRun>(`/workflows/${encodeURIComponent(workflowId)}/runs`, {

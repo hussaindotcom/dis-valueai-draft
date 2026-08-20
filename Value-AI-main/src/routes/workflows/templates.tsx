@@ -12,7 +12,7 @@ import {
   platformApi,
   platformApiUrl,
   type PlatformRun,
-  type PlatformWorkflow,
+  type PlatformWorkflowDraft,
 } from "@/lib/platform-api";
 
 export const Route = createFileRoute("/workflows/templates")({
@@ -90,12 +90,13 @@ function DeploymentPreview({
 
 function TemplatesPage() {
   const [paths, setPaths] = useState<GoldenPath[]>([]);
-  const [customWorkflows, setCustomWorkflows] = useState<PlatformWorkflow[]>([]);
+  const [customWorkflows, setCustomWorkflows] = useState<PlatformWorkflowDraft[]>([]);
   const [selected, setSelected] = useState<GoldenPath | null>(null);
   const [configuration, setConfiguration] = useState<Record<string, string | boolean>>({});
   const [workflowName, setWorkflowName] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [usingWorkflowId, setUsingWorkflowId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submittedRun, setSubmittedRun] = useState<PlatformRun | null>(null);
 
@@ -107,8 +108,26 @@ function TemplatesPage() {
         platformApi.listGoldenPaths(),
         platformApi.listWorkflows(),
       ]);
+      const custom = workflows.filter((workflow) => workflow.golden_path_id === null);
+      const drafts = await Promise.all(
+        custom.map(async (workflow) => {
+          try {
+            return await platformApi.getWorkflowDraft(workflow.id);
+          } catch {
+            return {
+              workflow,
+              definition: {
+                summary: String(
+                  workflow.configuration["description"] ?? "Reusable Orchestra workflow.",
+                ),
+                nodes: [],
+              },
+            } satisfies PlatformWorkflowDraft;
+          }
+        }),
+      );
       setPaths(goldenPaths);
-      setCustomWorkflows(workflows.filter((workflow) => workflow.golden_path_id === null));
+      setCustomWorkflows(drafts);
     } catch (loadError) {
       setError(
         loadError instanceof Error ? loadError.message : "Unable to reach the platform API.",
@@ -148,6 +167,23 @@ function TemplatesPage() {
       });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const startCustomWorkflow = async (draft: PlatformWorkflowDraft) => {
+    setUsingWorkflowId(draft.workflow.id);
+    try {
+      await platformApi.publish(draft.workflow.id);
+      const run = await platformApi.startRun(draft.workflow.id);
+      toast.success("Workflow run started", {
+        description: `${draft.workflow.name} is now visible in live run history.`,
+      });
+      window.location.assign(`/workflows/runs?runId=${encodeURIComponent(run.id)}`);
+    } catch (runError) {
+      toast.error("Unable to use workflow", {
+        description: runError instanceof Error ? runError.message : "Unknown error",
+      });
+      setUsingWorkflowId(null);
     }
   };
 
@@ -219,28 +255,57 @@ function TemplatesPage() {
         <section className="mt-8">
           <SectionTitle
             title="Your workflows"
-            description="Independent drafts duplicated from governed golden paths"
+            description="Published reusable workflows created and configured in Orchestra"
             action={<Pill>{customWorkflows.length} custom</Pill>}
           />
           <div className="grid gap-4 lg:grid-cols-3">
-            {customWorkflows.map((workflow) => (
-              <article key={workflow.id} className="panel flex items-center gap-4 p-5">
-                <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-primary/20 bg-primary/8 text-primary">
-                  <Pencil className="size-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-sm font-semibold">{workflow.name}</h3>
-                  <p className="mono mt-1 text-[10px] text-muted-foreground">
-                    {workflow.status} · {new Date(workflow.updated_at).toLocaleString()}
+            {customWorkflows.map((draft) => {
+              const workflow = draft.workflow;
+              const description = String(
+                workflow.configuration["description"] ||
+                  draft.definition.summary ||
+                  "Reusable custom workflow configured in Orchestra.",
+              );
+              return (
+                <article key={workflow.id} className="panel flex flex-col p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="grid size-9 place-items-center rounded-lg border border-primary/20 bg-primary/8 text-primary">
+                      <Pencil className="size-4" />
+                    </div>
+                    <Pill variant="info">custom</Pill>
+                  </div>
+                  <h3 className="mt-4 text-base font-semibold">{workflow.name}</h3>
+                  <p className="mt-2 flex-1 text-xs leading-5 text-muted-foreground">
+                    {description}
                   </p>
-                </div>
-                <Button asChild size="sm" variant="outline">
-                  <Link to="/workflows/custom/$workflowId" params={{ workflowId: workflow.id }}>
-                    Edit
-                  </Link>
-                </Button>
-              </article>
-            ))}
+                  <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+                    <span className="mono text-[10px] text-muted-foreground">
+                      v1.0.0 · {draft.definition.nodes.length} steps
+                    </span>
+                    <Pill>{workflow.status}</Pill>
+                    <p className="hidden">
+                      {workflow.status} · {new Date(workflow.updated_at).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <Button asChild size="sm" variant="outline" className="gap-1.5">
+                      <Link to="/workflows/custom/$workflowId" params={{ workflowId: workflow.id }}>
+                        <Eye className="size-3.5" /> View
+                      </Link>
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="gap-1.5"
+                      disabled={usingWorkflowId === workflow.id}
+                      onClick={() => void startCustomWorkflow(draft)}
+                    >
+                      <Play className="size-3.5" />
+                      {usingWorkflowId === workflow.id ? "Starting…" : "Use path"}
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       ) : null}

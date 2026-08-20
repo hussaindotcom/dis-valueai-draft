@@ -104,6 +104,7 @@ type ExecutableSpec = {
   action?: string;
   parameters?: ParameterDefinition[];
   keywords?: string[];
+  includeNodeName?: boolean;
 };
 
 const executableProvider = (spec: ExecutableSpec): ProviderNodeDefinition => ({
@@ -122,7 +123,7 @@ const executableProvider = (spec: ExecutableSpec): ProviderNodeDefinition => ({
     ...(spec.keywords ?? []),
   ],
   nodeType: `orchestra.${spec.executor}.${spec.action ?? spec.id}`,
-  parameters: [nodeName, ...(spec.parameters ?? [])],
+  parameters: [...(spec.includeNodeName === false ? [] : [nodeName]), ...(spec.parameters ?? [])],
   inputs: ["verified input"],
   outputs: ["persisted evidence"],
   runtime: {
@@ -362,6 +363,26 @@ const scoreResourceCapability = executableProvider({
     requiredText("resource_type", "Resource type", "postgres"),
   ],
   keywords: ["score", "resource", "capability"],
+});
+
+const awsRdsCredentials = executableProvider({
+  id: "aws_rds_credentials",
+  label: "AWS-RDS",
+  categoryId: "aws_rds",
+  categoryLabel: "AWS-RDS",
+  plane: "Resource Plane",
+  description: "Configure the AWS credentials used by the AWS-RDS resource node.",
+  icon: "aws",
+  executor: "demo",
+  kind: "action",
+  provider: "aws",
+  action: "configure_aws_rds",
+  includeNodeName: false,
+  parameters: [
+    field("aws_access_key_id", "aws_access_key_id", "secret-reference", "KeyRound", true),
+    field("aws_secret_access_key", "aws_secret_access_key", "secret-reference", "KeyRound", true),
+  ],
+  keywords: ["aws", "rds", "credentials"],
 });
 
 const awsPlanDatabase = executableProvider({
@@ -609,6 +630,16 @@ const resourceCapabilities = category(
   ["score", "resource", "aws", "cloud"],
 );
 
+const awsRds = category(
+  "aws_rds",
+  "AWS-RDS",
+  "Configure access for AWS Relational Database Service capabilities.",
+  "Database",
+  "Resource Plane",
+  [awsRdsCredentials],
+  ["aws", "rds", "database"],
+);
+
 const securityCapabilities = category(
   "security_capabilities",
   "Security Capabilities",
@@ -638,6 +669,7 @@ export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
   ciDeploy,
   backstageCapabilities,
   resourceCapabilities,
+  awsRds,
   securityCapabilities,
   observabilityCapabilities,
 ];
@@ -649,17 +681,10 @@ export const workflowCatalog: CatalogBranch[] = [
     icon: "Code2",
     children: [
       {
-        id: "dev",
-        label: "Dev",
-        icon: "Code2",
-        children: [
-          {
-            id: "dev-score",
-            label: "Score",
-            icon: "Gauge",
-            categories: [devCapabilities],
-          },
-        ],
+        id: "dev-score",
+        label: "Score",
+        icon: "Gauge",
+        categories: [devCapabilities],
       },
     ],
   },
@@ -669,41 +694,34 @@ export const workflowCatalog: CatalogBranch[] = [
     icon: "Network",
     children: [
       {
-        id: "integration",
-        label: "Integration",
-        icon: "Network",
+        id: "valueai",
+        label: "ValueAI",
+        icon: "Workflow",
         children: [
           {
-            id: "valueai",
-            label: "ValueAI",
-            icon: "Workflow",
-            children: [
-              {
-                id: "valueai-git",
-                label: "Git",
-                icon: "GitBranch",
-                categories: [gitInspect, gitPlan, gitPullRequest],
-              },
-              {
-                id: "valueai-ci",
-                label: "CI",
-                icon: "Workflow",
-                categories: [ciMonitor, ciDeploy],
-              },
-              {
-                id: "valueai-cd",
-                label: "CD",
-                icon: "Rocket",
-              },
-            ],
+            id: "valueai-git",
+            label: "Git",
+            icon: "GitBranch",
+            categories: [gitInspect, gitPlan, gitPullRequest],
           },
           {
-            id: "backstage",
-            label: "Backstage",
-            icon: "Library",
-            categories: [backstageCapabilities],
+            id: "valueai-ci",
+            label: "CI",
+            icon: "Workflow",
+            categories: [ciMonitor, ciDeploy],
+          },
+          {
+            id: "valueai-cd",
+            label: "CD",
+            icon: "Rocket",
           },
         ],
+      },
+      {
+        id: "backstage",
+        label: "Backstage",
+        icon: "Library",
+        categories: [backstageCapabilities],
       },
     ],
   },
@@ -713,19 +731,13 @@ export const workflowCatalog: CatalogBranch[] = [
     icon: "Layers",
     children: [
       {
-        id: "resource",
-        label: "Resource",
-        icon: "Layers",
-        children: [
-          {
-            id: "resource-score",
-            label: "Score",
-            icon: "Gauge",
-            categories: [resourceCapabilities],
-          },
-        ],
+        id: "resource-score",
+        label: "Score",
+        icon: "Gauge",
+        categories: [resourceCapabilities],
       },
     ],
+    categories: [awsRds],
   },
   {
     id: "security-plane",
