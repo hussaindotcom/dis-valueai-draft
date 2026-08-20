@@ -14,6 +14,7 @@ import { Route as ApprovalsRouteImport } from './routes/approvals'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as GitRouteImport } from './routes/git'
+import { Route as IntegrationsRouteImport } from './routes/integrations'
 import { Route as ObservabilityRouteImport } from './routes/observability'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -48,6 +49,11 @@ const CatalogRoute = CatalogRouteImport.update({
 const GitRoute = GitRouteImport.update({
   id: '/git',
   path: '/git',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IntegrationsRoute = IntegrationsRouteImport.update({
+  id: '/integrations',
+  path: '/integrations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ObservabilityRoute = ObservabilityRouteImport.update({
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AuditRoute
   '/catalog': typeof CatalogRoute
   '/git': typeof GitRoute
+  '/integrations': typeof IntegrationsRoute
   '/observability': typeof ObservabilityRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByTo {
   '/audit': typeof AuditRoute
   '/catalog': typeof CatalogRoute
   '/git': typeof GitRoute
+  '/integrations': typeof IntegrationsRoute
   '/observability': typeof ObservabilityRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
@@ -144,6 +152,7 @@ export interface FileRoutesById {
   '/audit': typeof AuditRoute
   '/catalog': typeof CatalogRoute
   '/git': typeof GitRoute
+  '/integrations': typeof IntegrationsRoute
   '/observability': typeof ObservabilityRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
@@ -163,6 +172,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/catalog'
     | '/git'
+    | '/integrations'
     | '/observability'
     | '/security'
     | '/settings'
@@ -180,6 +190,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/catalog'
     | '/git'
+    | '/integrations'
     | '/observability'
     | '/security'
     | '/settings'
@@ -197,6 +208,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/catalog'
     | '/git'
+    | '/integrations'
     | '/observability'
     | '/security'
     | '/settings'
@@ -215,6 +227,7 @@ export interface RootRouteChildren {
   AuditRoute: typeof AuditRoute
   CatalogRoute: typeof CatalogRoute
   GitRoute: typeof GitRoute
+  IntegrationsRoute: typeof IntegrationsRoute
   ObservabilityRoute: typeof ObservabilityRoute
   SecurityRoute: typeof SecurityRoute
   SettingsRoute: typeof SettingsRoute
@@ -262,6 +275,13 @@ declare module '@tanstack/react-router' {
       path: '/git'
       fullPath: '/git'
       preLoaderRoute: typeof GitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/integrations': {
+      id: '/integrations'
+      path: '/integrations'
+      fullPath: '/integrations'
+      preLoaderRoute: typeof IntegrationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/observability': {
@@ -343,6 +363,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuditRoute: AuditRoute,
   CatalogRoute: CatalogRoute,
   GitRoute: GitRoute,
+  IntegrationsRoute: IntegrationsRoute,
   ObservabilityRoute: ObservabilityRoute,
   SecurityRoute: SecurityRoute,
   SettingsRoute: SettingsRoute,
