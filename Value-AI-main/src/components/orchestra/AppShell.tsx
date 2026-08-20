@@ -146,16 +146,17 @@ export function AppShell({
           className={cn(
             "sidebar-glass absolute left-3 top-3 flex overflow-hidden rounded-3xl border border-sidebar-border transition-[width,height,box-shadow,backdrop-filter,background] duration-500 ease-[cubic-bezier(.22,1,.36,1)]",
             sidebarCollapsed
-              ? "sidebar-glass--collapsed h-[4.5rem] w-[11.5rem]"
+              ? "sidebar-glass--collapsed h-[5.5rem] w-[11.5rem]"
               : "h-[calc(100vh-1.5rem)] w-60",
           )}
         >
           <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex h-[4.4rem] shrink-0 items-center justify-between gap-2 px-4">
+            <div className="flex h-[5.4rem] shrink-0 items-center justify-between gap-2 px-3.5">
               <OrchestraLogo
+                animated
                 className={cn(
-                  "h-9 max-w-[8.75rem] transition-[width] duration-500",
-                  sidebarCollapsed ? "w-[7.25rem]" : "w-[8.75rem]",
+                  "max-w-[10.5rem] transition-[width,height] duration-500",
+                  sidebarCollapsed ? "h-12 w-28" : "h-14 w-[10.5rem]",
                 )}
               />
               <button
