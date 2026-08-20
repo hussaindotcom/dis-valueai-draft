@@ -48,6 +48,7 @@ function filterCategory(category: OrchestratorCategoryDefinition, query: string)
 }
 
 function filterBranch(branch: CatalogBranch, query: string): CatalogBranch | null {
+  if (!query) return branch;
   const categories = branch.categories
     ?.map((category) => filterCategory(category, query))
     .filter((category): category is OrchestratorCategoryDefinition => category !== null);
