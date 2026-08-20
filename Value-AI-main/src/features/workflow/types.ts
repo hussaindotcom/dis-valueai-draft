@@ -1,12 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
 
 export type WorkflowPlane =
-  | "Orchestra"
-  | "Dev Plane"
-  | "Integration Plane"
-  | "Resource Plane"
-  | "Security Plane"
-  | "Observability Plane";
+  "Dev Plane" | "Integration Plane" | "Resource Plane" | "Security Plane" | "Observability Plane";
 
 export type ParameterType =
   | "text"

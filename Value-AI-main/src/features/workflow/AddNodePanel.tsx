@@ -130,7 +130,7 @@ function CatalogCategory({
             {category.label}
           </span>
           <span className="text-[9px] text-muted-foreground">
-            {category.providers.length} provider{category.providers.length === 1 ? "" : "s"}
+            {category.providers.length} item{category.providers.length === 1 ? "" : "s"}
           </span>
         </span>
       </button>
@@ -220,7 +220,7 @@ export function AddNodePanel({
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-foreground">Add Node</h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            Select a provider to add it to the canvas
+            Select an executable action or integration
           </p>
         </div>
         <button
@@ -238,7 +238,7 @@ export function AddNodePanel({
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search categories or providers..."
+            placeholder="Search actions or integrations..."
             className="h-8 rounded-xl border-white/55 bg-white/30 pl-8 text-xs text-foreground shadow-[inset_0_1px_0_white] backdrop-blur-md placeholder:text-muted-foreground"
           />
         </div>
@@ -256,7 +256,7 @@ export function AddNodePanel({
           ))
         ) : (
           <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-            No providers match “{query}”.
+            No actions or integrations match “{query}”.
           </p>
         )}
       </ScrollArea>
