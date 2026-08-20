@@ -1,12 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
 
 export type WorkflowPlane =
-  | "Orchestra"
-  | "Dev Plane"
-  | "Integration Plane"
-  | "Resource Plane"
-  | "Security Plane"
-  | "Observability Plane";
+  "Dev Plane" | "Integration Plane" | "Resource Plane" | "Security Plane" | "Observability Plane";
 
 export type ParameterType =
   | "text"
@@ -59,6 +54,13 @@ export type ProviderNodeDefinition = {
   parameters: ParameterDefinition[];
   inputs: string[];
   outputs: string[];
+  runtime?: {
+    executor: "demo" | "agent" | "approval" | "catalog";
+    agent?: "scm" | "cloud" | "kubernetes";
+    action?: string;
+    kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";
+    provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog";
+  };
 };
 
 export type OrchestratorCategoryDefinition = {

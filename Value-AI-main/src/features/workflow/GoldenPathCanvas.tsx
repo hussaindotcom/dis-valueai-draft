@@ -22,6 +22,7 @@ import {
   GitPullRequestArrow,
   Lock,
   Plus,
+  Play,
   Radio,
   Save,
   Send,
@@ -604,6 +605,23 @@ function GoldenPathWorkspace({
     }
   };
 
+  const run = async () => {
+    if (!workflow) return;
+    setSaving(true);
+    try {
+      await platformApi.updateWorkflowDraft(workflow.id, workflowName, definition);
+      await platformApi.publish(workflow.id);
+      const submitted = await platformApi.startRun(workflow.id);
+      window.location.assign(`/workflows/runs?runId=${encodeURIComponent(submitted.id)}`);
+    } catch (runError) {
+      toast.error("Unable to run workflow", {
+        description: runError instanceof Error ? runError.message : "Unknown error",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const addStep = () => {
     const key = `custom-step-${Date.now()}`;
     const definition: GoldenPathNode = {
@@ -698,11 +716,15 @@ function GoldenPathWorkspace({
               </Button>
               <Button
                 size="sm"
+                variant="outline"
                 className="gap-1.5"
                 disabled={saving}
                 onClick={() => void publish()}
               >
                 <Send className="size-3.5" /> Publish
+              </Button>
+              <Button size="sm" className="gap-1.5" disabled={saving} onClick={() => void run()}>
+                <Play className="size-3.5" /> Run
               </Button>
             </>
           )}

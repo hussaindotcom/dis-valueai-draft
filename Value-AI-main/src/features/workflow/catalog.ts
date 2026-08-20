@@ -293,7 +293,308 @@ function makeCategory(
   return { id, label, description, icon, keywords, plane, providers };
 }
 
-export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
+type ExecutableSpec = {
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+  executor: "demo" | "agent" | "approval" | "catalog";
+  kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";
+  provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog";
+  agent?: "scm" | "cloud" | "kubernetes";
+  action?: string;
+  parameters?: ParameterDefinition[];
+};
+
+const executableProvider = (spec: ExecutableSpec): ProviderNodeDefinition => ({
+  ...(() => {
+    if (spec.provider === "bitbucket") {
+      return {
+        categoryId: "bitbucket_actions",
+        categoryLabel: "Bitbucket",
+        plane: "Integration Plane" as const,
+      };
+    }
+    if (spec.provider === "aws") {
+      return {
+        categoryId: "aws_cloud",
+        categoryLabel: "AWS Cloud",
+        plane: "Resource Plane" as const,
+      };
+    }
+    if (spec.provider === "openshift") {
+      return {
+        categoryId: "openshift_delivery",
+        categoryLabel: "OpenShift Delivery",
+        plane: "Resource Plane" as const,
+      };
+    }
+    if (spec.provider === "catalog") {
+      return {
+        categoryId: "software_catalog",
+        categoryLabel: "Software Catalog",
+        plane: "Resource Plane" as const,
+      };
+    }
+    if (spec.kind === "trigger") {
+      return {
+        categoryId: "workflow_control",
+        categoryLabel: "Workflow Control",
+        plane: "Dev Plane" as const,
+      };
+    }
+    return {
+      categoryId: "governance",
+      categoryLabel: "Governance & Approvals",
+      plane: "Security Plane" as const,
+    };
+  })(),
+  id: spec.id,
+  label: spec.label,
+  description: spec.description,
+  icon: spec.icon,
+  keywords: ["executable", "runtime", spec.provider, spec.action ?? spec.kind],
+  nodeType: `orchestra.${spec.executor}.${spec.action ?? spec.id}`,
+  parameters: [nodeName, ...(spec.parameters ?? [])],
+  inputs: ["verified input"],
+  outputs: ["persisted evidence"],
+  runtime: {
+    executor: spec.executor,
+    kind: spec.kind,
+    provider: spec.provider,
+    ...(spec.agent ? { agent: spec.agent } : {}),
+    ...(spec.action ? { action: spec.action } : {}),
+  },
+});
+
+const requiredText = (id: string, label: string, placeholder: string) =>
+  field(id, label, "text", "Braces", true, { placeholder });
+const regionField = field("region", "AWS region", "region", "MapPin", true, {
+  defaultValue: "us-east-1",
+  placeholder: "us-east-1",
+});
+const repositoryFields = [
+  requiredText("workspace", "Bitbucket workspace", "sl-project"),
+  requiredText("repository", "Repository slug", "customer-api"),
+  requiredText("service_name", "Service name", "customer-api"),
+  requiredText("owner", "Owner", "team-platform"),
+];
+const containerFields = [
+  ...repositoryFields,
+  field("workload_type", "Workload type", "select", "Boxes", true, {
+    options: [
+      option("Vite frontend", "vite-frontend"),
+      option("FastAPI backend", "fastapi-backend"),
+    ],
+  }),
+  requiredText("image_repository", "Container image", "docker.io/team/customer-api"),
+  requiredText("health_path", "Health path", "/health"),
+];
+const databaseFields = [
+  requiredText("database_name", "Database name", "orders-db"),
+  requiredText("owner", "Owner", "team-orders"),
+  field("engine", "Database engine", "select", "Database", true, {
+    options: [option("MySQL", "mysql"), option("PostgreSQL", "postgresql")],
+    defaultValue: "mysql",
+  }),
+  requiredText("instance_class", "Instance class", "db.t3.micro"),
+  regionField,
+];
+const twoTierFields = [
+  requiredText("service_name", "Service name", "customer-app"),
+  requiredText("owner", "Owner", "team-platform"),
+  regionField,
+  requiredText("ec2_instance_type", "EC2 instance type", "t3.micro"),
+  requiredText("db_instance_class", "RDS instance class", "db.t3.micro"),
+  field("cost_acknowledgement", "Free Tier usage acknowledged", "select", "BadgeDollarSign", true, {
+    defaultValue: "accepted",
+    options: [option("Accepted", "accepted")],
+  }),
+];
+
+const executableActions: ProviderNodeDefinition[] = [
+  executableProvider({
+    id: "orchestra_manual_trigger",
+    label: "Manual trigger",
+    description: "Start a workflow from the canvas with its saved node configuration.",
+    icon: "Radio",
+    executor: "demo",
+    kind: "trigger",
+    provider: "valueai",
+  }),
+  executableProvider({
+    id: "orchestra_policy_check",
+    label: "Platform policy check",
+    description: "Run a deterministic policy gate and persist its evidence.",
+    icon: "ShieldCheck",
+    executor: "demo",
+    kind: "policy",
+    provider: "valueai",
+  }),
+  executableProvider({
+    id: "orchestra_approval",
+    label: "Human approval",
+    description: "Pause the run until an approver reviews and decides on the exact plan.",
+    icon: "UserCheck",
+    executor: "approval",
+    kind: "approval",
+    provider: "valueai",
+    parameters: [
+      requiredText("approval_summary", "Approval request", "Approve the exact generated plan"),
+    ],
+  }),
+  executableProvider({
+    id: "scm_inspect_repository",
+    label: "Inspect Bitbucket repository",
+    description: "Read repository identity, branch, ownership, and metadata through the SCM agent.",
+    icon: "bitbucket",
+    executor: "agent",
+    kind: "action",
+    provider: "bitbucket",
+    agent: "scm",
+    action: "inspect_repository",
+    parameters: repositoryFields,
+  }),
+  executableProvider({
+    id: "scm_plan_container_delivery",
+    label: "Plan container delivery",
+    description: "Generate the exact repository files and governed delivery plan without mutation.",
+    icon: "bitbucket",
+    executor: "agent",
+    kind: "action",
+    provider: "bitbucket",
+    agent: "scm",
+    action: "plan_container_delivery",
+    parameters: containerFields,
+  }),
+  executableProvider({
+    id: "scm_prepare_container_pr",
+    label: "Open container baseline pull request",
+    description:
+      "Apply the approved repository plan on a branch and open a Bitbucket pull request.",
+    icon: "bitbucket",
+    executor: "agent",
+    kind: "action",
+    provider: "bitbucket",
+    agent: "scm",
+    action: "prepare_container_pull_request",
+    parameters: containerFields,
+  }),
+  executableProvider({
+    id: "scm_wait_for_pipeline",
+    label: "Monitor Bitbucket Pipeline",
+    description:
+      "Read the pipeline started from the delivery commit until it reaches a final state.",
+    icon: "bitbucket",
+    executor: "agent",
+    kind: "monitor",
+    provider: "bitbucket",
+    agent: "scm",
+    action: "wait_for_pipeline",
+    parameters: repositoryFields.slice(0, 2),
+  }),
+  executableProvider({
+    id: "aws_plan_database",
+    label: "Plan managed database",
+    description: "Author and live-validate the exact Free Tier-targeted RDS CloudFormation plan.",
+    icon: "aws",
+    executor: "agent",
+    kind: "action",
+    provider: "aws",
+    agent: "cloud",
+    action: "plan_managed_database",
+    parameters: databaseFields,
+  }),
+  executableProvider({
+    id: "aws_apply_database",
+    label: "Submit managed database",
+    description: "Submit only the approved and hash-matched database CloudFormation template.",
+    icon: "aws",
+    executor: "agent",
+    kind: "action",
+    provider: "aws",
+    agent: "cloud",
+    action: "apply_managed_database",
+    parameters: databaseFields,
+  }),
+  executableProvider({
+    id: "aws_monitor_database",
+    label: "Monitor managed database",
+    description: "Read CloudFormation events until the database stack reaches a terminal state.",
+    icon: "aws",
+    executor: "agent",
+    kind: "monitor",
+    provider: "aws",
+    agent: "cloud",
+    action: "get_managed_database_status",
+    parameters: [databaseFields[0]!, regionField],
+  }),
+  executableProvider({
+    id: "aws_plan_two_tier",
+    label: "Plan two-tier AWS stack",
+    description: "Author and live-validate VPC, EC2, RDS, S3, IAM, and security resources.",
+    icon: "aws",
+    executor: "agent",
+    kind: "action",
+    provider: "aws",
+    agent: "cloud",
+    action: "plan_two_tier_stack",
+    parameters: twoTierFields,
+  }),
+  executableProvider({
+    id: "aws_apply_two_tier",
+    label: "Submit two-tier AWS stack",
+    description: "Submit only the approved and hash-matched two-tier CloudFormation template.",
+    icon: "aws",
+    executor: "agent",
+    kind: "action",
+    provider: "aws",
+    agent: "cloud",
+    action: "apply_two_tier_stack",
+    parameters: twoTierFields,
+  }),
+  executableProvider({
+    id: "aws_monitor_two_tier",
+    label: "Monitor two-tier AWS stack",
+    description:
+      "Continuously read CloudFormation status and events to keep progress in Orchestra.",
+    icon: "aws",
+    executor: "agent",
+    kind: "monitor",
+    provider: "aws",
+    agent: "cloud",
+    action: "get_two_tier_stack_status",
+    parameters: [twoTierFields[0]!, regionField],
+  }),
+  executableProvider({
+    id: "openshift_apply_delivery",
+    label: "Apply OpenShift delivery resources",
+    description: "Apply the approved Deployment, Service, and Route through the Kubernetes agent.",
+    icon: "openshift",
+    executor: "agent",
+    kind: "action",
+    provider: "openshift",
+    agent: "kubernetes",
+    action: "apply_delivery_resources",
+    parameters: [
+      requiredText("service_name", "Service name", "customer-api"),
+      requiredText("environment", "Environment or namespace", "development"),
+    ],
+  }),
+  executableProvider({
+    id: "catalog_register_component",
+    label: "Register software component",
+    description: "Persist the inspected repository as an owned component in the software catalog.",
+    icon: "Library",
+    executor: "catalog",
+    kind: "catalog",
+    provider: "catalog",
+    action: "register_component",
+    parameters: [...repositoryFields, requiredText("runtime", "Runtime", "kubernetes")],
+  }),
+];
+
+const integrationCategories: OrchestratorCategoryDefinition[] = [
   makeCategory(
     "scm",
     "SCM Source Control",
@@ -524,46 +825,115 @@ export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
   ),
 ];
 
+const runtimeCategory = (
+  id: string,
+  label: string,
+  description: string,
+  icon: string,
+  plane: WorkflowPlane,
+  keywords: string[],
+): OrchestratorCategoryDefinition => ({
+  id,
+  label,
+  description,
+  icon,
+  plane,
+  keywords,
+  providers: executableActions.filter((provider) => provider.categoryId === id),
+});
+
+const mergedIntegrationCategories = integrationCategories.map((category) => ({
+  ...category,
+  providers: [
+    ...executableActions.filter((provider) => provider.categoryId === category.id),
+    ...category.providers,
+  ],
+}));
+
+export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
+  runtimeCategory(
+    "workflow_control",
+    "Workflow Control",
+    "Start and control executable workflows.",
+    "Workflow",
+    "Dev Plane",
+    ["trigger", "start", "workflow", "runtime"],
+  ),
+  runtimeCategory(
+    "bitbucket_actions",
+    "Bitbucket",
+    "Inspect repositories, prepare governed delivery changes, and monitor pipelines.",
+    "GitBranch",
+    "Integration Plane",
+    ["bitbucket", "scm", "repository", "pull request", "pipeline"],
+  ),
+  ...mergedIntegrationCategories,
+  runtimeCategory(
+    "aws_cloud",
+    "AWS Cloud",
+    "Plan, approve, provision, and monitor AWS infrastructure through the cloud agent.",
+    "Cloud",
+    "Resource Plane",
+    ["aws", "cloud", "cloudformation", "rds", "ec2", "s3"],
+  ),
+  runtimeCategory(
+    "openshift_delivery",
+    "OpenShift Delivery",
+    "Apply approved workload resources through the Kubernetes agent.",
+    "Boxes",
+    "Resource Plane",
+    ["openshift", "kubernetes", "deployment", "service", "route"],
+  ),
+  runtimeCategory(
+    "software_catalog",
+    "Software Catalog",
+    "Register inspected services and ownership metadata in the platform catalog.",
+    "Library",
+    "Resource Plane",
+    ["catalog", "component", "service", "ownership"],
+  ),
+  runtimeCategory(
+    "governance",
+    "Governance & Approvals",
+    "Apply platform policy and require explicit human approval before mutations.",
+    "ShieldCheck",
+    "Security Plane",
+    ["policy", "approval", "governance", "gate"],
+  ),
+];
+
 export const workflowCatalog: CatalogBranch[] = [
   {
-    id: "value-ai",
-    label: "ORCHESTRA",
-    icon: "Sparkles",
-    children: [
-      {
-        id: "dev-control",
-        label: "DEV CONTROL",
-        icon: "Code2",
-      },
-      {
-        id: "integration-plane",
-        label: "INTEGRATION PLANE",
-        icon: "Network",
-        children: [
-          {
-            id: "orchestrator",
-            label: "ORCHESTRATOR",
-            icon: "Boxes",
-            categories: orchestratorCategories,
-          },
-        ],
-      },
-      {
-        id: "resource-plane",
-        label: "RESOURCE PLANE",
-        icon: "Layers",
-      },
-      {
-        id: "security-plane",
-        label: "SECURITY PLANE",
-        icon: "ShieldCheck",
-      },
-      {
-        id: "observability",
-        label: "OBSERVABILITY",
-        icon: "Activity",
-      },
-    ],
+    id: "dev-control",
+    label: "DEV CONTROL",
+    icon: "Code2",
+    categories: orchestratorCategories.filter((category) => category.plane === "Dev Plane"),
+  },
+  {
+    id: "integration-plane",
+    label: "INTEGRATION PLANE",
+    icon: "Network",
+    categories: orchestratorCategories.filter((category) => category.plane === "Integration Plane"),
+  },
+  {
+    id: "resource-plane",
+    label: "RESOURCE PLANE",
+    icon: "Layers",
+    categories: orchestratorCategories.filter((category) => category.plane === "Resource Plane"),
+  },
+  {
+    id: "security-plane",
+    label: "SECURITY PLANE",
+    icon: "ShieldCheck",
+    categories: orchestratorCategories.filter((category) => category.plane === "Security Plane"),
+  },
+  {
+    id: "observability",
+    label: "OBSERVABILITY",
+    icon: "Activity",
+    categories: orchestratorCategories.filter(
+      (category) => category.plane === "Observability Plane",
+    ),
   },
 ];
 
@@ -594,12 +964,5 @@ export function createConfiguredNodeData(
     outputs: provider.outputs,
     ...(provider.logoPath ? { logoPath: provider.logoPath } : {}),
     ...(provider.logoUrl ? { logoUrl: provider.logoUrl } : {}),
-  };
-}
-
-export function createUnconfiguredNodeData(provider: ProviderNodeDefinition): WorkflowNodeData {
-  return {
-    ...createConfiguredNodeData(provider, {}),
-    configurationStatus: "unconfigured",
   };
 }

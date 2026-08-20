@@ -275,7 +275,9 @@ function TemplatesPage() {
                   real external evidence.
                 </p>
                 <Button asChild size="sm" className="mt-4">
-                  <Link to="/workflows/runs">View live run</Link>
+                  <Link to="/workflows/runs" search={{ runId: submittedRun.id }}>
+                    View live run
+                  </Link>
                 </Button>
               </div>
             ) : (

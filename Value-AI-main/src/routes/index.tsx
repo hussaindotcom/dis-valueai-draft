@@ -22,13 +22,20 @@ import {
 } from "recharts";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { HealthPill, Metric, SectionTitle, StatusPill, Pill } from "@/components/orchestra/primitives";
+import {
+  HealthPill,
+  Metric,
+  SectionTitle,
+  StatusPill,
+  Pill,
+} from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
   alerts,
   applications,
   costByService,
+  currentUser,
   metricSeries,
   workflowRuns,
 } from "@/lib/orchestra-data";
@@ -45,7 +52,8 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "Orchestra Dashboard" },
       {
         property: "og:description",
-        content: "Applications, environments, workflow runs and policy posture in one control plane.",
+        content:
+          "Applications, environments, workflow runs and policy posture in one control plane.",
       },
     ],
   }),
@@ -71,6 +79,14 @@ function Dashboard() {
       }
     >
       <div className="space-y-6">
+        <section className="px-1 pb-1 pt-2">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
+            Hi {currentUser.name}, Welcome to the {currentUser.role} experience.
+          </h1>
+          <h2 className="mt-2 text-base font-medium text-muted-foreground md:text-lg">
+            Get started with a governed golden path or build your own executable workflow.
+          </h2>
+        </section>
         <section className="panel gradient-signal relative overflow-hidden p-6">
           <div className="signal-grid absolute inset-0 opacity-30" />
           <div className="relative flex flex-wrap items-center justify-between gap-6">
@@ -81,8 +97,8 @@ function Dashboard() {
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
                 Every change entering AWS passes through the same governed pipeline: AI-proposed
-                architecture, policy evaluation, cost estimation, human approval, and a versioned Git
-                release.
+                architecture, policy evaluation, cost estimation, human approval, and a versioned
+                Git release.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button asChild size="sm">
@@ -101,7 +117,9 @@ function Dashboard() {
                 { k: "mean apply time", v: "4m 12s" },
               ].map((s) => (
                 <div key={s.k} className="rounded-md border border-border bg-background/60 p-3">
-                  <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{s.k}</p>
+                  <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                    {s.k}
+                  </p>
                   <p className="mt-1 text-sm text-foreground">{s.v}</p>
                 </div>
               ))}
@@ -110,9 +128,22 @@ function Dashboard() {
         </section>
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric label="Applications" value={String(applications.length)} hint={`${envCount} environments`} />
-          <Metric label="Managed resources" value={String(resourceCount)} hint="3 drifted" trend="down" />
-          <Metric label="Monthly spend" value={`$${(spend / 1000).toFixed(1)}k`} hint="+4.1% vs last month" />
+          <Metric
+            label="Applications"
+            value={String(applications.length)}
+            hint={`${envCount} environments`}
+          />
+          <Metric
+            label="Managed resources"
+            value={String(resourceCount)}
+            hint="3 drifted"
+            trend="down"
+          />
+          <Metric
+            label="Monthly spend"
+            value={`$${(spend / 1000).toFixed(1)}k`}
+            hint="+4.1% vs last month"
+          />
           <Metric label="Runs today" value="27" hint="24 succeeded · 1 failed" trend="up" />
         </section>
 
@@ -132,8 +163,18 @@ function Dashboard() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="t" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
+                  <XAxis
+                    dataKey="t"
+                    stroke="var(--muted-foreground)"
+                    fontSize={11}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    stroke="var(--muted-foreground)"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                  />
                   <Tooltip
                     contentStyle={{
                       background: "var(--popover)",
@@ -161,8 +202,18 @@ function Dashboard() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={costByService}>
                   <CartesianGrid stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={10} tickLine={false} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} />
+                  <XAxis
+                    dataKey="name"
+                    stroke="var(--muted-foreground)"
+                    fontSize={10}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    stroke="var(--muted-foreground)"
+                    fontSize={10}
+                    tickLine={false}
+                    axisLine={false}
+                  />
                   <Tooltip
                     contentStyle={{
                       background: "var(--popover)",
@@ -229,7 +280,10 @@ function Dashboard() {
               <SectionTitle title="Active alerts" />
               <ul className="space-y-2">
                 {alerts.map((a) => (
-                  <li key={a.title} className="flex gap-2.5 rounded-md border border-border bg-background/40 p-2.5">
+                  <li
+                    key={a.title}
+                    className="flex gap-2.5 rounded-md border border-border bg-background/40 p-2.5"
+                  >
                     <CircleAlert
                       className={
                         a.severity === "critical"

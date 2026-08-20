@@ -1,20 +1,12 @@
 import type { SavedWorkflow, WorkflowPayload } from "./types";
+import { platformApi, platformApiUrl, type PlatformRun } from "@/lib/platform-api";
+import { toPlatformDefinition } from "./workflow-utils";
 
 const legacyStorageKey = "value-ai.workflow.my-workflow";
 const savedWorkflowsKey = "value-ai.saved-workflows";
 export const workflowsChangedEvent = "value-ai-workflows-changed";
-const workflowApiUrl = import.meta.env["VITE_WORKFLOW_API_URL"] as string | undefined;
-
-async function request(path: string, method: "PUT" | "POST" | "DELETE", payload?: WorkflowPayload) {
-  if (!workflowApiUrl) return null;
-  const response = await fetch(`${workflowApiUrl.replace(/\/$/, "")}${path}`, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    ...(payload ? { body: JSON.stringify(payload) } : {}),
-  });
-  if (!response.ok) throw new Error(`Workflow API request failed (${response.status}).`);
-  return response;
-}
+const backendWorkflowIdKey = "orchestra.workflow.backend-id.my-workflow";
+const workflowNameKey = "orchestra.workflow.name.my-workflow";
 
 function readSavedWorkflows(): SavedWorkflow[] {
   if (typeof window === "undefined") return [];
@@ -43,38 +35,52 @@ function removeSavedWorkflow(workflowId: string) {
 }
 
 export const workflowService = {
-  endpoint: workflowApiUrl ?? null,
+  endpoint: platformApiUrl,
   listSaved: readSavedWorkflows,
+  rememberedName() {
+    if (typeof window === "undefined") return null;
+    return localStorage.getItem(workflowNameKey);
+  },
+  rememberName(name: string) {
+    localStorage.setItem(workflowNameKey, name);
+  },
   async save(payload: WorkflowPayload) {
-    const response = await request(
-      `/workflows/${encodeURIComponent(payload.workflow.id)}`,
-      "PUT",
-      payload,
-    );
+    const definition = toPlatformDefinition(payload);
+    let workflowId = localStorage.getItem(backendWorkflowIdKey);
+    if (workflowId) {
+      try {
+        await platformApi.updateWorkflowDraft(workflowId, payload.workflow.name, definition);
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.toLowerCase().includes("not found")) {
+          throw error;
+        }
+        localStorage.removeItem(backendWorkflowIdKey);
+        workflowId = null;
+      }
+    }
+    if (!workflowId) {
+      const created = await platformApi.createWorkflow(payload.workflow.name, definition);
+      workflowId = created.workflow.id;
+      localStorage.setItem(backendWorkflowIdKey, workflowId);
+    }
     writeSavedWorkflow(payload, "draft");
-    return { mode: response ? ("api" as const) : ("local" as const) };
+    return { mode: "api" as const, workflowId };
   },
   async publish(payload: WorkflowPayload) {
-    const response = await request(
-      `/workflows/${encodeURIComponent(payload.workflow.id)}/publish`,
-      "POST",
-      payload,
-    );
+    const { workflowId } = await this.save(payload);
+    await platformApi.publish(workflowId);
     writeSavedWorkflow(payload, "published");
-    return { mode: response ? ("api" as const) : ("local" as const) };
+    return { mode: "api" as const, workflowId };
   },
   async delete(workflowId: string) {
-    const response = await request(`/workflows/${encodeURIComponent(workflowId)}`, "DELETE");
     removeSavedWorkflow(workflowId);
-    return { mode: response ? ("api" as const) : ("local" as const) };
+    localStorage.removeItem(backendWorkflowIdKey);
+    localStorage.removeItem(workflowNameKey);
+    return { mode: "local" as const };
   },
-  async run(payload: WorkflowPayload) {
-    const response = await request(
-      `/workflows/${encodeURIComponent(payload.workflow.id)}/runs`,
-      "POST",
-      payload,
-    );
-    if (!response) throw new Error("Set VITE_WORKFLOW_API_URL before running workflows.");
-    return { mode: "api" as const };
+  async run(payload: WorkflowPayload): Promise<{ mode: "api"; run: PlatformRun }> {
+    const { workflowId } = await this.publish(payload);
+    const run = await platformApi.startRun(workflowId);
+    return { mode: "api", run };
   },
 };

@@ -29,6 +29,7 @@ function providerMatches(provider: ProviderNodeDefinition, query: string) {
 }
 
 function filterCategory(category: OrchestratorCategoryDefinition, query: string) {
+  if (!category.providers.length) return null;
   if (!query) return category;
   const categoryMatches = [
     category.label,
@@ -47,7 +48,6 @@ function filterCategory(category: OrchestratorCategoryDefinition, query: string)
 }
 
 function filterBranch(branch: CatalogBranch, query: string): CatalogBranch | null {
-  if (!query) return branch;
   const categories = branch.categories
     ?.map((category) => filterCategory(category, query))
     .filter((category): category is OrchestratorCategoryDefinition => category !== null);
@@ -69,11 +69,26 @@ function ProviderOption({
   provider: ProviderNodeDefinition;
   onSelect: (provider: ProviderNodeDefinition) => void;
 }) {
+  const isExecutable = Boolean(provider.runtime);
+
   return (
     <button
       type="button"
-      onClick={() => onSelect(provider)}
-      className="glass-option group mx-2 my-1 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-xl border border-white/45 py-2.5 pl-7 pr-3 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-white/80 hover:bg-white/40"
+      onClick={() => {
+        if (isExecutable) onSelect(provider);
+      }}
+      disabled={!isExecutable}
+      title={
+        isExecutable
+          ? `Configure ${provider.label}`
+          : `${provider.label} requires its backend connector before it can be added to an executable workflow.`
+      }
+      className={cn(
+        "glass-option group mx-2 my-1 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-xl border border-white/45 py-2.5 pl-7 pr-3 text-left transition-all duration-300",
+        isExecutable
+          ? "hover:-translate-y-0.5 hover:border-white/80 hover:bg-white/40"
+          : "cursor-not-allowed opacity-60",
+      )}
     >
       <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-white/60 bg-white/35 text-foreground shadow-[inset_0_1px_0_white,0_4px_10px_rgba(15,23,42,.07)] group-hover:border-white/90">
         <ProviderIcon
@@ -88,7 +103,9 @@ function ProviderOption({
         <span className="block truncate text-[11px] font-medium text-foreground">
           {provider.label}
         </span>
-        <span className="mono block truncate text-[9px] text-muted-foreground">{provider.id}</span>
+        <span className="mono flex items-center gap-1.5 truncate text-[9px] text-muted-foreground">
+          {isExecutable ? provider.id : "Connector required"}
+        </span>
       </span>
     </button>
   );
@@ -125,7 +142,7 @@ function CatalogCategory({
             {category.label}
           </span>
           <span className="text-[9px] text-muted-foreground">
-            {category.providers.length} provider{category.providers.length === 1 ? "" : "s"}
+            {category.providers.length} item{category.providers.length === 1 ? "" : "s"}
           </span>
         </span>
       </button>
@@ -215,7 +232,7 @@ export function AddNodePanel({
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-foreground">Add Node</h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            Select a provider to add it to the canvas
+            Select a connected action or explore available integrations
           </p>
         </div>
         <button
@@ -233,7 +250,7 @@ export function AddNodePanel({
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search categories or providers..."
+            placeholder="Search actions or integrations..."
             className="h-8 rounded-xl border-white/55 bg-white/30 pl-8 text-xs text-foreground shadow-[inset_0_1px_0_white] backdrop-blur-md placeholder:text-muted-foreground"
           />
         </div>
@@ -251,7 +268,7 @@ export function AddNodePanel({
           ))
         ) : (
           <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-            No providers match “{query}”.
+            No actions or integrations match “{query}”.
           </p>
         )}
       </ScrollArea>

@@ -177,6 +177,11 @@ export const platformApi = {
       method: "POST",
       body: JSON.stringify({ name, created_by: "platform.user" }),
     }),
+  createWorkflow: (name: string, definition: GoldenPath["workflow_definition"]) =>
+    request<PlatformWorkflowDraft>("/workflows", {
+      method: "POST",
+      body: JSON.stringify({ name, definition, created_by: "platform.user" }),
+    }),
   instantiate: (slug: string, name: string, configuration: Record<string, unknown>) =>
     request<PlatformWorkflow>(`/golden-paths/${encodeURIComponent(slug)}/instantiate`, {
       method: "POST",
