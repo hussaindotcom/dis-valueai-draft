@@ -209,10 +209,10 @@ export const platformApi = {
       method: "PUT",
       body: JSON.stringify({ name, description, definition }),
     }),
-  startRun: (workflowId: string) =>
+  startRun: (workflowId: string, inputs: Record<string, unknown> = {}) =>
     request<PlatformRun>(`/workflows/${encodeURIComponent(workflowId)}/runs`, {
       method: "POST",
-      body: JSON.stringify({ inputs: {}, created_by: "platform.user" }),
+      body: JSON.stringify({ inputs, created_by: "platform.user" }),
     }),
   listRuns: () => request<PlatformRun[]>("/runs"),
   listComponents: () => request<SoftwareComponent[]>("/components"),

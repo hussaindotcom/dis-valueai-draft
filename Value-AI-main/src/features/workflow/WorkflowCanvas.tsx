@@ -43,7 +43,7 @@ import type {
 import { WorkflowHeader } from "./WorkflowHeader";
 import { WorkflowNodeActionsContext } from "./workflow-node-context";
 import { WorkflowNodeCard } from "./WorkflowNodeCard";
-import { workflowService } from "./workflow-service";
+import { configuredCredentialMarker, workflowService } from "./workflow-service";
 import { serializeWorkflow, validateWorkflow } from "./workflow-utils";
 
 const workflowId = "my-workflow";
@@ -399,6 +399,26 @@ function WorkflowWorkspace() {
     return result;
   }, [definition, edges.length, editNode, nodes.length]);
 
+  const markAwsCredentialsConfigured = useCallback(() => {
+    setNodes((current) =>
+      current.map((node) =>
+        node.data.providerId === "aws_rds_credentials"
+          ? {
+              ...node,
+              data: {
+                ...node.data,
+                config: {
+                  ...node.data.config,
+                  aws_access_key_id: configuredCredentialMarker,
+                  aws_secret_access_key: configuredCredentialMarker,
+                },
+              },
+            }
+          : node,
+      ),
+    );
+  }, [setNodes]);
+
   const save = useCallback(async () => {
     const validation = validate();
     if (!validation.valid) return;
@@ -407,6 +427,7 @@ function WorkflowWorkspace() {
         serializeWorkflow(definition()),
         workflowDescription,
       );
+      markAwsCredentialsConfigured();
       toast.success("Workflow saved", {
         description:
           result.mode === "api"
@@ -418,7 +439,7 @@ function WorkflowWorkspace() {
         description: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  }, [definition, validate, workflowDescription]);
+  }, [definition, markAwsCredentialsConfigured, validate, workflowDescription]);
 
   const exportWorkflow = useCallback(() => {
     const payload = serializeWorkflow(definition());
@@ -534,6 +555,7 @@ function WorkflowWorkspace() {
       setWorkflowDescription(description);
       workflowService.rememberName(title);
       workflowService.rememberDescription(description);
+      markAwsCredentialsConfigured();
       setPublishDialogOpen(false);
       toast.success(`${payload.workflow.name} v${payload.workflow.version} published`, {
         description:
@@ -548,7 +570,7 @@ function WorkflowWorkspace() {
     } finally {
       setPublishing(false);
     }
-  }, [definition, publishDescription, publishTitle]);
+  }, [definition, markAwsCredentialsConfigured, publishDescription, publishTitle]);
 
   const rename = useCallback((nextName: string) => {
     const trimmedName = nextName.trim();

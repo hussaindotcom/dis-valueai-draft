@@ -13,6 +13,7 @@ export type ParameterType =
   | "textarea"
   | "credential-reference"
   | "secret-reference"
+  | "secret"
   | "branch"
   | "repository"
   | "environment"

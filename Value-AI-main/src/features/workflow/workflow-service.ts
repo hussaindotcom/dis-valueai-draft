@@ -8,6 +8,27 @@ export const workflowsChangedEvent = "value-ai-workflows-changed";
 const backendWorkflowIdKey = "orchestra.workflow.backend-id.my-workflow";
 const workflowNameKey = "orchestra.workflow.name.my-workflow";
 const workflowDescriptionKey = "orchestra.workflow.description.my-workflow";
+export const configuredCredentialMarker = "[configured]";
+
+function securePayloadForBrowser(payload: WorkflowPayload): WorkflowPayload {
+  return {
+    workflow: {
+      ...payload.workflow,
+      nodes: payload.workflow.nodes.map((node) =>
+        node.providerId === "aws_rds_credentials"
+          ? {
+              ...node,
+              config: {
+                ...node.config,
+                aws_access_key_id: configuredCredentialMarker,
+                aws_secret_access_key: configuredCredentialMarker,
+              },
+            }
+          : node,
+      ),
+    },
+  };
+}
 
 function readSavedWorkflows(): SavedWorkflow[] {
   if (typeof window === "undefined") return [];
@@ -21,10 +42,11 @@ function readSavedWorkflows(): SavedWorkflow[] {
 }
 
 function writeSavedWorkflow(payload: WorkflowPayload, status: SavedWorkflow["status"]) {
-  const saved: SavedWorkflow = { ...payload, status, savedAt: new Date().toISOString() };
+  const securedPayload = securePayloadForBrowser(payload);
+  const saved: SavedWorkflow = { ...securedPayload, status, savedAt: new Date().toISOString() };
   const workflows = readSavedWorkflows().filter((item) => item.workflow.id !== payload.workflow.id);
   localStorage.setItem(savedWorkflowsKey, JSON.stringify([saved, ...workflows]));
-  localStorage.setItem(legacyStorageKey, JSON.stringify(payload));
+  localStorage.setItem(legacyStorageKey, JSON.stringify(securedPayload));
   window.dispatchEvent(new Event(workflowsChangedEvent));
 }
 

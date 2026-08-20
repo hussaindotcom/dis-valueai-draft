@@ -379,8 +379,8 @@ const awsRdsCredentials = executableProvider({
   action: "configure_aws_rds",
   includeNodeName: false,
   parameters: [
-    field("aws_access_key_id", "aws_access_key_id", "secret-reference", "KeyRound", true),
-    field("aws_secret_access_key", "aws_secret_access_key", "secret-reference", "KeyRound", true),
+    field("aws_access_key_id", "aws_access_key_id", "secret", "KeyRound", true),
+    field("aws_secret_access_key", "aws_secret_access_key", "secret", "KeyRound", true),
   ],
   keywords: ["aws", "rds", "credentials"],
 });

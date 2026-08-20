@@ -109,7 +109,7 @@ function ParameterFieldRenderer({
             <Input
               id={`parameter-${parameter.id}`}
               type={
-                parameter.type === "secret-reference"
+                parameter.type === "secret-reference" || parameter.type === "secret"
                   ? "password"
                   : parameter.type === "number"
                     ? "number"
@@ -125,7 +125,11 @@ function ParameterFieldRenderer({
               }
               onBlur={field.onBlur}
               placeholder={parameter.placeholder}
-              autoComplete={parameter.type.includes("reference") ? "off" : undefined}
+              autoComplete={
+                parameter.type.includes("reference") || parameter.type === "secret"
+                  ? "off"
+                  : undefined
+              }
               className={cn(
                 "h-9 rounded-xl border-white/60 bg-white/25 text-xs shadow-[inset_0_1px_0_white] backdrop-blur-md",
                 fieldState.error && "border-destructive",

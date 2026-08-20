@@ -73,7 +73,7 @@ export function sanitizeConfiguration(
   );
   return Object.entries(values).reduce<WorkflowNodeConfiguration>((sanitized, [key, value]) => {
     const parameter = allowedParameters.get(key);
-    if (!parameter || rawSecretKey.test(key)) return sanitized;
+    if (!parameter || (rawSecretKey.test(key) && parameter.type !== "secret")) return sanitized;
     sanitized[key] =
       parameter.type === "key-value" && typeof value === "string" ? textToKeyValue(value) : value;
     return sanitized;

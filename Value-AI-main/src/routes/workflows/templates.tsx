@@ -43,6 +43,20 @@ function interpolate(value: string, configuration: Record<string, string | boole
   );
 }
 
+type AwsRdsRunConfiguration = {
+  region: string;
+  environment: string;
+  instance_class: string;
+  storage_gb: number;
+};
+
+const defaultAwsRdsRunConfiguration: AwsRdsRunConfiguration = {
+  region: "us-east-1",
+  environment: "staging",
+  instance_class: "db.t3.micro",
+  storage_gb: 20,
+};
+
 function DeploymentPreview({
   path,
   configuration,
@@ -92,6 +106,10 @@ function TemplatesPage() {
   const [paths, setPaths] = useState<GoldenPath[]>([]);
   const [customWorkflows, setCustomWorkflows] = useState<PlatformWorkflowDraft[]>([]);
   const [selected, setSelected] = useState<GoldenPath | null>(null);
+  const [selectedCustom, setSelectedCustom] = useState<PlatformWorkflowDraft | null>(null);
+  const [customConfiguration, setCustomConfiguration] = useState<AwsRdsRunConfiguration>(
+    defaultAwsRdsRunConfiguration,
+  );
   const [configuration, setConfiguration] = useState<Record<string, string | boolean>>({});
   const [workflowName, setWorkflowName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -170,11 +188,23 @@ function TemplatesPage() {
     }
   };
 
-  const startCustomWorkflow = async (draft: PlatformWorkflowDraft) => {
+  const openCustomWorkflow = (draft: PlatformWorkflowDraft) => {
+    if (draft.definition.nodes.some((node) => node.action === "configure_aws_rds")) {
+      setSelectedCustom(draft);
+      setCustomConfiguration(defaultAwsRdsRunConfiguration);
+      return;
+    }
+    void startCustomWorkflow(draft, {});
+  };
+
+  const startCustomWorkflow = async (
+    draft: PlatformWorkflowDraft,
+    inputs: Record<string, unknown>,
+  ) => {
     setUsingWorkflowId(draft.workflow.id);
     try {
       await platformApi.publish(draft.workflow.id);
-      const run = await platformApi.startRun(draft.workflow.id);
+      const run = await platformApi.startRun(draft.workflow.id, inputs);
       toast.success("Workflow run started", {
         description: `${draft.workflow.name} is now visible in live run history.`,
       });
@@ -185,6 +215,12 @@ function TemplatesPage() {
       });
       setUsingWorkflowId(null);
     }
+  };
+
+  const submitCustomWorkflow = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selectedCustom) return;
+    await startCustomWorkflow(selectedCustom, customConfiguration);
   };
 
   return (
@@ -297,7 +333,7 @@ function TemplatesPage() {
                       size="sm"
                       className="gap-1.5"
                       disabled={usingWorkflowId === workflow.id}
-                      onClick={() => void startCustomWorkflow(draft)}
+                      onClick={() => openCustomWorkflow(draft)}
                     >
                       <Play className="size-3.5" />
                       {usingWorkflowId === workflow.id ? "Starting…" : "Use path"}
@@ -435,6 +471,110 @@ function TemplatesPage() {
                 </Button>
               </form>
             )}
+          </div>
+        </div>
+      ) : null}
+
+      {selectedCustom ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/35 p-4 backdrop-blur-sm">
+          <div className="panel w-full max-w-xl p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <Pill variant="info">AWS RDS</Pill>
+                <h2 className="mt-2 text-lg font-semibold">Run {selectedCustom.workflow.name}</h2>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Configure the managed database request that Orchestra will send to the Score
+                  integration.
+                </p>
+              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Close"
+                disabled={usingWorkflowId === selectedCustom.workflow.id}
+                onClick={() => setSelectedCustom(null)}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+
+            <form className="mt-5 space-y-4" onSubmit={(event) => void submitCustomWorkflow(event)}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-xs font-medium">
+                  Region
+                  <Input
+                    className="mt-1.5"
+                    required
+                    value={customConfiguration.region}
+                    onChange={(event) =>
+                      setCustomConfiguration((current) => ({
+                        ...current,
+                        region: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="block text-xs font-medium">
+                  Environment
+                  <Input
+                    className="mt-1.5"
+                    required
+                    value={customConfiguration.environment}
+                    onChange={(event) =>
+                      setCustomConfiguration((current) => ({
+                        ...current,
+                        environment: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="block text-xs font-medium">
+                  Instance class
+                  <Input
+                    className="mt-1.5"
+                    required
+                    value={customConfiguration.instance_class}
+                    onChange={(event) =>
+                      setCustomConfiguration((current) => ({
+                        ...current,
+                        instance_class: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="block text-xs font-medium">
+                  Storage (GB)
+                  <Input
+                    className="mt-1.5"
+                    type="number"
+                    min={1}
+                    required
+                    value={customConfiguration.storage_gb}
+                    onChange={(event) =>
+                      setCustomConfiguration((current) => ({
+                        ...current,
+                        storage_gb: Number(event.target.value),
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <div className="rounded-xl border border-info/25 bg-info/5 p-3 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">Request preview:</span> checkout-api
+                using nginx:latest with a managed RDS database in {customConfiguration.region}.
+              </div>
+
+              <Button
+                className="w-full gap-1.5"
+                disabled={usingWorkflowId === selectedCustom.workflow.id}
+              >
+                <Play className="size-3.5" />
+                {usingWorkflowId === selectedCustom.workflow.id
+                  ? "Starting workflow..."
+                  : "Confirm and start workflow"}
+              </Button>
+            </form>
           </div>
         </div>
       ) : null}
