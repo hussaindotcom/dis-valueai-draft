@@ -29,9 +29,8 @@ function providerMatches(provider: ProviderNodeDefinition, query: string) {
 }
 
 function filterCategory(category: OrchestratorCategoryDefinition, query: string) {
-  const availableProviders = category.providers.filter((provider) => provider.runtime);
-  if (!availableProviders.length) return null;
-  if (!query) return { ...category, providers: availableProviders };
+  if (!category.providers.length) return null;
+  if (!query) return category;
   const categoryMatches = [
     category.label,
     category.id,
@@ -43,8 +42,8 @@ function filterCategory(category: OrchestratorCategoryDefinition, query: string)
     .toLowerCase()
     .includes(query);
   const providers = categoryMatches
-    ? availableProviders
-    : availableProviders.filter((provider) => providerMatches(provider, query));
+    ? category.providers
+    : category.providers.filter((provider) => providerMatches(provider, query));
   return providers.length ? { ...category, providers } : null;
 }
 
@@ -70,11 +69,26 @@ function ProviderOption({
   provider: ProviderNodeDefinition;
   onSelect: (provider: ProviderNodeDefinition) => void;
 }) {
+  const isExecutable = Boolean(provider.runtime);
+
   return (
     <button
       type="button"
-      onClick={() => onSelect(provider)}
-      className="glass-option group mx-2 my-1 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-xl border border-white/45 py-2.5 pl-7 pr-3 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-white/80 hover:bg-white/40"
+      onClick={() => {
+        if (isExecutable) onSelect(provider);
+      }}
+      disabled={!isExecutable}
+      title={
+        isExecutable
+          ? `Configure ${provider.label}`
+          : `${provider.label} requires its backend connector before it can be added to an executable workflow.`
+      }
+      className={cn(
+        "glass-option group mx-2 my-1 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-xl border border-white/45 py-2.5 pl-7 pr-3 text-left transition-all duration-300",
+        isExecutable
+          ? "hover:-translate-y-0.5 hover:border-white/80 hover:bg-white/40"
+          : "cursor-not-allowed opacity-60",
+      )}
     >
       <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-white/60 bg-white/35 text-foreground shadow-[inset_0_1px_0_white,0_4px_10px_rgba(15,23,42,.07)] group-hover:border-white/90">
         <ProviderIcon
@@ -90,7 +104,7 @@ function ProviderOption({
           {provider.label}
         </span>
         <span className="mono flex items-center gap-1.5 truncate text-[9px] text-muted-foreground">
-          {provider.id}
+          {isExecutable ? provider.id : "Connector required"}
         </span>
       </span>
     </button>
@@ -218,7 +232,7 @@ export function AddNodePanel({
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-foreground">Add Node</h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            Select an executable action or integration
+            Select a connected action or explore available integrations
           </p>
         </div>
         <button
