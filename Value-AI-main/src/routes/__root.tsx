@@ -10,6 +10,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { OrchestraLogo } from "../components/orchestra/OrchestraLogo";
 import { Toaster } from "../components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -17,6 +18,9 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
+        <div className="mx-auto mb-5 grid size-16 place-items-center rounded-2xl border border-white/65 bg-white/35 shadow-[inset_0_1px_0_white,0_12px_35px_rgba(91,0,135,.12)] backdrop-blur-xl">
+          <OrchestraLogo markOnly className="size-12" />
+        </div>
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -45,6 +49,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
+        <div className="mx-auto mb-5 grid size-16 place-items-center rounded-2xl border border-white/65 bg-white/35 shadow-[inset_0_1px_0_white,0_12px_35px_rgba(91,0,135,.12)] backdrop-blur-xl">
+          <OrchestraLogo markOnly className="size-12" />
+        </div>
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           This page didn't load
         </h1>
@@ -78,6 +85,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "theme-color", content: "#800084" },
       { title: "Orchestra — Internal Developer Platform" },
       {
         name: "description",
@@ -106,8 +114,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       {
         rel: "icon",
-        href: "/orchestra-logo.svg",
+        href: "/brand/orchestra-mark-color.svg",
         type: "image/svg+xml",
+      },
+      {
+        rel: "apple-touch-icon",
+        href: "/brand/orchestra-mark-color.svg",
       },
     ],
   }),

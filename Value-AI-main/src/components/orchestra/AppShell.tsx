@@ -22,7 +22,8 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { organization } from "@/lib/orchestra-data";
+import { currentUser, organization } from "@/lib/orchestra-data";
+import { OrchestraLogo } from "./OrchestraLogo";
 
 const nav: {
   section: string;
@@ -149,12 +150,10 @@ export function AppShell({
         >
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex h-[4.4rem] shrink-0 items-center justify-between gap-2 px-4">
-              <img
-                src="/orchestra-logo.svg"
-                alt="Orchestra"
+              <OrchestraLogo
                 className={cn(
-                  "h-10 object-contain object-left brightness-0 transition-[width] duration-500",
-                  sidebarCollapsed ? "w-24" : "w-28",
+                  "h-9 max-w-[8.75rem] transition-[width] duration-500",
+                  sidebarCollapsed ? "w-[7.25rem]" : "w-[8.75rem]",
                 )}
               />
               <button
@@ -257,14 +256,25 @@ export function AppShell({
             </div>
             <div className="flex items-center gap-2">
               {actions}
-              <div className="grid size-8 place-items-center rounded-full bg-surface-raised mono text-xs font-semibold">
-                AM
+              <div
+                title={`${currentUser.name} · ${currentUser.role}`}
+                className="grid size-8 place-items-center rounded-full bg-surface-raised mono text-xs font-semibold"
+              >
+                {currentUser.initials}
               </div>
             </div>
           </header>
         )}
 
-        <div className="mx-3 mt-3 flex items-center gap-3 rounded-2xl border border-sidebar-border bg-sidebar px-4 py-2 text-sidebar-foreground lg:hidden">
+        <div className="mx-3 mt-3 flex items-center gap-3 rounded-2xl border border-sidebar-border bg-sidebar px-3 py-2 text-sidebar-foreground lg:hidden">
+          <Link
+            to="/"
+            aria-label="Orchestra home"
+            className="grid size-8 shrink-0 place-items-center rounded-xl border border-white/60 bg-white/35 shadow-sm"
+          >
+            <OrchestraLogo markOnly className="size-6" />
+          </Link>
+          <span className="h-6 w-px shrink-0 bg-sidebar-border" aria-hidden="true" />
           <ScrollArea className="w-full">
             <div className="flex gap-2 pb-1">
               {nav

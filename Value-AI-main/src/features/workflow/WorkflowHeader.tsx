@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { currentUser } from "@/lib/orchestra-data";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -187,8 +188,11 @@ export function WorkflowHeader({
         >
           <Play className="size-3.5" /> Run
         </Button>
-        <div className="grid size-8 place-items-center rounded-full border border-border bg-surface-raised mono text-[10px] font-semibold text-foreground">
-          AM
+        <div
+          title={`${currentUser.name} · ${currentUser.role}`}
+          className="grid size-8 place-items-center rounded-full border border-border bg-surface-raised mono text-[10px] font-semibold text-foreground"
+        >
+          {currentUser.initials}
         </div>
       </div>
     </header>
