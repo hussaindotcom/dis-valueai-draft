@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ChevronUp,
   CircuitBoard,
+  FolderKanban,
   GitBranch,
   LayoutDashboard,
   Library,
@@ -42,6 +43,7 @@ const nav: {
     section: "Orchestrate",
     items: [
       { label: "Workflow canvas", to: "/workflows", icon: CircuitBoard },
+      { label: "My Workflows", to: "/workflows/my-workflows", icon: FolderKanban },
       { label: "Golden paths", to: "/workflows/templates", icon: Workflow },
       { label: "Runs", to: "/workflows/runs", icon: ScrollText },
       { label: "Approvals", to: "/approvals", icon: ShieldCheck },
@@ -101,7 +103,7 @@ export function AppShell({
     if (to === "/") return pathname === "/";
     if (to === "/workflows/templates" && pathname.startsWith("/workflows/golden-paths/"))
       return true;
-    if (to === "/workflows" && pathname.startsWith("/workflows/custom/")) return true;
+    if (to === "/workflows/my-workflows" && pathname.startsWith("/workflows/custom/")) return true;
     return pathname === to;
   };
 

@@ -582,7 +582,7 @@ function GoldenPathWorkspace({
         definition,
       );
       setWorkflow(saved.workflow);
-      toast.success("Workflow draft saved", { description: "Changes are persisted by Orchestra." });
+      toast.success("Workflow saved", { description: "Changes are visible in My Workflows." });
     } catch (saveError) {
       toast.error("Unable to save workflow", {
         description: saveError instanceof Error ? saveError.message : "Unknown error",
@@ -599,7 +599,7 @@ function GoldenPathWorkspace({
       await platformApi.updateWorkflowDraft(workflow.id, workflowName, summary, definition);
       await platformApi.publish(workflow.id);
       toast.success("Custom workflow published", {
-        description: "It is now versioned independently from the golden path.",
+        description: "It is now available as a reusable Golden Path.",
       });
     } catch (publishError) {
       toast.error("Unable to publish workflow", {

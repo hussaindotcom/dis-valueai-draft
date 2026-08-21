@@ -433,8 +433,8 @@ function WorkflowWorkspace() {
       toast.success("Workflow saved", {
         description:
           result.mode === "api"
-            ? "Saved to the workflow API and added to Templates."
-            : "Saved locally and added to Templates by workflow plane.",
+            ? "Saved to My Workflows. It remains editable until you publish it."
+            : "Saved locally to My Workflows.",
       });
     } catch (error) {
       toast.error("Unable to save workflow", {
@@ -562,8 +562,8 @@ function WorkflowWorkspace() {
       toast.success(`${payload.workflow.name} v${payload.workflow.version} published`, {
         description:
           result.mode === "api"
-            ? "Published through the workflow API."
-            : "Published locally and added to Templates.",
+            ? "Published as a reusable Golden Path."
+            : "Published locally as a reusable Golden Path.",
       });
     } catch (error) {
       toast.error("Unable to publish workflow", {
@@ -794,8 +794,8 @@ function WorkflowWorkspace() {
             <DialogHeader>
               <DialogTitle>Publish workflow</DialogTitle>
               <DialogDescription>
-                Give this reusable workflow a clear title and description. Both are shown in Your
-                workflows after publishing.
+                Give this reusable Golden Path a clear title and description. Your saved workflow
+                remains available in My Workflows.
               </DialogDescription>
             </DialogHeader>
             <div className="mt-5 space-y-4">

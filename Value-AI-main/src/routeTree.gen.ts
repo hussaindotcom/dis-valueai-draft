@@ -21,6 +21,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ApplicationsIndexRouteImport } from './routes/applications/index'
 import { Route as ApplicationsAppIdRouteImport } from './routes/applications/$appId'
 import { Route as WorkflowsIndexRouteImport } from './routes/workflows/index'
+import { Route as WorkflowsMyWorkflowsRouteImport } from './routes/workflows/my-workflows'
 import { Route as WorkflowsRunsRouteImport } from './routes/workflows/runs'
 import { Route as WorkflowsTemplatesRouteImport } from './routes/workflows/templates'
 import { Route as WorkflowsCustomWorkflowIdRouteImport } from './routes/workflows/custom/$workflowId'
@@ -86,6 +87,11 @@ const WorkflowsIndexRoute = WorkflowsIndexRouteImport.update({
   path: '/workflows/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkflowsMyWorkflowsRoute = WorkflowsMyWorkflowsRouteImport.update({
+  id: '/workflows/my-workflows',
+  path: '/workflows/my-workflows',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkflowsRunsRoute = WorkflowsRunsRouteImport.update({
   id: '/workflows/runs',
   path: '/workflows/runs',
@@ -120,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/applications/$appId': typeof ApplicationsAppIdRoute
+  '/workflows/my-workflows': typeof WorkflowsMyWorkflowsRoute
   '/workflows/runs': typeof WorkflowsRunsRoute
   '/workflows/templates': typeof WorkflowsTemplatesRoute
   '/applications/': typeof ApplicationsIndexRoute
@@ -138,6 +145,7 @@ export interface FileRoutesByTo {
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/applications/$appId': typeof ApplicationsAppIdRoute
+  '/workflows/my-workflows': typeof WorkflowsMyWorkflowsRoute
   '/workflows/runs': typeof WorkflowsRunsRoute
   '/workflows/templates': typeof WorkflowsTemplatesRoute
   '/applications': typeof ApplicationsIndexRoute
@@ -157,6 +165,7 @@ export interface FileRoutesById {
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/applications/$appId': typeof ApplicationsAppIdRoute
+  '/workflows/my-workflows': typeof WorkflowsMyWorkflowsRoute
   '/workflows/runs': typeof WorkflowsRunsRoute
   '/workflows/templates': typeof WorkflowsTemplatesRoute
   '/applications/': typeof ApplicationsIndexRoute
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/security'
     | '/settings'
     | '/applications/$appId'
+    | '/workflows/my-workflows'
     | '/workflows/runs'
     | '/workflows/templates'
     | '/applications/'
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
     | '/security'
     | '/settings'
     | '/applications/$appId'
+    | '/workflows/my-workflows'
     | '/workflows/runs'
     | '/workflows/templates'
     | '/applications'
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/security'
     | '/settings'
     | '/applications/$appId'
+    | '/workflows/my-workflows'
     | '/workflows/runs'
     | '/workflows/templates'
     | '/applications/'
@@ -232,6 +244,7 @@ export interface RootRouteChildren {
   SecurityRoute: typeof SecurityRoute
   SettingsRoute: typeof SettingsRoute
   ApplicationsAppIdRoute: typeof ApplicationsAppIdRoute
+  WorkflowsMyWorkflowsRoute: typeof WorkflowsMyWorkflowsRoute
   WorkflowsRunsRoute: typeof WorkflowsRunsRoute
   WorkflowsTemplatesRoute: typeof WorkflowsTemplatesRoute
   ApplicationsIndexRoute: typeof ApplicationsIndexRoute
@@ -326,6 +339,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkflowsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workflows/my-workflows': {
+      id: '/workflows/my-workflows'
+      path: '/workflows/my-workflows'
+      fullPath: '/workflows/my-workflows'
+      preLoaderRoute: typeof WorkflowsMyWorkflowsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workflows/runs': {
       id: '/workflows/runs'
       path: '/workflows/runs'
@@ -368,6 +388,7 @@ const rootRouteChildren: RootRouteChildren = {
   SecurityRoute: SecurityRoute,
   SettingsRoute: SettingsRoute,
   ApplicationsAppIdRoute: ApplicationsAppIdRoute,
+  WorkflowsMyWorkflowsRoute: WorkflowsMyWorkflowsRoute,
   WorkflowsRunsRoute: WorkflowsRunsRoute,
   WorkflowsTemplatesRoute: WorkflowsTemplatesRoute,
   ApplicationsIndexRoute: ApplicationsIndexRoute,
