@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { ConnectionNode, IdpField } from "@/lib/idp-connections";
+import { testIdpConnection, saveIdpIntegration } from "@/lib/idp-api";
 
 type IdpConnectionSheetProps = {
   open: boolean;
@@ -18,34 +19,6 @@ type IdpConnectionSheetProps = {
   root: ConnectionNode;
   onSaved?: (detail?: string) => void;
 };
-
-// --- Wire these up to your real backend, same pattern as the rest of the
-// Integration Hub. No fabricated success or data is returned here.
-async function testIdpConnection(
-  entryId: string,
-  path: string[],
-  values: Record<string, string>,
-): Promise<boolean> {
-  // TODO: replace with a real API call, e.g.
-  // const res = await fetch(`/api/idp/${entryId}/test`, { method: "POST", body: JSON.stringify({ path, values }) });
-  // return res.ok;
-  void entryId;
-  void path;
-  void values;
-  return true;
-}
-
-async function saveIdpConnection(
-  entryId: string,
-  payload: { path: string[]; values: Record<string, string>; fileName?: string },
-): Promise<boolean> {
-  // TODO: replace with a real API call that persists this connection and
-  // uploads the Kubeconfig file (if any), e.g. via FormData.
-  void entryId;
-  void payload;
-  return true;
-}
-// --- end wiring points ---
 
 function SecretInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [visible, setVisible] = useState(false);
@@ -114,9 +87,18 @@ export function IdpConnectionSheet({
   const [connectionState, setConnectionState] = useState<"idle" | "testing" | "connected" | "error">(
     "idle",
   );
+  const [connectionMessage, setConnectionMessage] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
 
   const { levels, leaf } = resolveLevels(root, path);
+
+  const requiredFieldsFilled = leaf
+    ? leaf.fields.every((field) => {
+        if (field.optional) return true;
+        if (field.kind === "file") return Boolean(file);
+        return Boolean(values[field.key]?.trim());
+      })
+    : false;
 
   function choose(levelIndex: number, optionId: string) {
     const level = levels[levelIndex];
@@ -126,28 +108,37 @@ export function IdpConnectionSheet({
     setValues({});
     setFile(null);
     setConnectionState("idle");
+    setConnectionMessage(undefined);
   }
 
   function setValue(key: string, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }));
+    // Field values changed since the last successful test, so require a
+    // fresh test before Save is allowed again.
+    if (connectionState !== "idle") {
+      setConnectionState("idle");
+      setConnectionMessage(undefined);
+    }
   }
 
   async function handleTest() {
     setConnectionState("testing");
-    const ok = await testIdpConnection(entryId, path, values);
-    setConnectionState(ok ? "connected" : "error");
+    setConnectionMessage(undefined);
+    const result = await testIdpConnection(entryId, path, values, file);
+    setConnectionMessage(result.message);
+    setConnectionState(result.success ? "connected" : "error");
   }
 
   async function handleSave() {
     setSaving(true);
-    const ok = await saveIdpConnection(entryId, { path, values, fileName: file?.name });
+    const result = await saveIdpIntegration(entryId, path, values, file);
     setSaving(false);
-    if (ok) {
-      toast.success(`${title} connection saved`);
+    if (result.success) {
+      toast.success(result.message ?? `${title} connection saved`);
       onSaved?.(leaf?.label);
       onOpenChange(false);
     } else {
-      toast.error(`Couldn't save the ${title} connection`);
+      toast.error(result.message ?? `Couldn't save the ${title} connection`);
     }
   }
 
@@ -162,7 +153,13 @@ export function IdpConnectionSheet({
             id={`file-${field.key}`}
             accept={field.accept}
             className="hidden"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              if (connectionState !== "idle") {
+                setConnectionState("idle");
+                setConnectionMessage(undefined);
+              }
+            }}
           />
           <label
             htmlFor={`file-${field.key}`}
@@ -239,10 +236,14 @@ export function IdpConnectionSheet({
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold">Test connection</h3>
                   {connectionState === "connected" && (
-                    <span className="text-xs font-medium text-success">Connected</span>
+                    <span className="text-xs font-medium text-success">
+                      {connectionMessage ?? "Connected"}
+                    </span>
                   )}
                   {connectionState === "error" && (
-                    <span className="text-xs font-medium text-destructive">Connection failed</span>
+                    <span className="text-xs font-medium text-destructive">
+                      {connectionMessage ?? "Connection failed"}
+                    </span>
                   )}
                 </div>
                 <Button
@@ -250,7 +251,7 @@ export function IdpConnectionSheet({
                   variant="outline"
                   className="mt-2 w-full"
                   onClick={handleTest}
-                  disabled={connectionState === "testing"}
+                  disabled={connectionState === "testing" || !requiredFieldsFilled}
                 >
                   {connectionState === "testing" ? (
                     <>
@@ -260,6 +261,11 @@ export function IdpConnectionSheet({
                     "Test connection"
                   )}
                 </Button>
+                {!requiredFieldsFilled && (
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    Fill in all required fields above to test the connection.
+                  </p>
+                )}
               </section>
             </>
           )}
