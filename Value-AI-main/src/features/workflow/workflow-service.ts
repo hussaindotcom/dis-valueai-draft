@@ -74,6 +74,12 @@ export const workflowService = {
   rememberDescription(description: string) {
     localStorage.setItem(workflowDescriptionKey, description);
   },
+  startNew() {
+    removeSavedWorkflow("my-workflow");
+    localStorage.removeItem(backendWorkflowIdKey);
+    localStorage.removeItem(workflowNameKey);
+    localStorage.removeItem(workflowDescriptionKey);
+  },
   async save(payload: WorkflowPayload, description = this.rememberedDescription() ?? "") {
     const definition = toPlatformDefinition(payload);
     let workflowId = localStorage.getItem(backendWorkflowIdKey);

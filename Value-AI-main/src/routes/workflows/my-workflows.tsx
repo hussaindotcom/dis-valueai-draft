@@ -6,6 +6,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Send,
   Trash2,
   UserRound,
 } from "lucide-react";
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/workflows/my-workflows")({
 });
 
 type StatusFilter = "all" | "draft" | "published";
+type OwnedWorkflow = PlatformWorkflowDraft & { latestVersion: number };
 
 function workflowDescription(draft: PlatformWorkflowDraft) {
   return String(
@@ -50,13 +52,14 @@ function workflowDescription(draft: PlatformWorkflowDraft) {
 }
 
 function MyWorkflowsPage() {
-  const [workflows, setWorkflows] = useState<PlatformWorkflowDraft[]>([]);
+  const [workflows, setWorkflows] = useState<OwnedWorkflow[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [workflowToDelete, setWorkflowToDelete] = useState<PlatformWorkflowDraft | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
 
   const loadWorkflows = useCallback(async () => {
     setLoading(true);
@@ -68,8 +71,12 @@ function MyWorkflowsPage() {
       );
       const drafts = await Promise.all(
         owned.map(async (workflow) => {
+          const versions = await platformApi.listWorkflowVersions(workflow.id);
           try {
-            return await platformApi.getWorkflowDraft(workflow.id);
+            return {
+              ...(await platformApi.getWorkflowDraft(workflow.id)),
+              latestVersion: versions[0]?.version ?? 0,
+            } satisfies OwnedWorkflow;
           } catch {
             return {
               workflow,
@@ -79,7 +86,8 @@ function MyWorkflowsPage() {
                 ),
                 nodes: [],
               },
-            } satisfies PlatformWorkflowDraft;
+              latestVersion: versions[0]?.version ?? 0,
+            } satisfies OwnedWorkflow;
           }
         }),
       );
@@ -127,6 +135,23 @@ function MyWorkflowsPage() {
       });
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const publishWorkflow = async (draft: OwnedWorkflow) => {
+    setPublishingId(draft.workflow.id);
+    try {
+      const version = await platformApi.publish(draft.workflow.id);
+      toast.success(`${draft.workflow.name} v${version.version} published`, {
+        description: "The workflow is now reusable from Golden Paths.",
+      });
+      await loadWorkflows();
+    } catch (publishError) {
+      toast.error("Unable to publish workflow", {
+        description: publishError instanceof Error ? publishError.message : "Unknown error",
+      });
+    } finally {
+      setPublishingId(null);
     }
   };
 
@@ -248,13 +273,29 @@ function MyWorkflowsPage() {
                   <dt>Workflow steps</dt>
                   <dd>{draft.definition.nodes.length}</dd>
                 </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt>Latest published version</dt>
+                  <dd>{draft.latestVersion ? `v${draft.latestVersion}` : "Not published"}</dd>
+                </div>
               </dl>
 
-              <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
+              <div className="mt-4 grid grid-cols-[1fr_1fr_auto] gap-2">
                 <Button asChild size="sm" className="gap-1.5">
                   <Link to="/workflows/custom/$workflowId" params={{ workflowId: workflow.id }}>
                     <FilePenLine className="size-3.5" /> Open editor
                   </Link>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5"
+                  disabled={publishingId === workflow.id}
+                  onClick={() => void publishWorkflow(draft)}
+                >
+                  <Send className="size-3.5" />
+                  {publishingId === workflow.id
+                    ? "Publishing..."
+                    : `Publish v${draft.latestVersion + 1}`}
                 </Button>
                 <Button
                   size="icon"

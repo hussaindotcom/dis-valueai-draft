@@ -6,6 +6,7 @@ export type PlatformWorkflowDefinition = {
   summary: string;
   nodes: Array<{
     key: string;
+    provider_id?: string;
     label: string;
     executor: "demo" | "agent" | "approval" | "catalog";
     depends_on: string[];
@@ -234,6 +235,7 @@ export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflow
       );
       return {
         key: node.id,
+        provider_id: node.providerId,
         label: node.label,
         executor: provider.runtime.executor,
         depends_on: incoming.get(node.id) ?? [],

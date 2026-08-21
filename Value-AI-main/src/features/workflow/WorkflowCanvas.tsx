@@ -29,7 +29,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AddNodePanel } from "./AddNodePanel";
-import { createConfiguredNodeData, findProvider } from "./catalog";
+import { createConfiguredNodeData, findProvider, findProviderForRuntime } from "./catalog";
+import { platformApi } from "@/lib/platform-api";
 import { defaultConfiguration } from "./parameter-utils";
 import { ProviderConfigurationPanel } from "./ProviderConfigurationPanel";
 import type {
@@ -44,9 +45,9 @@ import { WorkflowHeader } from "./WorkflowHeader";
 import { WorkflowNodeActionsContext } from "./workflow-node-context";
 import { WorkflowNodeCard } from "./WorkflowNodeCard";
 import { configuredCredentialMarker, workflowService } from "./workflow-service";
-import { serializeWorkflow, validateWorkflow } from "./workflow-utils";
+import { serializeWorkflow, toPlatformDefinition, validateWorkflow } from "./workflow-utils";
 
-const workflowId = "my-workflow";
+const newWorkflowId = "my-workflow";
 const nodeTypes = { configuredWorkflowNode: WorkflowNodeCard };
 const horizontalSpacing = 360;
 
@@ -105,7 +106,7 @@ function edgeDefinition(source: string, target: string): WorkflowEdge {
   };
 }
 
-function WorkflowWorkspace() {
+function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: string }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<WorkflowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<WorkflowEdge>([]);
   const [workflowName, setWorkflowName] = useState(
@@ -119,8 +120,9 @@ function WorkflowWorkspace() {
   const [publishDescription, setPublishDescription] = useState("");
   const [publishing, setPublishing] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [newWorkflowDialogOpen, setNewWorkflowDialogOpen] = useState(false);
   const [deletingWorkflow, setDeletingWorkflow] = useState(false);
-  const [version] = useState("1.0.0");
+  const [version, setVersion] = useState("1.0.0");
   const [panelOpen, setPanelOpen] = useState(true);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [draftConfiguration, setDraftConfiguration] = useState<DraftConfiguration | null>(null);
@@ -135,7 +137,62 @@ function WorkflowWorkspace() {
   const { screenToFlowPosition } = useReactFlow<WorkflowNode, WorkflowEdge>();
 
   useEffect(() => {
-    const saved = workflowService.listSaved().find((item) => item.workflow.id === workflowId);
+    if (persistedWorkflowId) {
+      let active = true;
+      void Promise.all([
+        platformApi.getWorkflowDraft(persistedWorkflowId),
+        platformApi.listWorkflowVersions(persistedWorkflowId),
+      ])
+        .then(([draft, versions]) => {
+          if (!active) return;
+          const restoredNodes = draft.definition.nodes.flatMap((node, index) => {
+            const provider = findProviderForRuntime(node);
+            if (!provider) return [];
+            const rawParameters = (node.parameters ?? {}) as WorkflowNodeConfiguration;
+            const config = {
+              ...rawParameters,
+              ...(provider.parameters.some((parameter) => parameter.id === "nodeName")
+                ? { nodeName: node.label }
+                : {}),
+            };
+            return [
+              {
+                id: node.key,
+                type: "configuredWorkflowNode" as const,
+                position: node.position ?? { x: 120 + index * horizontalSpacing, y: 240 },
+                data: createConfiguredNodeData(provider, config),
+              },
+            ];
+          });
+          const restoredEdges = draft.definition.nodes.flatMap((node) =>
+            node.depends_on.map((source, index) => ({
+              id: `edge-${source}-to-${node.key}-${index}`,
+              source,
+              target: node.key,
+              sourceHandle: "output",
+              targetHandle: "input",
+              type: "smoothstep",
+            })),
+          );
+          setWorkflowName(draft.workflow.name);
+          setWorkflowDescription(String(draft.workflow.configuration["description"] ?? ""));
+          setVersion(String(versions[0]?.version ?? 0));
+          setNodes(restoredNodes);
+          setEdges(restoredEdges);
+          nodeSequence.current = restoredNodes.length;
+          setPanelOpen(restoredNodes.length === 0);
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          toast.error("Unable to open workflow", {
+            description: error instanceof Error ? error.message : "Unknown error",
+          });
+        });
+      return () => {
+        active = false;
+      };
+    }
+    const saved = workflowService.listSaved().find((item) => item.workflow.id === newWorkflowId);
     if (!saved) return;
     const restoredNodes = saved.workflow.nodes.flatMap((node) => {
       const provider = findProvider(node.providerId);
@@ -159,7 +216,7 @@ function WorkflowWorkspace() {
     );
     nodeSequence.current = restoredNodes.length;
     if (restoredNodes.length) setPanelOpen(false);
-  }, [setEdges, setNodes]);
+  }, [persistedWorkflowId, setEdges, setNodes]);
 
   const triggerGlowTransfer = useCallback((sourceId: string) => {
     const currentTimer = glowTransferTimers.current.get(sourceId);
@@ -196,14 +253,14 @@ function WorkflowWorkspace() {
 
   const definition = useCallback(
     (): WorkflowDefinition => ({
-      id: workflowId,
+      id: persistedWorkflowId ?? newWorkflowId,
       name: workflowName,
       version,
       nodes,
       edges,
       hasUnsavedDraft: draftConfiguration !== null,
     }),
-    [draftConfiguration, edges, nodes, version, workflowName],
+    [draftConfiguration, edges, nodes, persistedWorkflowId, version, workflowName],
   );
 
   const resetDraft = useCallback((keepConnection = false) => {
@@ -425,23 +482,33 @@ function WorkflowWorkspace() {
     const validation = validate();
     if (!validation.valid) return;
     try {
-      const result = await workflowService.save(
-        serializeWorkflow(definition()),
-        workflowDescription,
-      );
+      const payload = serializeWorkflow(definition());
+      if (persistedWorkflowId) {
+        await platformApi.updateWorkflowDraft(
+          persistedWorkflowId,
+          payload.workflow.name,
+          workflowDescription,
+          toPlatformDefinition(payload),
+        );
+      } else {
+        await workflowService.save(payload, workflowDescription);
+      }
       markAwsCredentialsConfigured();
       toast.success("Workflow saved", {
-        description:
-          result.mode === "api"
-            ? "Saved to My Workflows. It remains editable until you publish it."
-            : "Saved locally to My Workflows.",
+        description: "Saved to My Workflows as an editable draft.",
       });
     } catch (error) {
       toast.error("Unable to save workflow", {
         description: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  }, [definition, markAwsCredentialsConfigured, validate, workflowDescription]);
+  }, [
+    definition,
+    markAwsCredentialsConfigured,
+    persistedWorkflowId,
+    validate,
+    workflowDescription,
+  ]);
 
   const exportWorkflow = useCallback(() => {
     const payload = serializeWorkflow(definition());
@@ -552,9 +619,21 @@ function WorkflowWorkspace() {
     setPublishing(true);
     try {
       const payload = serializeWorkflow({ ...definition(), name: title });
-      const result = await workflowService.publish(payload, description);
+      const result = persistedWorkflowId
+        ? await (async () => {
+            await platformApi.updateWorkflowDraft(
+              persistedWorkflowId,
+              title,
+              description,
+              toPlatformDefinition(payload),
+            );
+            const published = await platformApi.publish(persistedWorkflowId);
+            return { mode: "api" as const, workflowId: persistedWorkflowId, ...published };
+          })()
+        : await workflowService.publish(payload, description);
       setWorkflowName(title);
       setWorkflowDescription(description);
+      if ("version" in result) setVersion(String(result.version));
       workflowService.rememberName(title);
       workflowService.rememberDescription(description);
       markAwsCredentialsConfigured();
@@ -572,7 +651,13 @@ function WorkflowWorkspace() {
     } finally {
       setPublishing(false);
     }
-  }, [definition, markAwsCredentialsConfigured, publishDescription, publishTitle]);
+  }, [
+    definition,
+    markAwsCredentialsConfigured,
+    persistedWorkflowId,
+    publishDescription,
+    publishTitle,
+  ]);
 
   const rename = useCallback((nextName: string) => {
     const trimmedName = nextName.trim();
@@ -585,10 +670,33 @@ function WorkflowWorkspace() {
     toast.success(`Workflow renamed to ${trimmedName}`);
   }, []);
 
+  const startNewWorkflow = useCallback(() => {
+    workflowService.startNew();
+    if (persistedWorkflowId) {
+      window.location.assign("/workflows");
+      return;
+    }
+    setNodes([]);
+    setEdges([]);
+    setWorkflowName("My workflow");
+    setWorkflowDescription("");
+    setVersion("1.0.0");
+    setPublishTitle("");
+    setPublishDescription("");
+    nodeSequence.current = 0;
+    resetDraft();
+    setPanelOpen(true);
+    setNewWorkflowDialogOpen(false);
+    toast.success("New workflow ready", {
+      description: "Your saved workflows remain available in My Workflows.",
+    });
+  }, [persistedWorkflowId, resetDraft, setEdges, setNodes]);
+
   const deleteWorkflow = useCallback(async () => {
     setDeletingWorkflow(true);
     try {
-      await workflowService.delete(workflowId);
+      if (persistedWorkflowId) await platformApi.deleteWorkflow(persistedWorkflowId);
+      else await workflowService.delete(newWorkflowId);
       setNodes([]);
       setEdges([]);
       setWorkflowName("My workflow");
@@ -599,6 +707,7 @@ function WorkflowWorkspace() {
       toast.success("Current workflow deleted", {
         description: "The workflow and its persisted backend record were removed.",
       });
+      if (persistedWorkflowId) window.location.assign("/workflows/my-workflows");
     } catch (error) {
       toast.error("Unable to delete workflow", {
         description: error instanceof Error ? error.message : "Unknown error",
@@ -606,14 +715,25 @@ function WorkflowWorkspace() {
     } finally {
       setDeletingWorkflow(false);
     }
-  }, [resetDraft, setEdges, setNodes]);
+  }, [persistedWorkflowId, resetDraft, setEdges, setNodes]);
 
   const run = useCallback(async () => {
     const validation = validate();
     if (!validation.valid) return;
     const payload = serializeWorkflow(definition());
     try {
-      const result = await workflowService.run(payload);
+      const result = persistedWorkflowId
+        ? await (async () => {
+            await platformApi.updateWorkflowDraft(
+              persistedWorkflowId,
+              payload.workflow.name,
+              workflowDescription,
+              toPlatformDefinition(payload),
+            );
+            await platformApi.publish(persistedWorkflowId);
+            return { mode: "api" as const, run: await platformApi.startRun(persistedWorkflowId) };
+          })()
+        : await workflowService.run(payload);
       toast.success("Workflow run submitted", {
         description: `${payload.workflow.nodes.length} nodes · ${payload.workflow.edges.length} relationships`,
       });
@@ -623,7 +743,7 @@ function WorkflowWorkspace() {
         description: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  }, [definition, validate]);
+  }, [definition, persistedWorkflowId, validate, workflowDescription]);
 
   const activeProvider = draftConfiguration
     ? findProvider(draftConfiguration.providerId)
@@ -677,6 +797,7 @@ function WorkflowWorkspace() {
           onDuplicate={duplicateWorkflow}
           onExport={exportWorkflow}
           onRename={rename}
+          onNew={() => setNewWorkflowDialogOpen(true)}
           workflowName={workflowName}
           version={version}
         />
@@ -783,6 +904,23 @@ function WorkflowWorkspace() {
             )
           : null}
       </div>
+      <Dialog open={newWorkflowDialogOpen} onOpenChange={setNewWorkflowDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create a new workflow?</DialogTitle>
+            <DialogDescription>
+              This opens a clean canvas. Workflows already saved to My Workflows are not deleted.
+              Any unsaved changes on this canvas will be discarded.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-6">
+            <Button variant="outline" onClick={() => setNewWorkflowDialogOpen(false)}>
+              Keep editing
+            </Button>
+            <Button onClick={startNewWorkflow}>Create new workflow</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
         <DialogContent className="max-w-xl">
           <form
@@ -875,10 +1013,10 @@ function WorkflowWorkspace() {
   );
 }
 
-export function WorkflowCanvas() {
+export function WorkflowCanvas({ workflowId }: { workflowId?: string } = {}) {
   return (
     <ReactFlowProvider>
-      <WorkflowWorkspace />
+      <WorkflowWorkspace workflowId={workflowId} />
     </ReactFlowProvider>
   );
 }

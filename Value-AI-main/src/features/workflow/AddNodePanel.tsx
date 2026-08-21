@@ -194,7 +194,7 @@ function CatalogSection({
         {branch.label}
       </button>
       <div className={cn("smooth-collapse", expanded && "smooth-collapse--open")}>
-        <div className={cn("min-h-0", depth > 0 && "ml-3 border-l border-white/45")}>
+        <div className={cn("ml-3 min-h-0 border-l border-primary/15 pl-1", depth > 0 && "ml-4")}>
           {branch.children?.map((child) => (
             <CatalogSection
               key={child.id}

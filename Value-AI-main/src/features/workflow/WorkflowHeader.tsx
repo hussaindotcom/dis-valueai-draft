@@ -1,4 +1,15 @@
-import { Check, CheckCircle2, Ellipsis, Pencil, Play, Save, Send, Trash2, X } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  Ellipsis,
+  FilePlus2,
+  Pencil,
+  Play,
+  Save,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -21,6 +32,7 @@ export function WorkflowHeader({
   onDuplicate,
   onExport,
   onRename,
+  onNew,
   workflowName,
   version,
 }: {
@@ -32,6 +44,7 @@ export function WorkflowHeader({
   onDuplicate: () => void;
   onExport: () => void;
   onRename: (name: string) => void;
+  onNew: () => void;
   workflowName: string;
   version: string;
 }) {
@@ -124,6 +137,14 @@ export function WorkflowHeader({
           className="h-8 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
         >
           Editor
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onNew}
+          className="h-8 gap-1.5 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
+        >
+          <FilePlus2 className="size-3.5" /> New
         </Button>
         <Button
           variant="ghost"

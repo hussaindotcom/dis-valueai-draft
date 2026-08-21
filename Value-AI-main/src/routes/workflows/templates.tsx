@@ -102,9 +102,11 @@ function DeploymentPreview({
   );
 }
 
+type PublishedWorkflow = PlatformWorkflowDraft & { latestVersion: number };
+
 function TemplatesPage() {
   const [paths, setPaths] = useState<GoldenPath[]>([]);
-  const [customWorkflows, setCustomWorkflows] = useState<PlatformWorkflowDraft[]>([]);
+  const [customWorkflows, setCustomWorkflows] = useState<PublishedWorkflow[]>([]);
   const [selected, setSelected] = useState<GoldenPath | null>(null);
   const [selectedCustom, setSelectedCustom] = useState<PlatformWorkflowDraft | null>(null);
   const [customConfiguration, setCustomConfiguration] = useState<AwsRdsRunConfiguration>(
@@ -134,8 +136,12 @@ function TemplatesPage() {
       );
       const drafts = await Promise.all(
         custom.map(async (workflow) => {
+          const versions = await platformApi.listWorkflowVersions(workflow.id);
           try {
-            return await platformApi.getWorkflowDraft(workflow.id);
+            return {
+              ...(await platformApi.getWorkflowDraft(workflow.id)),
+              latestVersion: versions[0]?.version ?? 0,
+            } satisfies PublishedWorkflow;
           } catch {
             return {
               workflow,
@@ -145,7 +151,8 @@ function TemplatesPage() {
                 ),
                 nodes: [],
               },
-            } satisfies PlatformWorkflowDraft;
+              latestVersion: versions[0]?.version ?? 0,
+            } satisfies PublishedWorkflow;
           }
         }),
       );
@@ -320,7 +327,7 @@ function TemplatesPage() {
                   </p>
                   <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
                     <span className="mono text-[10px] text-muted-foreground">
-                      v1.0.0 · {draft.definition.nodes.length} steps
+                      v{draft.latestVersion} · {draft.definition.nodes.length} steps
                     </span>
                     <Pill>{workflow.status}</Pill>
                     <p className="hidden">

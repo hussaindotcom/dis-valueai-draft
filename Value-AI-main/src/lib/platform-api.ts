@@ -34,6 +34,7 @@ export type GoldenPath = {
 
 export type GoldenPathNode = {
   key: string;
+  provider_id?: string;
   label: string;
   executor: string;
   depends_on: string[];
@@ -65,6 +66,14 @@ export type PlatformWorkflow = {
 export type PlatformWorkflowDraft = {
   workflow: PlatformWorkflow;
   definition: GoldenPath["workflow_definition"];
+};
+
+export type PlatformWorkflowVersion = {
+  id: string;
+  workflow_id: string;
+  version: number;
+  definition: GoldenPath["workflow_definition"];
+  created_at: string;
 };
 
 export type NodeRun = {
@@ -199,6 +208,8 @@ export const platformApi = {
     ),
   getWorkflowDraft: (workflowId: string) =>
     request<PlatformWorkflowDraft>(`/workflows/${encodeURIComponent(workflowId)}/draft`),
+  listWorkflowVersions: (workflowId: string) =>
+    request<PlatformWorkflowVersion[]>(`/workflows/${encodeURIComponent(workflowId)}/versions`),
   listWorkflows: () => request<PlatformWorkflow[]>("/workflows"),
   updateWorkflowDraft: (
     workflowId: string,

@@ -761,6 +761,30 @@ export function findProvider(providerId: string) {
   return undefined;
 }
 
+export function findProviderForRuntime(runtime: {
+  provider_id?: string;
+  executor?: string;
+  provider?: string;
+  agent?: string;
+  action?: string;
+}) {
+  if (runtime.provider_id) {
+    const exact = findProvider(runtime.provider_id);
+    if (exact) return exact;
+  }
+  for (const categoryDefinition of orchestratorCategories) {
+    const provider = categoryDefinition.providers.find(
+      (item) =>
+        item.runtime?.executor === runtime.executor &&
+        item.runtime?.provider === runtime.provider &&
+        item.runtime?.agent === runtime.agent &&
+        item.runtime?.action === runtime.action,
+    );
+    if (provider) return provider;
+  }
+  return undefined;
+}
+
 export function createConfiguredNodeData(
   provider: ProviderNodeDefinition,
   config: WorkflowNodeConfiguration,

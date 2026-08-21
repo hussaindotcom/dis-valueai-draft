@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { GoldenPathCanvas } from "@/features/workflow/GoldenPathCanvas";
+import { WorkflowCanvas } from "@/features/workflow/WorkflowCanvas";
 
 export const Route = createFileRoute("/workflows/custom/$workflowId")({
   head: () => ({
@@ -11,5 +11,5 @@ export const Route = createFileRoute("/workflows/custom/$workflowId")({
 
 function CustomWorkflowView() {
   const { workflowId } = Route.useParams();
-  return <GoldenPathCanvas workflowId={workflowId} />;
+  return <WorkflowCanvas workflowId={workflowId} />;
 }
