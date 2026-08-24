@@ -542,16 +542,6 @@ const observeWorkflow = executableProvider({
   ],
 });
 
-const devCapabilities = category(
-  "dev_plane_capabilities",
-  "Dev Plane Capabilities",
-  "Score-backed capabilities used in the developer plane.",
-  "Gauge",
-  "Dev Plane",
-  [manualTrigger, scoreDevCapability],
-  ["score", "developer"],
-);
-
 const gitInspect = category(
   "git_inspect",
   "Inspect",
@@ -640,26 +630,6 @@ const awsRds = category(
   ["aws", "rds", "database"],
 );
 
-const securityCapabilities = category(
-  "security_capabilities",
-  "Security Capabilities",
-  "Policy and human-governance controls for workflow execution.",
-  "ShieldCheck",
-  "Security Plane",
-  [policyCheck, humanApproval],
-  ["security", "policy", "approval"],
-);
-
-const observabilityCapabilities = category(
-  "observability_capabilities",
-  "Observability Capabilities",
-  "Configure operational signals attached to workflow execution.",
-  "Activity",
-  "Observability Plane",
-  [observeWorkflow],
-  ["observability", "metrics", "logs", "traces"],
-);
-
 const platformCapabilities = category(
   "platform_capabilities",
   "Platform",
@@ -672,7 +642,6 @@ const platformCapabilities = category(
 
 export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
   platformCapabilities,
-  devCapabilities,
   gitInspect,
   gitPlan,
   gitPullRequest,
@@ -681,8 +650,6 @@ export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
   backstageCapabilities,
   resourceCapabilities,
   awsRds,
-  securityCapabilities,
-  observabilityCapabilities,
 ];
 
 export const workflowCatalog: CatalogBranch[] = [
@@ -702,7 +669,6 @@ export const workflowCatalog: CatalogBranch[] = [
         id: "dev-score",
         label: "Score",
         icon: "Gauge",
-        categories: [devCapabilities],
       },
     ],
   },
@@ -761,13 +727,11 @@ export const workflowCatalog: CatalogBranch[] = [
     id: "security-plane",
     label: "SECURITY PLANE",
     icon: "ShieldCheck",
-    categories: [securityCapabilities],
   },
   {
     id: "observability-plane",
     label: "OBSERVABILITY PLANE",
     icon: "Activity",
-    categories: [observabilityCapabilities],
   },
 ];
 
