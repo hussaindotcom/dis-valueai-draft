@@ -127,21 +127,6 @@ function CatalogCategory({
   }, [forceOpen]);
   const expanded = open;
 
-  if (branch.flattenCategories) {
-    return (
-      <div className={cn(depth === 0 && "py-1")}>
-        {branch.categories?.map((category) => (
-          <CatalogCategory
-            key={category.id}
-            category={category}
-            forceOpen={forceOpen}
-            onSelect={onSelect}
-          />
-        ))}
-      </div>
-    );
-  }
-
   return (
     <div className="mx-2 my-1 overflow-hidden rounded-2xl border border-white/45 bg-white/16 shadow-[inset_0_1px_0_rgba(255,255,255,.7),0_8px_20px_rgba(30,41,59,.07)]">
       <button
@@ -194,6 +179,22 @@ function CatalogSection({
     if (forceOpen) setOpen(true);
   }, [forceOpen]);
   const expanded = open;
+
+  if (branch.flattenCategories) {
+    return (
+      <div className={cn(depth === 0 && "py-1")}>
+        {branch.categories?.map((category) => (
+          <CatalogCategory
+            key={category.id}
+            category={category}
+            forceOpen={forceOpen}
+            onSelect={onSelect}
+          />
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className={cn(depth === 0 && "py-1")}>
       <button
