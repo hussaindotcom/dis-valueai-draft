@@ -660,7 +660,18 @@ const observabilityCapabilities = category(
   ["observability", "metrics", "logs", "traces"],
 );
 
+const platformCapabilities = category(
+  "platform_capabilities",
+  "Platform",
+  "Shared Orchestra controls available across every platform workflow.",
+  "Boxes",
+  "Dev Plane",
+  [manualTrigger, scoreDevCapability, policyCheck, humanApproval, observeWorkflow],
+  ["platform", "trigger", "score", "policy", "approval", "observability"],
+);
+
 export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
+  platformCapabilities,
   devCapabilities,
   gitInspect,
   gitPlan,
@@ -675,6 +686,13 @@ export const orchestratorCategories: OrchestratorCategoryDefinition[] = [
 ];
 
 export const workflowCatalog: CatalogBranch[] = [
+  {
+    id: "platform",
+    label: "PLATFORM",
+    icon: "Boxes",
+    flattenCategories: true,
+    categories: [platformCapabilities],
+  },
   {
     id: "dev-plane",
     label: "DEV PLANE",
