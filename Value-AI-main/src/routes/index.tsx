@@ -20,6 +20,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { HealthPill, Metric, SectionTitle, StatusPill } from "@/components/orchestra/primitives";
@@ -31,8 +32,43 @@ import {
   costByService,
   currentUser,
   metricSeries,
-  workflowRuns,
 } from "@/lib/orchestra-data";
+import { platformApi, type PlatformRun } from "@/lib/platform-api";
+
+function workflowLabel(run: PlatformRun): string {
+  return (
+    run.workflow_definition?.golden_path ??
+    run.workflow_definition?.source_golden_path ??
+    run.workflow_definition?.summary ??
+    "-"
+  );
+}
+
+function applicationLabel(run: PlatformRun): string {
+  const application =
+    run.inputs["service_name"] ?? run.inputs["database_name"] ?? run.inputs["stack_name"];
+  const environment = run.inputs["environment"] ?? run.inputs["env"];
+
+  if (application == null) return "-";
+  return environment == null
+    ? String(application)
+    : `${String(application)} · ${String(environment)}`;
+}
+
+function triggerLabel(run: PlatformRun): string {
+  return run.workflow_definition?.nodes.find((node) => node.kind === "trigger")?.label ?? "-";
+}
+
+function runDuration(run: PlatformRun): string {
+  if (!run.started_at) return "-";
+
+  const startedAt = new Date(run.started_at).getTime();
+  const finishedAt = run.finished_at ? new Date(run.finished_at).getTime() : Date.now();
+  if (!Number.isFinite(startedAt) || !Number.isFinite(finishedAt)) return "-";
+
+  const seconds = Math.max(0, Math.floor((finishedAt - startedAt) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -55,12 +91,48 @@ export const Route = createFileRoute("/")({
 });
 
 function Dashboard() {
+  const [runs, setRuns] = useState<PlatformRun[]>([]);
+  const [runsLoading, setRunsLoading] = useState(true);
+  const [runsError, setRunsError] = useState<string | null>(null);
   const envCount = applications.reduce((n, a) => n + a.environments.length, 0);
   const resourceCount = applications.reduce(
     (n, a) => n + a.environments.reduce((m, e) => m + e.resources, 0),
     0,
   );
   const spend = applications.reduce((n, a) => n + a.monthlyCost, 0);
+  const recentRuns = useMemo(
+    () =>
+      [...runs]
+        .sort(
+          (left, right) =>
+            new Date(right.created_at).getTime() - new Date(left.created_at).getTime(),
+        )
+        .slice(0, 5),
+    [runs],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadRuns() {
+      try {
+        const nextRuns = await platformApi.listRuns();
+        if (cancelled) return;
+        setRuns(nextRuns);
+        setRunsError(null);
+      } catch (error) {
+        if (cancelled) return;
+        setRunsError(error instanceof Error ? error.message : "Unable to load workflow runs.");
+      } finally {
+        if (!cancelled) setRunsLoading(false);
+      }
+    }
+
+    void loadRuns();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <AppShell
@@ -323,20 +395,56 @@ function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {workflowRuns.map((run) => (
-                  <tr key={run.id} className="border-b border-border/60 last:border-0">
-                    <td className="mono py-2.5 text-xs text-primary">{run.id}</td>
-                    <td className="py-2.5">{run.workflow}</td>
-                    <td className="mono py-2.5 text-xs text-muted-foreground">
-                      {run.app} · {run.env}
-                    </td>
-                    <td className="mono py-2.5 text-xs text-muted-foreground">{run.trigger}</td>
-                    <td className="mono py-2.5 text-xs">{run.duration}</td>
-                    <td className="py-2.5">
-                      <StatusPill status={run.status} />
+                {runsLoading ? (
+                  <tr>
+                    <td colSpan={6} className="py-5 text-center text-xs text-muted-foreground">
+                      Loading workflow runs…
                     </td>
                   </tr>
-                ))}
+                ) : null}
+                {!runsLoading && runsError ? (
+                  <tr>
+                    <td colSpan={6} className="py-5 text-center text-xs text-destructive">
+                      {runsError}
+                    </td>
+                  </tr>
+                ) : null}
+                {!runsLoading && !runsError && !recentRuns.length ? (
+                  <tr>
+                    <td colSpan={6} className="py-5 text-center text-xs text-muted-foreground">
+                      No workflow runs yet.
+                    </td>
+                  </tr>
+                ) : null}
+                {!runsLoading && !runsError
+                  ? recentRuns.map((run) => (
+                      <tr key={run.id} className="border-b border-border/60 last:border-0">
+                        <td className="mono py-2.5 text-xs text-primary" title={run.id}>
+                          {run.id.slice(0, 8)}
+                        </td>
+                        <td className="py-2.5">{workflowLabel(run)}</td>
+                        <td className="mono py-2.5 text-xs text-muted-foreground">
+                          {applicationLabel(run)}
+                        </td>
+                        <td className="mono py-2.5 text-xs text-muted-foreground">
+                          {triggerLabel(run)}
+                        </td>
+                        <td className="mono py-2.5 text-xs">{runDuration(run)}</td>
+                        <td className="py-2.5">
+                          <StatusPill
+                            status={
+                              run.status === "succeeded" ||
+                              run.status === "running" ||
+                              run.status === "failed" ||
+                              run.status === "awaiting_approval"
+                                ? run.status
+                                : "queued"
+                            }
+                          />
+                        </td>
+                      </tr>
+                    ))
+                  : null}
               </tbody>
             </table>
           </div>

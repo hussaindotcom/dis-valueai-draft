@@ -28,6 +28,8 @@ export type GoldenPath = {
     };
     source_golden_path?: string;
     source_golden_path_version?: string;
+    golden_path?: string;
+    golden_path_version?: string;
     nodes: GoldenPathNode[];
   };
 };
