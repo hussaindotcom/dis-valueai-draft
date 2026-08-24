@@ -35,6 +35,33 @@ import {
 } from "@/lib/orchestra-data";
 import { platformApi, type PlatformRun } from "@/lib/platform-api";
 
+const RUNS_PER_PAGE = 5;
+
+function paginationPages(currentPage: number, totalPages: number): (number | string)[] {
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1);
+  if (currentPage <= 4) return [1, 2, 3, 4, 5, "ellipsis-right", totalPages];
+  if (currentPage >= totalPages - 3) {
+    return [
+      1,
+      "ellipsis-left",
+      totalPages - 4,
+      totalPages - 3,
+      totalPages - 2,
+      totalPages - 1,
+      totalPages,
+    ];
+  }
+  return [
+    1,
+    "ellipsis-left",
+    currentPage - 1,
+    currentPage,
+    currentPage + 1,
+    "ellipsis-right",
+    totalPages,
+  ];
+}
+
 function workflowLabel(run: PlatformRun): string {
   return (
     run.workflow_definition?.golden_path ??
@@ -94,21 +121,28 @@ function Dashboard() {
   const [runs, setRuns] = useState<PlatformRun[]>([]);
   const [runsLoading, setRunsLoading] = useState(true);
   const [runsError, setRunsError] = useState<string | null>(null);
+  const [runsPage, setRunsPage] = useState(1);
   const envCount = applications.reduce((n, a) => n + a.environments.length, 0);
   const resourceCount = applications.reduce(
     (n, a) => n + a.environments.reduce((m, e) => m + e.resources, 0),
     0,
   );
   const spend = applications.reduce((n, a) => n + a.monthlyCost, 0);
-  const recentRuns = useMemo(
+  const sortedRuns = useMemo(
     () =>
-      [...runs]
-        .sort(
-          (left, right) =>
-            new Date(right.created_at).getTime() - new Date(left.created_at).getTime(),
-        )
-        .slice(0, 5),
+      [...runs].sort(
+        (left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime(),
+      ),
     [runs],
+  );
+  const runsPageCount = Math.max(1, Math.ceil(sortedRuns.length / RUNS_PER_PAGE));
+  const paginatedRuns = useMemo(
+    () => sortedRuns.slice((runsPage - 1) * RUNS_PER_PAGE, runsPage * RUNS_PER_PAGE),
+    [runsPage, sortedRuns],
+  );
+  const runsPaginationPages = useMemo(
+    () => paginationPages(runsPage, runsPageCount),
+    [runsPage, runsPageCount],
   );
 
   useEffect(() => {
@@ -133,6 +167,10 @@ function Dashboard() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    setRunsPage((currentPage) => Math.min(currentPage, runsPageCount));
+  }, [runsPageCount]);
 
   return (
     <AppShell
@@ -409,7 +447,7 @@ function Dashboard() {
                     </td>
                   </tr>
                 ) : null}
-                {!runsLoading && !runsError && !recentRuns.length ? (
+                {!runsLoading && !runsError && !sortedRuns.length ? (
                   <tr>
                     <td colSpan={6} className="py-5 text-center text-xs text-muted-foreground">
                       No workflow runs yet.
@@ -417,10 +455,17 @@ function Dashboard() {
                   </tr>
                 ) : null}
                 {!runsLoading && !runsError
-                  ? recentRuns.map((run) => (
+                  ? paginatedRuns.map((run) => (
                       <tr key={run.id} className="border-b border-border/60 last:border-0">
-                        <td className="mono py-2.5 text-xs text-primary" title={run.id}>
-                          {run.id.slice(0, 8)}
+                        <td className="mono py-2.5 text-xs" title={run.id}>
+                          <Link
+                            to="/workflows/runs"
+                            search={{ runId: run.id }}
+                            className="text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            aria-label={`Open workflow run ${run.id}`}
+                          >
+                            {run.id.slice(0, 8)}
+                          </Link>
                         </td>
                         <td className="py-2.5">{workflowLabel(run)}</td>
                         <td className="mono py-2.5 text-xs text-muted-foreground">
@@ -448,6 +493,58 @@ function Dashboard() {
               </tbody>
             </table>
           </div>
+          {!runsLoading && !runsError && sortedRuns.length ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
+              <p className="mono text-[10px] text-muted-foreground">
+                Showing {(runsPage - 1) * RUNS_PER_PAGE + 1}–
+                {Math.min(runsPage * RUNS_PER_PAGE, sortedRuns.length)} of {sortedRuns.length} runs
+              </p>
+              <nav aria-label="Workflow runs pagination" className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={runsPage === 1}
+                  onClick={() => setRunsPage((page) => Math.max(1, page - 1))}
+                >
+                  Previous
+                </Button>
+                {runsPaginationPages.map((page) =>
+                  typeof page === "number" ? (
+                    <Button
+                      key={page}
+                      type="button"
+                      size="icon"
+                      variant={runsPage === page ? "default" : "ghost"}
+                      className="size-8"
+                      aria-label={`Go to page ${page}`}
+                      aria-current={runsPage === page ? "page" : undefined}
+                      onClick={() => setRunsPage(page)}
+                    >
+                      {page}
+                    </Button>
+                  ) : (
+                    <span
+                      key={page}
+                      aria-hidden="true"
+                      className="grid size-8 place-items-center text-xs text-muted-foreground"
+                    >
+                      …
+                    </span>
+                  ),
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={runsPage === runsPageCount}
+                  onClick={() => setRunsPage((page) => Math.min(runsPageCount, page + 1))}
+                >
+                  Next
+                </Button>
+              </nav>
+            </div>
+          ) : null}
         </section>
       </div>
     </AppShell>
