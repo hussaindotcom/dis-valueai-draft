@@ -78,6 +78,7 @@ export type CatalogBranch = {
   id: string;
   label: string;
   icon?: string;
+  flattenCategories?: boolean;
   children?: CatalogBranch[];
   categories?: OrchestratorCategoryDefinition[];
 };

@@ -479,8 +479,6 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   }, [setNodes]);
 
   const save = useCallback(async () => {
-    const validation = validate();
-    if (!validation.valid) return;
     try {
       const payload = serializeWorkflow(definition());
       if (persistedWorkflowId) {
@@ -495,20 +493,15 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
       }
       markAwsCredentialsConfigured();
       toast.success("Workflow saved", {
-        description: "Saved to My Workflows as an editable draft.",
+        description:
+          "Saved to My Workflows as an editable draft. Validate it before publishing or running.",
       });
     } catch (error) {
       toast.error("Unable to save workflow", {
         description: error instanceof Error ? error.message : "Unknown error",
       });
     }
-  }, [
-    definition,
-    markAwsCredentialsConfigured,
-    persistedWorkflowId,
-    validate,
-    workflowDescription,
-  ]);
+  }, [definition, markAwsCredentialsConfigured, persistedWorkflowId, workflowDescription]);
 
   const exportWorkflow = useCallback(() => {
     const payload = serializeWorkflow(definition());

@@ -20,6 +20,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { HealthPill, Metric, SectionTitle, StatusPill } from "@/components/orchestra/primitives";
@@ -31,8 +32,70 @@ import {
   costByService,
   currentUser,
   metricSeries,
-  workflowRuns,
 } from "@/lib/orchestra-data";
+import { platformApi, type PlatformRun } from "@/lib/platform-api";
+
+const RUNS_PER_PAGE = 5;
+
+function paginationPages(currentPage: number, totalPages: number): (number | string)[] {
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1);
+  if (currentPage <= 4) return [1, 2, 3, 4, 5, "ellipsis-right", totalPages];
+  if (currentPage >= totalPages - 3) {
+    return [
+      1,
+      "ellipsis-left",
+      totalPages - 4,
+      totalPages - 3,
+      totalPages - 2,
+      totalPages - 1,
+      totalPages,
+    ];
+  }
+  return [
+    1,
+    "ellipsis-left",
+    currentPage - 1,
+    currentPage,
+    currentPage + 1,
+    "ellipsis-right",
+    totalPages,
+  ];
+}
+
+function workflowLabel(run: PlatformRun): string {
+  return (
+    run.workflow_definition?.golden_path ??
+    run.workflow_definition?.source_golden_path ??
+    run.workflow_definition?.summary ??
+    "-"
+  );
+}
+
+function applicationLabel(run: PlatformRun): string {
+  const application =
+    run.inputs["service_name"] ?? run.inputs["database_name"] ?? run.inputs["stack_name"];
+  const environment = run.inputs["environment"] ?? run.inputs["env"];
+
+  if (application == null) return "-";
+  return environment == null
+    ? String(application)
+    : `${String(application)} · ${String(environment)}`;
+}
+
+function triggerLabel(run: PlatformRun): string {
+  return run.workflow_definition?.nodes.find((node) => node.kind === "trigger")?.label ?? "-";
+}
+
+function runDuration(run: PlatformRun): string {
+  if (!run.started_at) return "-";
+
+  const startedAt = new Date(run.started_at).getTime();
+  const finishedAt = run.finished_at ? new Date(run.finished_at).getTime() : Date.now();
+  if (!Number.isFinite(startedAt) || !Number.isFinite(finishedAt)) return "-";
+
+  const seconds = Math.max(0, Math.floor((finishedAt - startedAt) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -55,12 +118,59 @@ export const Route = createFileRoute("/")({
 });
 
 function Dashboard() {
+  const [runs, setRuns] = useState<PlatformRun[]>([]);
+  const [runsLoading, setRunsLoading] = useState(true);
+  const [runsError, setRunsError] = useState<string | null>(null);
+  const [runsPage, setRunsPage] = useState(1);
   const envCount = applications.reduce((n, a) => n + a.environments.length, 0);
   const resourceCount = applications.reduce(
     (n, a) => n + a.environments.reduce((m, e) => m + e.resources, 0),
     0,
   );
   const spend = applications.reduce((n, a) => n + a.monthlyCost, 0);
+  const sortedRuns = useMemo(
+    () =>
+      [...runs].sort(
+        (left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime(),
+      ),
+    [runs],
+  );
+  const runsPageCount = Math.max(1, Math.ceil(sortedRuns.length / RUNS_PER_PAGE));
+  const paginatedRuns = useMemo(
+    () => sortedRuns.slice((runsPage - 1) * RUNS_PER_PAGE, runsPage * RUNS_PER_PAGE),
+    [runsPage, sortedRuns],
+  );
+  const runsPaginationPages = useMemo(
+    () => paginationPages(runsPage, runsPageCount),
+    [runsPage, runsPageCount],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadRuns() {
+      try {
+        const nextRuns = await platformApi.listRuns();
+        if (cancelled) return;
+        setRuns(nextRuns);
+        setRunsError(null);
+      } catch (error) {
+        if (cancelled) return;
+        setRunsError(error instanceof Error ? error.message : "Unable to load workflow runs.");
+      } finally {
+        if (!cancelled) setRunsLoading(false);
+      }
+    }
+
+    void loadRuns();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    setRunsPage((currentPage) => Math.min(currentPage, runsPageCount));
+  }, [runsPageCount]);
 
   return (
     <AppShell
@@ -323,23 +433,118 @@ function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {workflowRuns.map((run) => (
-                  <tr key={run.id} className="border-b border-border/60 last:border-0">
-                    <td className="mono py-2.5 text-xs text-primary">{run.id}</td>
-                    <td className="py-2.5">{run.workflow}</td>
-                    <td className="mono py-2.5 text-xs text-muted-foreground">
-                      {run.app} · {run.env}
-                    </td>
-                    <td className="mono py-2.5 text-xs text-muted-foreground">{run.trigger}</td>
-                    <td className="mono py-2.5 text-xs">{run.duration}</td>
-                    <td className="py-2.5">
-                      <StatusPill status={run.status} />
+                {runsLoading ? (
+                  <tr>
+                    <td colSpan={6} className="py-5 text-center text-xs text-muted-foreground">
+                      Loading workflow runs…
                     </td>
                   </tr>
-                ))}
+                ) : null}
+                {!runsLoading && runsError ? (
+                  <tr>
+                    <td colSpan={6} className="py-5 text-center text-xs text-destructive">
+                      {runsError}
+                    </td>
+                  </tr>
+                ) : null}
+                {!runsLoading && !runsError && !sortedRuns.length ? (
+                  <tr>
+                    <td colSpan={6} className="py-5 text-center text-xs text-muted-foreground">
+                      No workflow runs yet.
+                    </td>
+                  </tr>
+                ) : null}
+                {!runsLoading && !runsError
+                  ? paginatedRuns.map((run) => (
+                      <tr key={run.id} className="border-b border-border/60 last:border-0">
+                        <td className="mono py-2.5 text-xs" title={run.id}>
+                          <Link
+                            to="/workflows/runs"
+                            search={{ runId: run.id }}
+                            className="text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            aria-label={`Open workflow run ${run.id}`}
+                          >
+                            {run.id.slice(0, 8)}
+                          </Link>
+                        </td>
+                        <td className="py-2.5">{workflowLabel(run)}</td>
+                        <td className="mono py-2.5 text-xs text-muted-foreground">
+                          {applicationLabel(run)}
+                        </td>
+                        <td className="mono py-2.5 text-xs text-muted-foreground">
+                          {triggerLabel(run)}
+                        </td>
+                        <td className="mono py-2.5 text-xs">{runDuration(run)}</td>
+                        <td className="py-2.5">
+                          <StatusPill
+                            status={
+                              run.status === "succeeded" ||
+                              run.status === "running" ||
+                              run.status === "failed" ||
+                              run.status === "awaiting_approval"
+                                ? run.status
+                                : "queued"
+                            }
+                          />
+                        </td>
+                      </tr>
+                    ))
+                  : null}
               </tbody>
             </table>
           </div>
+          {!runsLoading && !runsError && sortedRuns.length ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
+              <p className="mono text-[10px] text-muted-foreground">
+                Showing {(runsPage - 1) * RUNS_PER_PAGE + 1}–
+                {Math.min(runsPage * RUNS_PER_PAGE, sortedRuns.length)} of {sortedRuns.length} runs
+              </p>
+              <nav aria-label="Workflow runs pagination" className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={runsPage === 1}
+                  onClick={() => setRunsPage((page) => Math.max(1, page - 1))}
+                >
+                  Previous
+                </Button>
+                {runsPaginationPages.map((page) =>
+                  typeof page === "number" ? (
+                    <Button
+                      key={page}
+                      type="button"
+                      size="icon"
+                      variant={runsPage === page ? "default" : "ghost"}
+                      className="size-8"
+                      aria-label={`Go to page ${page}`}
+                      aria-current={runsPage === page ? "page" : undefined}
+                      onClick={() => setRunsPage(page)}
+                    >
+                      {page}
+                    </Button>
+                  ) : (
+                    <span
+                      key={page}
+                      aria-hidden="true"
+                      className="grid size-8 place-items-center text-xs text-muted-foreground"
+                    >
+                      …
+                    </span>
+                  ),
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={runsPage === runsPageCount}
+                  onClick={() => setRunsPage((page) => Math.min(runsPageCount, page + 1))}
+                >
+                  Next
+                </Button>
+              </nav>
+            </div>
+          ) : null}
         </section>
       </div>
     </AppShell>
