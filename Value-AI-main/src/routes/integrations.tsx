@@ -1,11 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Bot, KeyRound, Plug } from "lucide-react";
+import { Bot, KeyRound, Loader2, Plug } from "lucide-react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Metric, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { IdpConnectionSheet } from "@/components/orchestra/IdpConnectionSheet";
-import { knownIdps, customIdpOptions, type KnownIdp, type CustomIdpOption } from "@/lib/idp-connections";
+import {
+  knownIdps,
+  customIdpOptions,
+  resolveLeafLabel,
+  type KnownIdp,
+  type CustomIdpOption,
+} from "@/lib/idp-connections";
+import { listSavedIntegrations } from "@/lib/idp-api";
 
 type ConnectedEntry = {
   id: string;
@@ -148,10 +155,43 @@ type ActiveSheet =
   | { kind: "known"; idp: KnownIdp }
   | { kind: "custom"; option: CustomIdpOption };
 
+function entryRoot(resolved: NonNullable<ReturnType<typeof findEntry>>) {
+  if (resolved.kind === "known") return resolved.idp.root;
+  return {
+    kind: "fields" as const,
+    id: resolved.option.id,
+    label: resolved.option.name,
+    fields: resolved.option.fields,
+  };
+}
+
 function IntegrationHubPage() {
   const [connectedEntries, setConnectedEntries] = useState<Record<string, ConnectedEntry>>({});
+  const [loadingSaved, setLoadingSaved] = useState(true);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet | null>(null);
   const [showConnectionOptions, setShowConnectionOptions] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function hydrate() {
+      const saved = await listSavedIntegrations();
+      if (cancelled) return;
+      const entries: Record<string, ConnectedEntry> = {};
+      for (const item of saved) {
+        const resolved = findEntry(item.entry_id);
+        if (!resolved) continue;
+        const name = resolved.kind === "known" ? resolved.idp.name : resolved.option.name;
+        const detail = resolveLeafLabel(entryRoot(resolved), item.path);
+        entries[item.entry_id] = { id: item.entry_id, name, detail };
+      }
+      setConnectedEntries(entries);
+      setLoadingSaved(false);
+    }
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const totalEntries = knownIdps.length + customIdpOptions.length;
   const connectedList = Object.values(connectedEntries);
@@ -208,12 +248,19 @@ function IntegrationHubPage() {
       <SectionTitle
         title="Saved integrations"
         description={
-          connectedCount > 0
-            ? `${connectedCount} of ${totalEntries} available integrations connected`
-            : "Nothing connected yet"
+          loadingSaved
+            ? "Loading..."
+            : connectedCount > 0
+              ? `${connectedCount} of ${totalEntries} available integrations connected`
+              : "Nothing connected yet"
         }
       />
-      {connectedList.length > 0 ? (
+      {loadingSaved ? (
+        <div className="panel mb-8 flex items-center gap-2 p-6 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" />
+          Loading saved integrations...
+        </div>
+      ) : connectedList.length > 0 ? (
         <div className="mb-8 space-y-3">
           {connectedList.map((entry) => (
             <SavedIntegrationRow key={entry.id} entry={entry} onManage={() => openFromSavedRow(entry.id)} />

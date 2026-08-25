@@ -14,6 +14,22 @@ export type ConnectionNode =
   | { kind: "fields"; id: string; label: string; fields: IdpField[] }
   | { kind: "choice"; id: string; label: string; options: ConnectionNode[] };
 
+/** Walks a stored path (array of chosen option ids) down a connection tree
+ * and returns the leaf's label — used to turn a backend-stored path like
+ * ["kubernetes", "api_key"] back into a human-readable detail string. */
+export function resolveLeafLabel(root: ConnectionNode, path: string[]): string | undefined {
+  let node = root;
+  let i = 0;
+  while (node.kind === "choice") {
+    const chosenId = path[i];
+    const next = chosenId ? node.options.find((o) => o.id === chosenId) : undefined;
+    if (!next) return undefined;
+    node = next;
+    i += 1;
+  }
+  return node.label;
+}
+
 function runtimeBranch(): ConnectionNode {
   return {
     kind: "choice",
