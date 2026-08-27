@@ -7,7 +7,8 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import keycloak from "../auth/keycloak";
 
 import appCss from "../styles.css?url";
 import { OrchestraLogo } from "../components/orchestra/OrchestraLogo";
@@ -146,10 +147,35 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    keycloak
+      .init({
+        onLoad: "login-required",
+        pkceMethod: "S256",
+        checkLoginIframe: false,
+      })
+      .then(() => {
+        setAuthReady(true);
+      })
+      .catch((error) => {
+        console.error("Keycloak initialization failed:", error);
+      });
+  }, []);
+
+  if (!authReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p>Loading...</p>
+      </div>
+    );
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <Toaster />
     </QueryClientProvider>

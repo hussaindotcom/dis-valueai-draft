@@ -1,5 +1,20 @@
+import keycloak from "@/auth/keycloak";
 const configuredUrl = import.meta.env["VITE_PLATFORM_API_URL"] as string | undefined;
 export const platformApiUrl = (configuredUrl || "/api/v1").replace(/\/$/, "");
+const authApiUrl = platformApiUrl.replace(/\/v1$/, "");
+
+export type AuthenticatedUser = {
+  email?: string | null;
+  username?: string | null;
+  name?: string | null;
+  full_name?: string | null;
+  fullName?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  given_name?: string | null;
+  family_name?: string | null;
+  roles?: string[];
+};
 
 export type InputProperty = {
   type: "string" | "boolean";
@@ -161,27 +176,47 @@ export type PlatformCatalog = {
   }[];
 };
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${platformApiUrl}${path}`, {
+async function request<T>(path: string, init?: RequestInit, baseUrl = platformApiUrl): Promise<T> {
+  await keycloak.updateToken(30);
+
+  const response = await fetch(`${baseUrl}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${keycloak.token}`,
+      ...init?.headers,
+    },
   });
+
   if (!response.ok) {
     let detail = `Platform API request failed (${response.status}).`;
+
     try {
-      const body = (await response.json()) as { detail?: string | { message?: string } };
-      if (typeof body.detail === "string") detail = body.detail;
-      else if (body.detail?.message) detail = body.detail.message;
+      const body = (await response.json()) as {
+        detail?: string | { message?: string };
+      };
+
+      if (typeof body.detail === "string") {
+        detail = body.detail;
+      } else if (body.detail?.message) {
+        detail = body.detail.message;
+      }
     } catch {
       // Keep the status-based message for non-JSON errors.
     }
+
     throw new Error(detail);
   }
-  if (response.status === 204) return undefined as T;
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   return (await response.json()) as T;
 }
 
 export const platformApi = {
+  getCurrentUser: () => request<AuthenticatedUser>("/auth/me", undefined, authApiUrl),
   listGoldenPaths: () => request<GoldenPath[]>("/golden-paths"),
   getGoldenPath: (slug: string) => request<GoldenPath>(`/golden-paths/${encodeURIComponent(slug)}`),
   duplicateGoldenPath: (slug: string, name: string) =>

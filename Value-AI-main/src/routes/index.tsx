@@ -27,6 +27,10 @@ import { HealthPill, Metric, SectionTitle, StatusPill } from "@/components/orche
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
+  getAuthenticatedUserDisplayName,
+  useAuthenticatedUser,
+} from "@/hooks/use-authenticated-user";
+import {
   alerts,
   applications,
   costByService,
@@ -118,6 +122,10 @@ export const Route = createFileRoute("/")({
 });
 
 function Dashboard() {
+  const { data: authenticatedUser, isLoading: userLoading } = useAuthenticatedUser();
+  const authenticatedUserName = userLoading
+    ? "…"
+    : getAuthenticatedUserDisplayName(authenticatedUser);
   const [runs, setRuns] = useState<PlatformRun[]>([]);
   const [runsLoading, setRunsLoading] = useState(true);
   const [runsError, setRunsError] = useState<string | null>(null);
@@ -185,7 +193,7 @@ function Dashboard() {
       <div className="space-y-6">
         <section className="px-1 pb-1 pt-2">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
-            Hi {currentUser.name}, Welcome to the {currentUser.role} experience.
+            Hi {authenticatedUserName}, Welcome to the {currentUser.role} experience.
           </h1>
           <h2 className="mt-2 text-base font-medium text-muted-foreground md:text-lg">
             Get started with a governed golden path or build your own executable workflow.

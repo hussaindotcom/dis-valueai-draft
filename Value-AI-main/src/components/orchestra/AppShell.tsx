@@ -24,8 +24,9 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { currentUser, organization } from "@/lib/orchestra-data";
+import { organization } from "@/lib/orchestra-data";
 import { OrchestraLogo } from "./OrchestraLogo";
+import { UserProfileMenu } from "./UserProfileMenu";
 
 const nav: {
   section: string;
@@ -261,12 +262,7 @@ export function AppShell({
             </div>
             <div className="flex items-center gap-2">
               {actions}
-              <div
-                title={`${currentUser.name} · ${currentUser.role}`}
-                className="grid size-8 place-items-center rounded-full bg-surface-raised mono text-xs font-semibold"
-              >
-                {currentUser.initials}
-              </div>
+              <UserProfileMenu />
             </div>
           </header>
         )}
