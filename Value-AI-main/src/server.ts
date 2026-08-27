@@ -9,8 +9,8 @@ type ServerEntry = {
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
-//const DEFAULT_BACKEND_URL = "http://valueai-backend:8000";
-const DEFAULT_BACKEND_URL = "http://127.0.0.1:8000";
+const DEFAULT_BACKEND_URL = "http://valueai-backend:8000";
+//const DEFAULT_BACKEND_URL = "http://127.0.0.1:8000";//
 
 function isBackendRequest(pathname: string): boolean {
   return (
