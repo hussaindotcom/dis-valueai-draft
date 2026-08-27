@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { ConnectionNode, IdpField } from "@/lib/idp-connections";
-import { testIdpConnection, saveIdpIntegration } from "@/lib/idp-api";
+import { testIdpConnection, saveIdpIntegration, getIdpConnection } from "@/lib/idp-api";
 
 type IdpConnectionSheetProps = {
   open: boolean;
@@ -85,18 +85,46 @@ export function IdpConnectionSheet({
   const [path, setPath] = useState<string[]>(() => defaultPath(root));
   const [values, setValues] = useState<Record<string, string>>({});
   const [file, setFile] = useState<File | null>(null);
+  const [existingFileName, setExistingFileName] = useState<string | undefined>();
   const [connectionState, setConnectionState] = useState<"idle" | "testing" | "connected" | "error">(
     "idle",
   );
   const [connectionMessage, setConnectionMessage] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
+  const [hydrating, setHydrating] = useState(true);
+
+  // If this entry is already connected, prefill the form with what's
+  // actually saved (decrypted server-side) instead of showing a blank form —
+  // this is what makes "Manage" meaningfully different from "Configure".
+  // A fresh Test is still required before Save unlocks again, even though
+  // this data was previously verified: field values could be stale, and a
+  // prior test result should never be trusted blindly.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setHydrating(true);
+    async function hydrate() {
+      const detail = await getIdpConnection(entryId);
+      if (cancelled) return;
+      if (detail) {
+        setPath(detail.path);
+        setValues(detail.fields);
+        setExistingFileName(detail.file_name ?? undefined);
+      }
+      setHydrating(false);
+    }
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, entryId]);
 
   const { levels, leaf } = resolveLevels(root, path);
 
   const requiredFieldsFilled = leaf
     ? leaf.fields.every((field) => {
         if (field.optional) return true;
-        if (field.kind === "file") return Boolean(file);
+        if (field.kind === "file") return Boolean(file) || Boolean(existingFileName);
         return Boolean(values[field.key]?.trim());
       })
     : false;
@@ -108,6 +136,7 @@ export function IdpConnectionSheet({
     setPath((prev) => [...prev.slice(0, levelIndex), optionId, ...tail]);
     setValues({});
     setFile(null);
+    setExistingFileName(undefined);
     setConnectionState("idle");
     setConnectionMessage(undefined);
   }
@@ -167,7 +196,11 @@ export function IdpConnectionSheet({
             className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border px-3 py-3 text-sm text-muted-foreground hover:bg-muted/40"
           >
             <Upload className="size-4" />
-            {file ? file.name : "Upload Kubeconfig file"}
+            {file
+              ? file.name
+              : existingFileName
+                ? `Using previously uploaded: ${existingFileName} (click to replace)`
+                : "Upload Kubeconfig file"}
           </label>
         </div>
       );
@@ -192,7 +225,13 @@ export function IdpConnectionSheet({
           {description && <SheetDescription>{description}</SheetDescription>}
         </SheetHeader>
 
-        <div className="mt-6 space-y-6">
+        {hydrating ? (
+          <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            Loading saved configuration...
+          </div>
+        ) : (
+          <div className="mt-6 space-y-6">
           {levels.map((level) => (
             <section key={level.node.id}>
               <h3 className="mb-3 text-sm font-semibold">{level.node.label}</h3>
@@ -272,7 +311,8 @@ export function IdpConnectionSheet({
               </section>
             </>
           )}
-        </div>
+          </div>
+        )}
 
         <div className="mt-6 flex gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
