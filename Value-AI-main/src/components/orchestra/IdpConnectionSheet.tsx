@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Eye, EyeOff, Loader2, Upload } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -233,23 +234,11 @@ export function IdpConnectionSheet({
               </section>
 
               <section>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold">Test connection</h3>
-                  {connectionState === "connected" && (
-                    <span className="text-xs font-medium text-success">
-                      {connectionMessage ?? "Connected"}
-                    </span>
-                  )}
-                  {connectionState === "error" && (
-                    <span className="text-xs font-medium text-destructive">
-                      {connectionMessage ?? "Connection failed"}
-                    </span>
-                  )}
-                </div>
+                <h3 className="mb-3 text-sm font-semibold">Test connection</h3>
                 <Button
                   type="button"
                   variant="outline"
-                  className="mt-2 w-full"
+                  className="w-full"
                   onClick={handleTest}
                   disabled={connectionState === "testing" || !requiredFieldsFilled}
                 >
@@ -265,6 +254,20 @@ export function IdpConnectionSheet({
                   <p className="mt-1.5 text-xs text-muted-foreground">
                     Fill in all required fields above to test the connection.
                   </p>
+                )}
+                {connectionState === "connected" && (
+                  <Alert className="mt-3 border-success/30 bg-success/10 [&>svg]:text-success">
+                    <CheckCircle2 />
+                    <AlertDescription className="text-success">
+                      {connectionMessage ?? "Connected"}
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {connectionState === "error" && (
+                  <Alert variant="destructive" className="mt-3">
+                    <AlertCircle />
+                    <AlertDescription>{connectionMessage ?? "Connection failed"}</AlertDescription>
+                  </Alert>
                 )}
               </section>
             </>
