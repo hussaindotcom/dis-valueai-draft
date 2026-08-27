@@ -1,10 +1,22 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Bot, KeyRound, Loader2, Plug } from "lucide-react";
+import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
 import { Metric, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { IdpConnectionSheet } from "@/components/orchestra/IdpConnectionSheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import {
   knownIdps,
   customIdpOptions,
@@ -12,7 +24,7 @@ import {
   type KnownIdp,
   type CustomIdpOption,
 } from "@/lib/idp-connections";
-import { listSavedIntegrations } from "@/lib/idp-api";
+import { listSavedIntegrations, deleteIdpIntegration } from "@/lib/idp-api";
 
 type ConnectedEntry = {
   id: string;
@@ -118,8 +130,24 @@ function CustomIdpCard({
   );
 }
 
-function SavedIntegrationRow({ entry, onManage }: { entry: ConnectedEntry; onManage: () => void }) {
+function SavedIntegrationRow({
+  entry,
+  onManage,
+  onDisconnect,
+}: {
+  entry: ConnectedEntry;
+  onManage: () => void;
+  onDisconnect: () => Promise<void>;
+}) {
   const resolved = findEntry(entry.id);
+  const [disconnecting, setDisconnecting] = useState(false);
+
+  async function handleConfirmDisconnect() {
+    setDisconnecting(true);
+    await onDisconnect();
+    setDisconnecting(false);
+  }
+
   return (
     <div className="panel flex items-center justify-between gap-3 p-4">
       <div className="flex items-center gap-3">
@@ -146,6 +174,36 @@ function SavedIntegrationRow({ entry, onManage }: { entry: ConnectedEntry; onMan
         >
           Manage
         </button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <button
+              type="button"
+              disabled={disconnecting}
+              className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+            >
+              {disconnecting ? (
+                <span className="flex items-center gap-1">
+                  <Loader2 className="size-3 animate-spin" /> Disconnecting...
+                </span>
+              ) : (
+                "Disconnect"
+              )}
+            </button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Disconnect {entry.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This removes the saved connection and its stored credentials from the backend.
+                You'll need to reconnect and re-enter credentials to use it again.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleConfirmDisconnect}>Disconnect</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   );
@@ -207,6 +265,20 @@ function IntegrationHubPage() {
     if (resolved) setActiveSheet(resolved);
   }
 
+  async function handleDisconnect(id: string, name: string) {
+    const ok = await deleteIdpIntegration(id);
+    if (ok) {
+      setConnectedEntries((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      toast.success(`${name} disconnected`);
+    } else {
+      toast.error(`Couldn't disconnect ${name}`);
+    }
+  }
+
   return (
     <AppShell title="Integration Hub" breadcrumb={["valuemomentum", "integrations"]}>
       <div className="panel mb-6 flex flex-wrap items-start justify-between gap-4 p-6">
@@ -263,7 +335,12 @@ function IntegrationHubPage() {
       ) : connectedList.length > 0 ? (
         <div className="mb-8 space-y-3">
           {connectedList.map((entry) => (
-            <SavedIntegrationRow key={entry.id} entry={entry} onManage={() => openFromSavedRow(entry.id)} />
+            <SavedIntegrationRow
+              key={entry.id}
+              entry={entry}
+              onManage={() => openFromSavedRow(entry.id)}
+              onDisconnect={() => handleDisconnect(entry.id, entry.name)}
+            />
           ))}
         </div>
       ) : (
