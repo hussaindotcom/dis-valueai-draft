@@ -2,5 +2,4 @@
 .output
 node_modules
 .env
-.env.*
 npm-debug.log*
