@@ -86,6 +86,9 @@ export function IdpConnectionSheet({
   const [values, setValues] = useState<Record<string, string>>({});
   const [file, setFile] = useState<File | null>(null);
   const [existingFileName, setExistingFileName] = useState<string | undefined>();
+  const [configuredSecretFields, setConfiguredSecretFields] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [connectionState, setConnectionState] = useState<"idle" | "testing" | "connected" | "error">(
     "idle",
   );
@@ -93,9 +96,9 @@ export function IdpConnectionSheet({
   const [saving, setSaving] = useState(false);
   const [hydrating, setHydrating] = useState(true);
 
-  // If this entry is already connected, prefill the form with what's
-  // actually saved (decrypted server-side) instead of showing a blank form —
-  // this is what makes "Manage" meaningfully different from "Configure".
+  // If this entry is already connected, prefill only its non-secret values.
+  // The backend reports which secret fields are configured without returning
+  // their decrypted values.
   // A fresh Test is still required before Save unlocks again, even though
   // this data was previously verified: field values could be stale, and a
   // prior test result should never be trusted blindly.
@@ -103,12 +106,18 @@ export function IdpConnectionSheet({
     if (!open) return;
     let cancelled = false;
     setHydrating(true);
+    setValues({});
+    setPath(defaultPath(root));
+    setFile(null);
+    setExistingFileName(undefined);
+    setConfiguredSecretFields(new Set());
     async function hydrate() {
       const detail = await getIdpConnection(entryId);
       if (cancelled) return;
       if (detail) {
         setPath(detail.path);
         setValues(detail.fields);
+        setConfiguredSecretFields(new Set(detail.configured_secret_fields));
         setExistingFileName(detail.file_name ?? undefined);
       }
       setHydrating(false);
@@ -117,7 +126,7 @@ export function IdpConnectionSheet({
     return () => {
       cancelled = true;
     };
-  }, [open, entryId]);
+  }, [open, entryId, root]);
 
   const { levels, leaf } = resolveLevels(root, path);
 
@@ -125,6 +134,7 @@ export function IdpConnectionSheet({
     ? leaf.fields.every((field) => {
         if (field.optional) return true;
         if (field.kind === "file") return Boolean(file) || Boolean(existingFileName);
+        if (field.kind === "secret" && configuredSecretFields.has(field.key)) return true;
         return Boolean(values[field.key]?.trim());
       })
     : false;
@@ -137,6 +147,7 @@ export function IdpConnectionSheet({
     setValues({});
     setFile(null);
     setExistingFileName(undefined);
+    setConfiguredSecretFields(new Set());
     setConnectionState("idle");
     setConnectionMessage(undefined);
   }
@@ -164,7 +175,13 @@ export function IdpConnectionSheet({
     const result = await saveIdpIntegration(entryId, path, values, file);
     setSaving(false);
     if (result.success) {
-      toast.success(result.message ?? `${title} connection saved`);
+      if (result.discovery_status === "failed") {
+        toast.warning(`${title} connection saved, but discovery failed`, {
+          description: result.message,
+        });
+      } else {
+        toast.success(result.message ?? `${title} connection saved`);
+      }
       onSaved?.(leaf?.label);
       onOpenChange(false);
     } else {
@@ -206,7 +223,19 @@ export function IdpConnectionSheet({
       );
     }
     if (field.kind === "secret") {
-      return <SecretInput value={values[field.key] ?? ""} onChange={(v) => setValue(field.key, v)} />;
+      return (
+        <div>
+          <SecretInput
+            value={values[field.key] ?? ""}
+            onChange={(v) => setValue(field.key, v)}
+          />
+          {configuredSecretFields.has(field.key) && !values[field.key] ? (
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              A credential is configured. Leave this blank to keep it unchanged.
+            </p>
+          ) : null}
+        </div>
+      );
     }
     return (
       <Input

@@ -176,6 +176,51 @@ export type PlatformCatalog = {
   }[];
 };
 
+export type DiscoveredCapability = {
+  connection_id: string;
+  provider_type: string;
+  provider_instance_id: string;
+  provider_display_name: string;
+  provider_environment: string;
+  catalog_revision: string;
+  catalog_stale: boolean;
+  capability_id: string;
+  version: string;
+  schema_digest: string;
+  canonical_operation: string;
+  title: string;
+  description: string;
+  plane: "developer" | "integration" | "resource" | "security" | "observability";
+  category: string;
+  kind: "query" | "action" | "trigger" | "monitor" | "policy";
+  lifecycle: "experimental" | "stable" | "deprecated" | "retired";
+  input_schema: Record<string, unknown>;
+  output_schema: Record<string, unknown>;
+  ports: {
+    inputs?: Array<{ name: string; semanticType: string }>;
+    outputs?: Array<{ name: string; semanticType: string }>;
+  };
+  semantics: {
+    sideEffect?: "read" | "write" | "delete";
+    risk?: "low" | "medium" | "high" | "critical";
+    [key: string]: unknown;
+  };
+  execution: { enabled?: boolean; mode?: string; [key: string]: unknown };
+  required_scopes: string[];
+  ui_hints: { icon?: string; keywords?: string[]; [key: string]: unknown };
+  availability: "available" | "degraded" | "unavailable" | "unknown";
+  availability_reason: string;
+  policy_status: "auto_enabled" | "pending_review" | "enabled" | "disabled";
+  enabled: boolean;
+  checked_at: string | null;
+};
+
+export type DiscoveredCapabilityCatalog = {
+  revision: string | null;
+  generated_at: string;
+  items: DiscoveredCapability[];
+};
+
 async function request<T>(path: string, init?: RequestInit, baseUrl = platformApiUrl): Promise<T> {
   await keycloak.updateToken(30);
 
@@ -270,6 +315,7 @@ export const platformApi = {
     request<void>(`/runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
   listComponents: () => request<SoftwareComponent[]>("/components"),
   getCatalog: () => request<PlatformCatalog>("/catalog"),
+  listCapabilities: () => request<DiscoveredCapabilityCatalog>("/capabilities"),
   getComponent: (componentId: string) =>
     request<SoftwareComponent>(`/components/${encodeURIComponent(componentId)}`),
   listApprovals: (status?: PlatformApproval["status"]) =>

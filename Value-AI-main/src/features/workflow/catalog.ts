@@ -735,7 +735,15 @@ export const workflowCatalog: CatalogBranch[] = [
   },
 ];
 
+let discoveredProviders: ProviderNodeDefinition[] = [];
+
+export function registerDiscoveredProviders(providers: ProviderNodeDefinition[]) {
+  discoveredProviders = [...providers];
+}
+
 export function findProvider(providerId: string) {
+  const discovered = discoveredProviders.find((item) => item.id === providerId);
+  if (discovered) return discovered;
   for (const categoryDefinition of orchestratorCategories) {
     const provider = categoryDefinition.providers.find((item) => item.id === providerId);
     if (provider) return provider;

@@ -55,6 +55,13 @@ export type ProviderNodeDefinition = {
   parameters: ParameterDefinition[];
   inputs: string[];
   outputs: string[];
+  discovered?: boolean;
+  lifecycle?: "experimental" | "stable" | "deprecated" | "retired";
+  availability?: "available" | "degraded" | "unavailable" | "unknown";
+  availabilityReason?: string;
+  policyStatus?: "auto_enabled" | "pending_review" | "enabled" | "disabled";
+  capabilityVersion?: string;
+  schemaDigest?: string;
   runtime?: {
     executor: "demo" | "agent" | "approval" | "catalog";
     agent?: "scm" | "cloud" | "kubernetes";

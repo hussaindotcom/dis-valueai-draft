@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Bot, KeyRound, Loader2, Plug } from "lucide-react";
+import { Bot, KeyRound, Loader2, Plug, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
@@ -24,12 +24,22 @@ import {
   type KnownIdp,
   type CustomIdpOption,
 } from "@/lib/idp-connections";
-import { listSavedIntegrations, deleteIdpIntegration } from "@/lib/idp-api";
+import {
+  deleteIdpIntegration,
+  discoverIdpCapabilities,
+  getIdpDiscoveryStatus,
+  listSavedIntegrations,
+} from "@/lib/idp-api";
 
 type ConnectedEntry = {
   id: string;
   name: string;
   detail?: string;
+  providerState?: string;
+  providerHealth?: string;
+  capabilityCount?: number;
+  catalogRevision?: string | null;
+  lastError?: string | null;
 };
 
 function findEntry(id: string): { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption } | null {
@@ -134,18 +144,36 @@ function SavedIntegrationRow({
   entry,
   onManage,
   onDisconnect,
+  onDiscover,
 }: {
   entry: ConnectedEntry;
   onManage: () => void;
   onDisconnect: () => Promise<void>;
+  onDiscover?: () => Promise<void>;
 }) {
   const resolved = findEntry(entry.id);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [discovering, setDiscovering] = useState(false);
+  const providerTone =
+    entry.providerHealth === "healthy"
+      ? "success"
+      : entry.providerHealth === "degraded"
+        ? "warning"
+        : entry.providerHealth === "error"
+          ? "danger"
+          : "neutral";
 
   async function handleConfirmDisconnect() {
     setDisconnecting(true);
     await onDisconnect();
     setDisconnecting(false);
+  }
+
+  async function handleDiscover() {
+    if (!onDiscover) return;
+    setDiscovering(true);
+    await onDiscover();
+    setDiscovering(false);
   }
 
   return (
@@ -163,10 +191,36 @@ function SavedIntegrationRow({
         <div>
           <p className="text-sm font-semibold">{entry.name}</p>
           {entry.detail && <p className="text-xs text-muted-foreground">{entry.detail}</p>}
+          {entry.id === "valueops" ? (
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {entry.capabilityCount ?? 0} capabilities · {entry.providerState ?? "not discovered"}
+              {entry.catalogRevision ? ` · revision ${entry.catalogRevision}` : ""}
+            </p>
+          ) : null}
+          {entry.lastError ? (
+            <p className="mt-1 max-w-xl text-[11px] text-destructive">{entry.lastError}</p>
+          ) : null}
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <Pill variant="success">Connected</Pill>
+        <Pill variant={entry.id === "valueops" ? providerTone : "success"}>
+          {entry.id === "valueops" ? entry.providerHealth ?? "pending" : "Connected"}
+        </Pill>
+        {onDiscover ? (
+          <button
+            type="button"
+            disabled={discovering}
+            onClick={() => void handleDiscover()}
+            className="flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted/50 disabled:opacity-50"
+          >
+            {discovering ? (
+              <Loader2 className="size-3 animate-spin" />
+            ) : (
+              <RefreshCw className="size-3" />
+            )}
+            Discover
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onManage}
@@ -240,7 +294,22 @@ function IntegrationHubPage() {
         if (!resolved) continue;
         const name = resolved.kind === "known" ? resolved.idp.name : resolved.option.name;
         const detail = resolveLeafLabel(entryRoot(resolved), item.path);
-        entries[item.entry_id] = { id: item.entry_id, name, detail };
+        const discovery =
+          item.entry_id === "valueops" ? await getIdpDiscoveryStatus(item.entry_id) : null;
+        entries[item.entry_id] = {
+          id: item.entry_id,
+          name,
+          detail,
+          ...(discovery
+            ? {
+                providerState: discovery.state,
+                providerHealth: discovery.health,
+                capabilityCount: discovery.capability_count,
+                catalogRevision: discovery.catalog_revision,
+                lastError: discovery.last_error,
+              }
+            : {}),
+        };
       }
       setConnectedEntries(entries);
       setLoadingSaved(false);
@@ -254,10 +323,48 @@ function IntegrationHubPage() {
   const totalEntries = knownIdps.length + customIdpOptions.length;
   const connectedList = Object.values(connectedEntries);
   const connectedCount = connectedList.length;
+  const errorCount = connectedList.filter(
+    (entry) => entry.providerHealth === "degraded" || entry.providerHealth === "error",
+  ).length;
   const coverage = totalEntries > 0 ? Math.round((connectedCount / totalEntries) * 100) : 0;
 
   function markConnected(id: string, name: string, detail?: string) {
     setConnectedEntries((prev) => ({ ...prev, [id]: { id, name, detail } }));
+    if (id === "valueops") {
+      void refreshDiscoveryState(id);
+    }
+  }
+
+  async function refreshDiscoveryState(id: string) {
+    const discovery = await getIdpDiscoveryStatus(id);
+    if (!discovery) return;
+    setConnectedEntries((previous) => {
+      const current = previous[id];
+      if (!current) return previous;
+      return {
+        ...previous,
+        [id]: {
+          ...current,
+          providerState: discovery.state,
+          providerHealth: discovery.health,
+          capabilityCount: discovery.capability_count,
+          catalogRevision: discovery.catalog_revision,
+          lastError: discovery.last_error,
+        },
+      };
+    });
+  }
+
+  async function handleDiscover(id: string, name: string) {
+    const result = await discoverIdpCapabilities(id);
+    await refreshDiscoveryState(id);
+    if (result.success) {
+      toast.success(`${name} capabilities refreshed`, {
+        description: result.message,
+      });
+    } else {
+      toast.error(`${name} discovery failed`, { description: result.message });
+    }
   }
 
   function openFromSavedRow(id: string) {
@@ -297,7 +404,7 @@ function IntegrationHubPage() {
             <div className="mt-3 flex flex-wrap gap-2">
               <Pill variant="neutral">{totalEntries} integrations</Pill>
               <Pill variant="neutral">{connectedCount} connected</Pill>
-              <Pill variant="success">0 errors</Pill>
+              <Pill variant={errorCount ? "danger" : "success"}>{errorCount} errors</Pill>
             </div>
           </div>
         </div>
@@ -313,7 +420,12 @@ function IntegrationHubPage() {
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="Total integrations" value={String(totalEntries)} />
         <Metric label="Connected" value={String(connectedCount)} hint={`${coverage}% coverage`} />
-        <Metric label="Errors" value="0" hint="All healthy" trend="up" />
+        <Metric
+          label="Errors"
+          value={String(errorCount)}
+          hint={errorCount ? "Provider discovery needs attention" : "All healthy"}
+          trend={errorCount ? "down" : "up"}
+        />
         <Metric label="Data freshness" value="< 5m" hint="Syncing: 0" />
       </div>
 
@@ -340,6 +452,9 @@ function IntegrationHubPage() {
               entry={entry}
               onManage={() => openFromSavedRow(entry.id)}
               onDisconnect={() => handleDisconnect(entry.id, entry.name)}
+              {...(entry.id === "valueops"
+                ? { onDiscover: () => handleDiscover(entry.id, entry.name) }
+                : {})}
             />
           ))}
         </div>

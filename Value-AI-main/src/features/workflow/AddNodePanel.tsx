@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { workflowCatalog } from "./catalog";
+import { workflowCatalog as defaultWorkflowCatalog } from "./catalog";
 import { ProviderIcon } from "./ProviderIcon";
 import type {
   CatalogBranch,
@@ -71,6 +71,11 @@ function ProviderOption({
   onSelect: (provider: ProviderNodeDefinition) => void;
 }) {
   const isExecutable = Boolean(provider.runtime);
+  const discoveredStatus = provider.discovered
+    ? [provider.capabilityVersion, provider.availability, provider.policyStatus]
+        .filter(Boolean)
+        .join(" · ")
+    : null;
 
   return (
     <button
@@ -82,7 +87,9 @@ function ProviderOption({
       title={
         isExecutable
           ? `Configure ${provider.label}`
-          : `${provider.label} requires its backend connector before it can be added to an executable workflow.`
+          : provider.discovered
+            ? `${provider.label} was discovered successfully. ${provider.availabilityReason ?? "Availability has not been reported."} Its Orchestra execution contract is not enabled yet.`
+            : `${provider.label} requires its backend connector before it can be added to an executable workflow.`
       }
       className={cn(
         "glass-option group mx-2 my-1 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-xl border border-white/45 py-2.5 pl-7 pr-3 text-left transition-all duration-300",
@@ -105,7 +112,7 @@ function ProviderOption({
           {provider.label}
         </span>
         <span className="mono flex items-center gap-1.5 truncate text-[9px] text-muted-foreground">
-          {isExecutable ? provider.id : "Connector required"}
+          {isExecutable ? provider.id : discoveredStatus ?? "Connector required"}
         </span>
       </span>
     </button>
@@ -238,18 +245,24 @@ function CatalogSection({
 export function AddNodePanel({
   onSelectProvider,
   onClose,
+  catalogSource = defaultWorkflowCatalog,
+  catalogLoading = false,
+  catalogError,
 }: {
   onSelectProvider: (provider: ProviderNodeDefinition) => void;
   onClose: () => void;
+  catalogSource?: CatalogBranch[];
+  catalogLoading?: boolean;
+  catalogError?: string;
 }) {
   const [query, setQuery] = useState("");
   const normalizedQuery = query.trim().toLowerCase();
   const catalog = useMemo(
     () =>
-      workflowCatalog
+      catalogSource
         .map((branch) => filterBranch(branch, normalizedQuery))
         .filter((branch): branch is CatalogBranch => branch !== null),
-    [normalizedQuery],
+    [catalogSource, normalizedQuery],
   );
 
   return (
@@ -282,6 +295,16 @@ export function AddNodePanel({
         </div>
       </div>
       <ScrollArea className="min-h-0 flex-1">
+        {catalogLoading ? (
+          <p className="px-4 py-3 text-[11px] text-muted-foreground">
+            Loading discovered ValueOps capabilities...
+          </p>
+        ) : null}
+        {catalogError ? (
+          <p className="mx-3 my-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-[11px] text-destructive">
+            {catalogError}
+          </p>
+        ) : null}
         {catalog.length ? (
           catalog.map((branch) => (
             <CatalogSection

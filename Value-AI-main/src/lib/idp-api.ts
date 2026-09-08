@@ -28,6 +28,9 @@ const API_BASE =
 export type IdpApiResult = {
   success: boolean;
   message?: string;
+  discovery_run_id?: string | null;
+  discovery_status?: string | null;
+  capabilities_discovered?: number | null;
 };
 
 export type SavedIntegration = {
@@ -40,6 +43,32 @@ export type SavedIntegration = {
 
 export type SavedIntegrationDetail = SavedIntegration & {
   fields: Record<string, string>;
+  configured_secret_fields: string[];
+};
+
+export type IdpDiscoveryStatus = {
+  connection_id: string;
+  provider_type: string;
+  instance_id: string;
+  display_name: string;
+  environment: string;
+  state: string;
+  health: string;
+  protocol_version: string;
+  primary_plane: string;
+  supported_planes: string[];
+  catalog_revision: string | null;
+  catalog_digest: string | null;
+  capability_count: number;
+  last_discovery_at: string | null;
+  last_error: string | null;
+  latest_discovery: {
+    id: string;
+    trigger: string;
+    status: string;
+    counts: Record<string, number>;
+    validation_errors: string[];
+  } | null;
 };
 
 function buildFormData(path: string[], values: Record<string, string>, file: File | null): FormData {
@@ -63,7 +92,7 @@ async function postIdpRequest(
       body: buildFormData(path, values, file),
     });
 
-    let data: { success?: boolean; message?: string } = {};
+    let data: Partial<IdpApiResult> & { detail?: string } = {};
     try {
       data = await res.json();
     } catch {
@@ -71,9 +100,12 @@ async function postIdpRequest(
     }
 
     if (!res.ok) {
-      return { success: false, message: data.message ?? `Request failed (HTTP ${res.status})` };
+      return {
+        success: false,
+        message: data.message ?? data.detail ?? `Request failed (HTTP ${res.status})`,
+      };
     }
-    return { success: Boolean(data.success), message: data.message };
+    return { ...data, success: Boolean(data.success) };
   } catch (err) {
     return {
       success: false,
@@ -111,11 +143,7 @@ export async function listSavedIntegrations(): Promise<SavedIntegration[]> {
   }
 }
 
-/** Fetches a single saved connection WITH its decrypted field values — only
- * call this when the person explicitly opens "Manage" on a specific,
- * already-connected integration. Returns null if nothing is saved for this
- * entry yet (a fresh "Configure" rather than "Manage"), so callers can just
- * fall through to a blank form. */
+/** Fetches non-secret values plus the names of configured secret fields. */
 export async function getIdpConnection(entryId: string): Promise<SavedIntegrationDetail | null> {
   try {
     const res = await fetch(`${API_BASE}/${encodeURIComponent(entryId)}`);
@@ -132,5 +160,38 @@ export async function deleteIdpIntegration(entryId: string): Promise<boolean> {
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+export async function discoverIdpCapabilities(entryId: string): Promise<IdpApiResult> {
+  try {
+    const res = await fetch(`${API_BASE}/${encodeURIComponent(entryId)}/discover`, {
+      method: "POST",
+    });
+    const data = (await res.json()) as IdpApiResult & { detail?: string };
+    if (!res.ok) {
+      return {
+        success: false,
+        message: data.message ?? data.detail ?? `Request failed (HTTP ${res.status})`,
+      };
+    }
+    return data;
+  } catch (error) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Capability discovery request failed",
+    };
+  }
+}
+
+export async function getIdpDiscoveryStatus(
+  entryId: string,
+): Promise<IdpDiscoveryStatus | null> {
+  try {
+    const res = await fetch(`${API_BASE}/${encodeURIComponent(entryId)}/discovery`);
+    if (!res.ok) return null;
+    return (await res.json()) as IdpDiscoveryStatus;
+  } catch {
+    return null;
   }
 }

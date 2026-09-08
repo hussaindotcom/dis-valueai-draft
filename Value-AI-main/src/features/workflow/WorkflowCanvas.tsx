@@ -29,7 +29,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AddNodePanel } from "./AddNodePanel";
-import { createConfiguredNodeData, findProvider, findProviderForRuntime } from "./catalog";
+import {
+  createConfiguredNodeData,
+  findProvider,
+  findProviderForRuntime,
+  workflowCatalog,
+} from "./catalog";
+import { mergeDiscoveredCapabilities } from "./discovered-capabilities";
 import { platformApi } from "@/lib/platform-api";
 import { defaultConfiguration } from "./parameter-utils";
 import { ProviderConfigurationPanel } from "./ProviderConfigurationPanel";
@@ -127,6 +133,9 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [draftConfiguration, setDraftConfiguration] = useState<DraftConfiguration | null>(null);
   const [pendingConnectionSourceId, setPendingConnectionSourceId] = useState<string | null>(null);
+  const [catalogSource, setCatalogSource] = useState(workflowCatalog);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string>();
   const [glowTransferNodeIds, setGlowTransferNodeIds] = useState<Set<string>>(() => new Set());
   const nodeSequence = useRef(0);
   const glowTransferTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -135,6 +144,31 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   );
   const canvasRef = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition } = useReactFlow<WorkflowNode, WorkflowEdge>();
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCapabilityCatalog() {
+      try {
+        const discovered = await platformApi.listCapabilities();
+        if (cancelled) return;
+        setCatalogSource(mergeDiscoveredCapabilities(workflowCatalog, discovered.items));
+        setCatalogError(undefined);
+      } catch (error) {
+        if (cancelled) return;
+        setCatalogError(
+          error instanceof Error
+            ? `Discovered capabilities are unavailable: ${error.message}`
+            : "Discovered capabilities are unavailable.",
+        );
+      } finally {
+        if (!cancelled) setCatalogLoading(false);
+      }
+    }
+    void loadCapabilityCatalog();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (persistedWorkflowId) {
@@ -873,7 +907,13 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
         </section>
 
         {panelOpen && !draftConfiguration ? (
-          <AddNodePanel onSelectProvider={selectProvider} onClose={closePanel} />
+          <AddNodePanel
+            onSelectProvider={selectProvider}
+            onClose={closePanel}
+            catalogSource={catalogSource}
+            catalogLoading={catalogLoading}
+            catalogError={catalogError}
+          />
         ) : null}
 
         {draftConfiguration && activeProvider && typeof document !== "undefined"
