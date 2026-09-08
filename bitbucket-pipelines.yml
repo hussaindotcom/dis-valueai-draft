@@ -2,7 +2,7 @@ image: docker:20.10.16
 
 pipelines:
   branches:
-    discovery:
+    feature/ghulam:
       - step:
           name: Build and Push Docker Image
           services:
@@ -11,12 +11,11 @@ pipelines:
             # Docker Hub credentials must be secured Bitbucket repository variables.
             - test -n "$DOCKER_USER" && test -n "$DOCKER_PASS"
             - echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
-            - cd Value-AI-main/
 
             # Build the Value AI frontend with an immutable build-number tag.
             - VERSION="$BITBUCKET_BUILD_NUMBER"
             - IMAGE_NAME="docker.io/$DOCKER_USER/valueai-frontend"
-            - docker build --pull -f Dockerfile -t "$IMAGE_NAME:$VERSION" -t "$IMAGE_NAME:latest" Value-AI-main
+            - docker build --pull -f Value-AI-main/Dockerfile -t "$IMAGE_NAME:$VERSION" -t "$IMAGE_NAME:latest" Value-AI-main
 
             # Publish the immutable version and the current feature image.
             - docker push "$IMAGE_NAME:$VERSION"
