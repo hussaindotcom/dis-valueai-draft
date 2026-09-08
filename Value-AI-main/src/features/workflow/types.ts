@@ -63,11 +63,14 @@ export type ProviderNodeDefinition = {
   capabilityVersion?: string;
   schemaDigest?: string;
   runtime?: {
-    executor: "demo" | "agent" | "approval" | "catalog";
+    executor: "demo" | "agent" | "approval" | "catalog" | "capability";
     agent?: "scm" | "cloud" | "kubernetes";
     action?: string;
     kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";
-    provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog";
+    provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog" | "valueops";
+    connectionId?: string;
+    capabilityId?: string;
+    capabilityVersion?: string;
   };
 };
 

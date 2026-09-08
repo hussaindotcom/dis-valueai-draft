@@ -8,12 +8,15 @@ export type PlatformWorkflowDefinition = {
     key: string;
     provider_id?: string;
     label: string;
-    executor: "demo" | "agent" | "approval" | "catalog";
+    executor: "demo" | "agent" | "approval" | "catalog" | "capability";
     depends_on: string[];
     kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";
-    provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog";
+    provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog" | "valueops";
     agent?: "scm" | "cloud" | "kubernetes";
     action?: string;
+    connection_id?: string;
+    capability_id?: string;
+    capability_version?: string;
     description?: string;
     parameters?: Record<string, unknown>;
     input_keys?: string[];
@@ -243,6 +246,11 @@ export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflow
         provider: provider.runtime.provider,
         ...(provider.runtime.agent ? { agent: provider.runtime.agent } : {}),
         ...(provider.runtime.action ? { action: provider.runtime.action } : {}),
+        ...(provider.runtime.connectionId ? { connection_id: provider.runtime.connectionId } : {}),
+        ...(provider.runtime.capabilityId ? { capability_id: provider.runtime.capabilityId } : {}),
+        ...(provider.runtime.capabilityVersion
+          ? { capability_version: provider.runtime.capabilityVersion }
+          : {}),
         description: provider.description,
         ...(Object.keys(parameters).length ? { parameters } : {}),
         input_keys: Object.keys(parameters),

@@ -1,3 +1,5 @@
+import keycloak from "@/auth/keycloak";
+
 // API client for the Integration Hub's connect flow, matching the backend
 // implemented in app/integration_hub.py.
 //
@@ -22,7 +24,7 @@
 //   { "success": false, "message": "human-readable reason for failure" }
 
 const API_BASE =
-  (import.meta.env.VITE_INTEGRATIONS_API_BASE_URL as string | undefined) ??
+  (import.meta.env["VITE_INTEGRATIONS_API_BASE_URL"] as string | undefined) ??
   "/api/v1/integrations/hub";
 
 export type IdpApiResult = {
@@ -45,6 +47,13 @@ export type SavedIntegrationDetail = SavedIntegration & {
   fields: Record<string, string>;
   configured_secret_fields: string[];
 };
+
+async function authorizedFetch(input: RequestInfo | URL, init: RequestInit = {}) {
+  await keycloak.updateToken(30);
+  const headers = new Headers(init.headers);
+  if (keycloak.token) headers.set("Authorization", `Bearer ${keycloak.token}`);
+  return fetch(input, { ...init, headers });
+}
 
 export type IdpDiscoveryStatus = {
   connection_id: string;
@@ -71,7 +80,11 @@ export type IdpDiscoveryStatus = {
   } | null;
 };
 
-function buildFormData(path: string[], values: Record<string, string>, file: File | null): FormData {
+function buildFormData(
+  path: string[],
+  values: Record<string, string>,
+  file: File | null,
+): FormData {
   const formData = new FormData();
   formData.append("path", JSON.stringify(path));
   formData.append("fields", JSON.stringify(values));
@@ -87,7 +100,7 @@ async function postIdpRequest(
   file: File | null,
 ): Promise<IdpApiResult> {
   try {
-    const res = await fetch(`${API_BASE}/${encodeURIComponent(entryId)}/${endpoint}`, {
+    const res = await authorizedFetch(`${API_BASE}/${encodeURIComponent(entryId)}/${endpoint}`, {
       method: "POST",
       body: buildFormData(path, values, file),
     });
@@ -134,7 +147,7 @@ export function saveIdpIntegration(
 
 export async function listSavedIntegrations(): Promise<SavedIntegration[]> {
   try {
-    const res = await fetch(API_BASE);
+    const res = await authorizedFetch(API_BASE);
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data) ? data : [];
@@ -146,7 +159,7 @@ export async function listSavedIntegrations(): Promise<SavedIntegration[]> {
 /** Fetches non-secret values plus the names of configured secret fields. */
 export async function getIdpConnection(entryId: string): Promise<SavedIntegrationDetail | null> {
   try {
-    const res = await fetch(`${API_BASE}/${encodeURIComponent(entryId)}`);
+    const res = await authorizedFetch(`${API_BASE}/${encodeURIComponent(entryId)}`);
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -156,7 +169,9 @@ export async function getIdpConnection(entryId: string): Promise<SavedIntegratio
 
 export async function deleteIdpIntegration(entryId: string): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE}/${encodeURIComponent(entryId)}`, { method: "DELETE" });
+    const res = await authorizedFetch(`${API_BASE}/${encodeURIComponent(entryId)}`, {
+      method: "DELETE",
+    });
     return res.ok;
   } catch {
     return false;
@@ -165,7 +180,7 @@ export async function deleteIdpIntegration(entryId: string): Promise<boolean> {
 
 export async function discoverIdpCapabilities(entryId: string): Promise<IdpApiResult> {
   try {
-    const res = await fetch(`${API_BASE}/${encodeURIComponent(entryId)}/discover`, {
+    const res = await authorizedFetch(`${API_BASE}/${encodeURIComponent(entryId)}/discover`, {
       method: "POST",
     });
     const data = (await res.json()) as IdpApiResult & { detail?: string };
@@ -184,11 +199,9 @@ export async function discoverIdpCapabilities(entryId: string): Promise<IdpApiRe
   }
 }
 
-export async function getIdpDiscoveryStatus(
-  entryId: string,
-): Promise<IdpDiscoveryStatus | null> {
+export async function getIdpDiscoveryStatus(entryId: string): Promise<IdpDiscoveryStatus | null> {
   try {
-    const res = await fetch(`${API_BASE}/${encodeURIComponent(entryId)}/discovery`);
+    const res = await authorizedFetch(`${API_BASE}/${encodeURIComponent(entryId)}/discovery`);
     if (!res.ok) return null;
     return (await res.json()) as IdpDiscoveryStatus;
   } catch {

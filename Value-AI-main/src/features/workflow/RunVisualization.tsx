@@ -68,6 +68,7 @@ function providerLabel(definition: GoldenPathNode | undefined) {
     aws: "AWS",
     openshift: "OpenShift",
     catalog: "Software catalog",
+    valueops: "ValueOps",
   }[definition?.provider ?? "valueai"];
 }
 

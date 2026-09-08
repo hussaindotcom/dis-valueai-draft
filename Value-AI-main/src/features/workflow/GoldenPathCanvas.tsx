@@ -87,6 +87,7 @@ function providerLabel(node: GoldenPathNode) {
     aws: "AWS",
     openshift: "OpenShift",
     catalog: "Software catalog",
+    valueops: "ValueOps",
   }[node.provider ?? "valueai"];
 }
 

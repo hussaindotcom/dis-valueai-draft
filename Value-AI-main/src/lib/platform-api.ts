@@ -57,11 +57,14 @@ export type GoldenPathNode = {
   depends_on: string[];
   agent?: string;
   action?: string;
+  connection_id?: string;
+  capability_id?: string;
+  capability_version?: string;
   approval_summary?: string;
   fail_when_input?: string;
   parameters?: Record<string, unknown>;
   kind?: "trigger" | "action" | "policy" | "approval" | "catalog" | "monitor";
-  provider?: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog";
+  provider?: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog" | "valueops";
   description?: string;
   input_keys?: string[];
   output_keys?: string[];
@@ -97,7 +100,7 @@ export type NodeRun = {
   id: string;
   node_key: string;
   label: string;
-  executor: "demo" | "approval" | "agent" | "catalog";
+  executor: "demo" | "approval" | "agent" | "catalog" | "capability";
   position: number;
   status: string;
   attempt: number;
@@ -191,6 +194,8 @@ export type DiscoveredCapability = {
   title: string;
   description: string;
   plane: "developer" | "integration" | "resource" | "security" | "observability";
+  capability_level: "agentic" | "valueops_observability";
+  domain: string;
   category: string;
   kind: "query" | "action" | "trigger" | "monitor" | "policy";
   lifecycle: "experimental" | "stable" | "deprecated" | "retired";
@@ -205,7 +210,13 @@ export type DiscoveredCapability = {
     risk?: "low" | "medium" | "high" | "critical";
     [key: string]: unknown;
   };
-  execution: { enabled?: boolean; mode?: string; [key: string]: unknown };
+  execution: {
+    enabled?: boolean;
+    mode?: string;
+    method?: string;
+    path?: string;
+    [key: string]: unknown;
+  };
   required_scopes: string[];
   ui_hints: { icon?: string; keywords?: string[]; [key: string]: unknown };
   availability: "available" | "degraded" | "unavailable" | "unknown";

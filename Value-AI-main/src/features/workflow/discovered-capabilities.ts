@@ -106,12 +106,17 @@ function parameterFromSchema(
     type,
     icon: type === "boolean" ? "ToggleLeft" : type === "number" ? "Hash" : "Braces",
     required,
-    ...(typeof schema["description"] === "string"
-      ? { description: schema["description"] }
-      : {}),
+    ...(typeof schema["description"] === "string" ? { description: schema["description"] } : {}),
     ...(configuredDefault !== undefined ? { defaultValue: configuredDefault } : {}),
     ...(options ? { options } : {}),
   };
+}
+
+function runtimeKind(capability: DiscoveredCapability) {
+  if (capability.kind === "monitor") return "monitor" as const;
+  if (capability.kind === "policy") return "policy" as const;
+  if (capability.kind === "trigger") return "trigger" as const;
+  return "action" as const;
 }
 
 function discoveredProvider(capability: DiscoveredCapability): ProviderNodeDefinition {
@@ -135,20 +140,17 @@ function discoveredProvider(capability: DiscoveredCapability): ProviderNodeDefin
       ? Object.keys(capability.output_schema["properties"] as Record<string, unknown>)
       : [];
   const keywords = Array.isArray(capability.ui_hints.keywords)
-    ? capability.ui_hints.keywords.filter(
-        (value): value is string => typeof value === "string",
-      )
+    ? capability.ui_hints.keywords.filter((value): value is string => typeof value === "string")
     : [];
 
   return {
     id: `discovered:${capability.connection_id}:${capability.capability_id}:${capability.version}`,
     label: capability.title,
-    categoryId: `valueops_discovered_${capability.plane}_${capability.category}`,
-    categoryLabel: labelFromIdentifier(capability.category),
+    categoryId: `valueops_discovered_${capability.connection_id}_${capability.capability_level}_${capability.domain}_${capability.category}`,
+    categoryLabel: `${labelFromIdentifier(capability.domain)} · ${labelFromIdentifier(capability.category)}`,
     plane: planeMapping[capability.plane],
     description: capability.description,
-    icon:
-      typeof capability.ui_hints.icon === "string" ? capability.ui_hints.icon : "Workflow",
+    icon: typeof capability.ui_hints.icon === "string" ? capability.ui_hints.icon : "Workflow",
     keywords: [
       "valueops",
       "discovered",
@@ -174,6 +176,18 @@ function discoveredProvider(capability: DiscoveredCapability): ProviderNodeDefin
     policyStatus: capability.policy_status,
     capabilityVersion: capability.version,
     schemaDigest: capability.schema_digest,
+    ...(capability.enabled && capability.execution.enabled
+      ? {
+          runtime: {
+            executor: "capability" as const,
+            kind: runtimeKind(capability),
+            provider: "valueops" as const,
+            connectionId: capability.connection_id,
+            capabilityId: capability.capability_id,
+            capabilityVersion: capability.version,
+          },
+        }
+      : {}),
   };
 }
 
@@ -184,52 +198,65 @@ export function mergeDiscoveredCapabilities(
   const providers = capabilities.map(discoveredProvider);
   registerDiscoveredProviders(providers);
 
-  const categoriesByPlane = new Map<
-    DiscoveredCapability["plane"],
-    OrchestratorCategoryDefinition[]
-  >();
-  for (const plane of Object.keys(planeMapping) as DiscoveredCapability["plane"][]) {
-    const planeProviders = providers.filter((provider) => provider.plane === planeMapping[plane]);
-    const categoryIds = [...new Set(planeProviders.map((provider) => provider.categoryId))];
-    const categories = categoryIds.map((categoryId) => {
-      const categoryProviders = planeProviders.filter(
-        (provider) => provider.categoryId === categoryId,
+  return baseCatalog.map((branch) => {
+    const plane = (
+      Object.entries(branchMapping) as Array<[DiscoveredCapability["plane"], string]>
+    ).find(([, branchId]) => branchId === branch.id)?.[0];
+    if (!plane) return branch;
+
+    const planeCapabilities = capabilities.filter((item) => item.plane === plane);
+    const connectionIds = [...new Set(planeCapabilities.map((item) => item.connection_id))];
+    const connectionBranches = connectionIds.map((connectionId) => {
+      const connectionCapabilities = planeCapabilities.filter(
+        (item) => item.connection_id === connectionId,
       );
-      const first = categoryProviders[0]!;
+      const firstCapability = connectionCapabilities[0]!;
+      const levels = [...new Set(connectionCapabilities.map((item) => item.capability_level))];
       return {
-        id: categoryId,
-        label: first.categoryLabel,
-        description: `Capabilities discovered from ${
-          capabilities.find((item) => planeMapping[item.plane] === first.plane)
-            ?.provider_display_name ?? "ValueOps"
-        }.`,
-        icon: first.icon,
-        keywords: ["valueops", "discovered", first.categoryLabel],
-        plane: first.plane,
-        providers: categoryProviders,
+        id: `valueops-${connectionId}`,
+        label: firstCapability.provider_display_name,
+        icon: "Workflow",
+        children: levels.map((level) => {
+          const levelCapabilities = connectionCapabilities.filter(
+            (item) => item.capability_level === level,
+          );
+          const categoryIds = [
+            ...new Set(levelCapabilities.map((item) => `${item.domain}:${item.category}`)),
+          ];
+          return {
+            id: `valueops-${connectionId}-${level}`,
+            label: labelFromIdentifier(level),
+            icon: level === "agentic" ? "Bot" : "Activity",
+            categories: categoryIds.map((categoryKey) => {
+              const [domain = "unknown", category = "other"] = categoryKey.split(":");
+              const matching = levelCapabilities.filter(
+                (item) => item.domain === domain && item.category === category,
+              );
+              const matchingIds = new Set(
+                matching.map(
+                  (item) =>
+                    `discovered:${item.connection_id}:${item.capability_id}:${item.version}`,
+                ),
+              );
+              return {
+                id: `valueops-${connectionId}-${level}-${domain}-${category}`,
+                label: `${labelFromIdentifier(domain)} · ${labelFromIdentifier(category)}`,
+                description: `${labelFromIdentifier(level)} capabilities from ${firstCapability.provider_display_name}.`,
+                icon: matching[0]?.ui_hints.icon ?? "Workflow",
+                keywords: ["valueops", level, domain, category],
+                plane: planeMapping[plane],
+                providers: providers.filter((provider) => matchingIds.has(provider.id)),
+              };
+            }),
+          };
+        }),
       };
     });
-    if (categories.length) categoriesByPlane.set(plane, categories);
-  }
 
-  return baseCatalog.map((branch) => {
-    const plane = (Object.entries(branchMapping) as Array<[
-      DiscoveredCapability["plane"],
-      string,
-    ]>).find(([, branchId]) => branchId === branch.id)?.[0];
-    const categories = plane ? categoriesByPlane.get(plane) : undefined;
-    if (!plane || !categories?.length) return branch;
+    if (!connectionBranches.length) return branch;
     return {
       ...branch,
-      children: [
-        ...(branch.children ?? []),
-        {
-          id: `valueops-discovered-${plane}`,
-          label: "ValueOps (Discovered)",
-          icon: "Workflow",
-          categories,
-        },
-      ],
+      children: [...(branch.children ?? []), ...connectionBranches],
     };
   });
 }
