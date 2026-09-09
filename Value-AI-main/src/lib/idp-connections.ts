@@ -112,7 +112,12 @@ export const knownIdps: KnownIdp[] = [
           kind: "text",
           placeholder: "https://valueops.example.com",
         },
-        { key: "api_key", label: "Discovery API key", kind: "secret" },
+        {
+          key: "api_key",
+          label: "ValueOps platform API key",
+          kind: "secret",
+          placeholder: "vop_••••••••••••••••",
+        },
       ],
     },
   },

@@ -195,7 +195,30 @@ export function mergeDiscoveredCapabilities(
   baseCatalog: CatalogBranch[],
   capabilities: DiscoveredCapability[],
 ): CatalogBranch[] {
-  const providers = capabilities.map(discoveredProvider);
+  const orderedCapabilities = [...capabilities].sort((left, right) =>
+    [
+      left.plane,
+      left.provider_instance_id,
+      left.capability_level,
+      left.domain,
+      left.category,
+      left.capability_id,
+      left.version,
+    ]
+      .join(":")
+      .localeCompare(
+        [
+          right.plane,
+          right.provider_instance_id,
+          right.capability_level,
+          right.domain,
+          right.category,
+          right.capability_id,
+          right.version,
+        ].join(":"),
+      ),
+  );
+  const providers = orderedCapabilities.map(discoveredProvider);
   registerDiscoveredProviders(providers);
 
   return baseCatalog.map((branch) => {
@@ -204,7 +227,7 @@ export function mergeDiscoveredCapabilities(
     ).find(([, branchId]) => branchId === branch.id)?.[0];
     if (!plane) return branch;
 
-    const planeCapabilities = capabilities.filter((item) => item.plane === plane);
+    const planeCapabilities = orderedCapabilities.filter((item) => item.plane === plane);
     const connectionIds = [...new Set(planeCapabilities.map((item) => item.connection_id))];
     const connectionBranches = connectionIds.map((connectionId) => {
       const connectionCapabilities = planeCapabilities.filter(
