@@ -8,6 +8,7 @@ import {
   platformApi,
   type CapabilityCandidate,
   type CapabilityCandidateDetail,
+  type CapabilityOutboxEvent,
   type EffectiveCapability,
 } from "@/lib/platform-api";
 
@@ -23,17 +24,20 @@ export function CapabilityLifecyclePanel() {
   const [candidates, setCandidates] = useState<CapabilityCandidate[]>([]);
   const [effective, setEffective] = useState<EffectiveCapability[]>([]);
   const [selected, setSelected] = useState<CapabilityCandidateDetail | null>(null);
+  const [outbox, setOutbox] = useState<CapabilityOutboxEvent[]>([]);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   const load = useCallback(async (selectedId?: string) => {
-    const [candidateResult, effectiveResult] = await Promise.all([
+    const [candidateResult, effectiveResult, outboxResult] = await Promise.all([
       platformApi.listCapabilityCandidates(),
       platformApi.listEffectiveCapabilities("development"),
+      platformApi.getCapabilityOutbox(),
     ]);
     setCandidates(candidateResult.items);
     setEffective(effectiveResult.items);
+    setOutbox(outboxResult.events);
     if (selectedId) setSelected(await platformApi.getCapabilityCandidate(selectedId));
   }, []);
 
@@ -52,6 +56,27 @@ export function CapabilityLifecyclePanel() {
       setError(undefined);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Capability action failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function processOutbox() {
+    setBusy(true);
+    try {
+      const result = await platformApi.processCapabilityOutbox();
+      await load(selected?.candidateId);
+      const failures = result.events.filter((event) => event.status === "failed");
+      if (failures.length) {
+        const reason = failures[0]?.lastError ?? "The catalog worker did not provide an error.";
+        setError(`Catalog publication failed: ${reason}`);
+        toast.error("Capability publication failed");
+      } else {
+        setError(undefined);
+        toast.success(`${result.published ?? 0} capability revisions published`);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to process publication outbox.");
     } finally {
       setBusy(false);
     }
@@ -77,9 +102,7 @@ export function CapabilityLifecyclePanel() {
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() =>
-                void act(platformApi.processCapabilityOutbox, "Publication outbox processed")
-              }
+              onClick={() => void processOutbox()}
             >
               Process outbox
             </Button>
@@ -87,6 +110,40 @@ export function CapabilityLifecyclePanel() {
         }
       />
       {error ? <div className="panel p-3 text-sm text-destructive">{error}</div> : null}
+      {outbox.length ? (
+        <div className="panel space-y-2 p-4">
+          <p className="text-xs font-semibold">Catalog publication status</p>
+          {outbox.map((event) => (
+            <div key={event.eventId} className="rounded-xl border border-border p-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="mono text-primary">{event.capabilityRef.id ?? event.eventId}</span>
+                <Pill variant={event.status === "delivered" ? "success" : "warning"}>
+                  {event.status}
+                </Pill>
+                <span className="text-muted-foreground">attempts: {event.attemptCount}</span>
+              </div>
+              {event.lastError ? (
+                <div className="mt-2 flex items-start justify-between gap-3">
+                  <p className="mono break-words text-[10px] text-destructive">{event.lastError}</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(
+                        () => platformApi.retryCapabilityOutbox(event.eventId),
+                        "Publication retry completed",
+                      )
+                    }
+                  >
+                    Retry
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
       <div className="grid gap-3 lg:grid-cols-2">
         {candidates.map((candidate) => (
           <button

@@ -300,6 +300,22 @@ export type CapabilityCandidateDetail = CapabilityCandidate & {
   }>;
 };
 
+export type CapabilityOutboxEvent = {
+  eventId: string;
+  capabilityRef: { id?: string; version?: string; digest?: string };
+  status: "pending" | "processing" | "delivered" | "failed";
+  attemptCount: number;
+  lastError: string | null;
+  nextAttemptAt: string | null;
+  processedAt: string | null;
+  createdAt: string;
+};
+
+export type CapabilityOutboxStatus = {
+  published?: number;
+  events: CapabilityOutboxEvent[];
+};
+
 async function request<T>(path: string, init?: RequestInit, baseUrl = platformApiUrl): Promise<T> {
   await keycloak.updateToken(30);
 
@@ -422,7 +438,12 @@ export const platformApi = {
       },
     ),
   processCapabilityOutbox: () =>
-    request<{ published: number }>("/catalog/outbox/process", { method: "POST" }),
+    request<CapabilityOutboxStatus>("/catalog/outbox/process", { method: "POST" }),
+  getCapabilityOutbox: () => request<CapabilityOutboxStatus>("/catalog/outbox"),
+  retryCapabilityOutbox: (eventId: string) =>
+    request<CapabilityOutboxEvent>(`/catalog/outbox/${encodeURIComponent(eventId)}/retry`, {
+      method: "POST",
+    }),
   getComponent: (componentId: string) =>
     request<SoftwareComponent>(`/components/${encodeURIComponent(componentId)}`),
   listApprovals: (status?: PlatformApproval["status"]) =>
