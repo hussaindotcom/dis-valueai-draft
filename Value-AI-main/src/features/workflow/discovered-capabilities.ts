@@ -1,4 +1,4 @@
-import type { DiscoveredCapability } from "@/lib/platform-api";
+import type { EffectiveCapability } from "@/lib/platform-api";
 import { registerDiscoveredProviders } from "./catalog";
 import type {
   CatalogBranch,
@@ -10,22 +10,22 @@ import type {
   WorkflowPlane,
 } from "./types";
 
-const planeMapping: Record<DiscoveredCapability["plane"], WorkflowPlane> = {
+const planeMapping: Record<EffectiveCapability["plane"], WorkflowPlane> = {
   developer: "Dev Plane",
   integration: "Integration Plane",
   resource: "Resource Plane",
   security: "Security Plane",
   observability: "Observability Plane",
+  "release-management": "Integration Plane",
 };
-
-const branchMapping: Record<DiscoveredCapability["plane"], string> = {
+const branchMapping: Record<EffectiveCapability["plane"], string> = {
   developer: "dev-plane",
   integration: "integration-plane",
   resource: "resource-plane",
   security: "security-plane",
   observability: "observability-plane",
+  "release-management": "integration-plane",
 };
-
 const nodeName: ParameterDefinition = {
   id: "nodeName",
   label: "Node name",
@@ -59,9 +59,7 @@ function defaultValue(value: unknown): WorkflowConfigurationValue | undefined {
   ) {
     return value;
   }
-  if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
-    return value;
-  }
+  if (Array.isArray(value) && value.every((item) => typeof item === "string")) return value;
   if (
     typeof value === "object" &&
     value !== null &&
@@ -73,11 +71,7 @@ function defaultValue(value: unknown): WorkflowConfigurationValue | undefined {
   return undefined;
 }
 
-function parameterFromSchema(
-  id: string,
-  rawSchema: unknown,
-  required: boolean,
-): ParameterDefinition {
+function parameterFromSchema(id: string, rawSchema: unknown, required: boolean) {
   const schema =
     typeof rawSchema === "object" && rawSchema !== null
       ? (rawSchema as Record<string, unknown>)
@@ -96,9 +90,7 @@ function parameterFromSchema(
           ? "key-value"
           : schemaType === "array"
             ? "multi-select"
-            : schema["format"] === "uri" || schema["format"] === "url"
-              ? "url"
-              : "text";
+            : "text";
   const configuredDefault = defaultValue(schema["default"]);
   return {
     id,
@@ -109,177 +101,113 @@ function parameterFromSchema(
     ...(typeof schema["description"] === "string" ? { description: schema["description"] } : {}),
     ...(configuredDefault !== undefined ? { defaultValue: configuredDefault } : {}),
     ...(options ? { options } : {}),
-  };
+  } satisfies ParameterDefinition;
 }
 
-function runtimeKind(capability: DiscoveredCapability) {
-  if (capability.kind === "monitor") return "monitor" as const;
-  if (capability.kind === "policy") return "policy" as const;
-  if (capability.kind === "trigger") return "trigger" as const;
-  return "action" as const;
-}
-
-function discoveredProvider(capability: DiscoveredCapability): ProviderNodeDefinition {
+function effectiveProvider(capability: EffectiveCapability): ProviderNodeDefinition {
   const properties =
-    typeof capability.input_schema["properties"] === "object" &&
-    capability.input_schema["properties"] !== null
-      ? (capability.input_schema["properties"] as Record<string, unknown>)
+    typeof capability.inputSchema["properties"] === "object" &&
+    capability.inputSchema["properties"] !== null
+      ? (capability.inputSchema["properties"] as Record<string, unknown>)
       : {};
   const required = new Set(
-    Array.isArray(capability.input_schema["required"])
-      ? capability.input_schema["required"].filter(
+    Array.isArray(capability.inputSchema["required"])
+      ? capability.inputSchema["required"].filter(
           (value): value is string => typeof value === "string",
         )
       : [],
   );
-  const inputPorts = capability.ports.inputs?.map((port) => port.semanticType) ?? [];
-  const outputPorts = capability.ports.outputs?.map((port) => port.semanticType) ?? [];
-  const outputProperties =
-    typeof capability.output_schema["properties"] === "object" &&
-    capability.output_schema["properties"] !== null
-      ? Object.keys(capability.output_schema["properties"] as Record<string, unknown>)
+  const outputs =
+    typeof capability.outputSchema["properties"] === "object" &&
+    capability.outputSchema["properties"] !== null
+      ? Object.keys(capability.outputSchema["properties"] as Record<string, unknown>)
       : [];
-  const keywords = Array.isArray(capability.ui_hints.keywords)
-    ? capability.ui_hints.keywords.filter((value): value is string => typeof value === "string")
+  const keywords = Array.isArray(capability.uiHints.keywords)
+    ? capability.uiHints.keywords.filter((value): value is string => typeof value === "string")
     : [];
-
   return {
-    id: `discovered:${capability.connection_id}:${capability.capability_id}:${capability.version}`,
+    id: `effective:${capability.adapter}:${capability.capabilityId}:${capability.version}:${capability.digest}`,
     label: capability.title,
-    categoryId: `valueops_discovered_${capability.connection_id}_${capability.capability_level}_${capability.domain}_${capability.category}`,
-    categoryLabel: `${labelFromIdentifier(capability.domain)} · ${labelFromIdentifier(capability.category)}`,
+    categoryId: `effective_${capability.plane}_${capability.adapter}`,
+    categoryLabel: `${labelFromIdentifier(capability.adapter)} · ${labelFromIdentifier(capability.plane)}`,
     plane: planeMapping[capability.plane],
     description: capability.description,
-    icon: typeof capability.ui_hints.icon === "string" ? capability.ui_hints.icon : "Workflow",
+    icon: typeof capability.uiHints.icon === "string" ? capability.uiHints.icon : "Workflow",
     keywords: [
-      "valueops",
-      "discovered",
-      capability.capability_id,
-      capability.canonical_operation,
+      capability.adapter,
+      capability.capabilityId,
       capability.lifecycle,
-      capability.availability,
+      capability.riskLevel,
       ...keywords,
     ],
-    nodeType: `orchestra.discovered.${capability.capability_id}.${capability.version}`,
+    nodeType: `orchestra.effective.${capability.capabilityId}.${capability.version}.${capability.digest}`,
     parameters: [
       nodeName,
       ...Object.entries(properties).map(([id, schema]) =>
         parameterFromSchema(id, schema, required.has(id)),
       ),
     ],
-    inputs: inputPorts.length ? inputPorts : Object.keys(properties),
-    outputs: outputPorts.length ? outputPorts : outputProperties,
+    inputs: Object.keys(properties),
+    outputs,
     discovered: true,
-    lifecycle: capability.lifecycle,
+    lifecycle: capability.lifecycle === "active" ? "stable" : capability.lifecycle,
     availability: capability.availability,
-    availabilityReason: capability.availability_reason,
-    policyStatus: capability.policy_status,
+    availabilityReason: "Published, synchronized, and authorized for this environment.",
+    policyStatus: "enabled",
     capabilityVersion: capability.version,
-    schemaDigest: capability.schema_digest,
-    ...(capability.enabled && capability.execution.enabled
-      ? {
-          runtime: {
-            executor: "capability" as const,
-            kind: runtimeKind(capability),
-            provider: "valueops" as const,
-            connectionId: capability.connection_id,
-            capabilityId: capability.capability_id,
-            capabilityVersion: capability.version,
-          },
-        }
-      : {}),
+    schemaDigest: capability.digest,
+    capabilityDigest: capability.digest,
+    riskLevel: capability.riskLevel,
+    approvalRequired: capability.approvalRequired,
+    runtime: {
+      executor: "capability",
+      kind: capability.operationType === "read" ? "monitor" : "action",
+      provider: "valueops",
+      connectionId: "valueops-default",
+      capabilityId: capability.capabilityId,
+      capabilityVersion: capability.version,
+      capabilityDigest: capability.digest,
+    },
   };
 }
 
 export function mergeDiscoveredCapabilities(
   baseCatalog: CatalogBranch[],
-  capabilities: DiscoveredCapability[],
+  capabilities: EffectiveCapability[],
 ): CatalogBranch[] {
-  const orderedCapabilities = [...capabilities].sort((left, right) =>
-    [
-      left.plane,
-      left.provider_instance_id,
-      left.capability_level,
-      left.domain,
-      left.category,
-      left.capability_id,
-      left.version,
-    ]
-      .join(":")
-      .localeCompare(
-        [
-          right.plane,
-          right.provider_instance_id,
-          right.capability_level,
-          right.domain,
-          right.category,
-          right.capability_id,
-          right.version,
-        ].join(":"),
-      ),
+  const ordered = [...capabilities].sort((left, right) =>
+    `${left.plane}:${left.adapter}:${left.capabilityId}:${left.version}`.localeCompare(
+      `${right.plane}:${right.adapter}:${right.capabilityId}:${right.version}`,
+    ),
   );
-  const providers = orderedCapabilities.map(discoveredProvider);
+  const providers = ordered.map(effectiveProvider);
   registerDiscoveredProviders(providers);
-
   return baseCatalog.map((branch) => {
-    const plane = (
-      Object.entries(branchMapping) as Array<[DiscoveredCapability["plane"], string]>
-    ).find(([, branchId]) => branchId === branch.id)?.[0];
-    if (!plane) return branch;
-
-    const planeCapabilities = orderedCapabilities.filter((item) => item.plane === plane);
-    const connectionIds = [...new Set(planeCapabilities.map((item) => item.connection_id))];
-    const connectionBranches = connectionIds.map((connectionId) => {
-      const connectionCapabilities = planeCapabilities.filter(
-        (item) => item.connection_id === connectionId,
+    const matching = ordered.filter((item) => branchMapping[item.plane] === branch.id);
+    if (!matching.length) return branch;
+    const adapterBranches = [...new Set(matching.map((item) => item.adapter))].map((adapter) => {
+      const adapterCapabilities = matching.filter((item) => item.adapter === adapter);
+      const ids = new Set(
+        adapterCapabilities.map(
+          (item) => `effective:${item.adapter}:${item.capabilityId}:${item.version}:${item.digest}`,
+        ),
       );
-      const firstCapability = connectionCapabilities[0]!;
-      const levels = [...new Set(connectionCapabilities.map((item) => item.capability_level))];
-      return {
-        id: `valueops-${connectionId}`,
-        label: firstCapability.provider_display_name,
+      const category: OrchestratorCategoryDefinition = {
+        id: `effective-${adapter}-${branch.id}`,
+        label: `${labelFromIdentifier(adapter)} capabilities`,
+        description: `Approved and catalog-synchronized ${labelFromIdentifier(adapter)} capabilities.`,
         icon: "Workflow",
-        children: levels.map((level) => {
-          const levelCapabilities = connectionCapabilities.filter(
-            (item) => item.capability_level === level,
-          );
-          const categoryIds = [
-            ...new Set(levelCapabilities.map((item) => `${item.domain}:${item.category}`)),
-          ];
-          return {
-            id: `valueops-${connectionId}-${level}`,
-            label: labelFromIdentifier(level),
-            icon: level === "agentic" ? "Bot" : "Activity",
-            categories: categoryIds.map((categoryKey) => {
-              const [domain = "unknown", category = "other"] = categoryKey.split(":");
-              const matching = levelCapabilities.filter(
-                (item) => item.domain === domain && item.category === category,
-              );
-              const matchingIds = new Set(
-                matching.map(
-                  (item) =>
-                    `discovered:${item.connection_id}:${item.capability_id}:${item.version}`,
-                ),
-              );
-              return {
-                id: `valueops-${connectionId}-${level}-${domain}-${category}`,
-                label: `${labelFromIdentifier(domain)} · ${labelFromIdentifier(category)}`,
-                description: `${labelFromIdentifier(level)} capabilities from ${firstCapability.provider_display_name}.`,
-                icon: matching[0]?.ui_hints.icon ?? "Workflow",
-                keywords: ["valueops", level, domain, category],
-                plane: planeMapping[plane],
-                providers: providers.filter((provider) => matchingIds.has(provider.id)),
-              };
-            }),
-          };
-        }),
+        keywords: [adapter, "effective", "published"],
+        plane: planeMapping[adapterCapabilities[0]!.plane],
+        providers: providers.filter((provider) => ids.has(provider.id)),
+      };
+      return {
+        id: `effective-${adapter}-${branch.id}`,
+        label: labelFromIdentifier(adapter),
+        icon: "Workflow",
+        categories: [category],
       };
     });
-
-    if (!connectionBranches.length) return branch;
-    return {
-      ...branch,
-      children: [...(branch.children ?? []), ...connectionBranches],
-    };
+    return { ...branch, children: [...(branch.children ?? []), ...adapterBranches] };
   });
 }

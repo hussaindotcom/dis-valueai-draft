@@ -72,7 +72,12 @@ function ProviderOption({
 }) {
   const isExecutable = Boolean(provider.runtime);
   const discoveredStatus = provider.discovered
-    ? [provider.capabilityVersion, provider.availability, provider.policyStatus]
+    ? [
+        provider.capabilityVersion,
+        provider.riskLevel ? `${provider.riskLevel} risk` : undefined,
+        provider.availability,
+        provider.approvalRequired ? "approval" : undefined,
+      ]
         .filter(Boolean)
         .join(" · ")
     : null;
@@ -112,7 +117,7 @@ function ProviderOption({
           {provider.label}
         </span>
         <span className="mono flex items-center gap-1.5 truncate text-[9px] text-muted-foreground">
-          {isExecutable ? provider.id : discoveredStatus ?? "Connector required"}
+          {isExecutable ? provider.id : (discoveredStatus ?? "Connector required")}
         </span>
       </span>
     </button>

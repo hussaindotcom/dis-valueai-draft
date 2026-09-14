@@ -348,7 +348,7 @@ function RunsPage() {
                       </Button>
                     </div>
                   </div>
-                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                  <div className="mt-4 grid gap-2 sm:grid-cols-4">
                     <div className="rounded-xl border border-border bg-white/50 p-3">
                       <p className="text-[9px] uppercase text-muted-foreground">Progress</p>
                       <p className="mono mt-1 text-xs">
@@ -367,9 +367,39 @@ function RunsPage() {
                         {actorLabel(selectedRun.created_by)}
                       </p>
                     </div>
+                    <div className="rounded-xl border border-border bg-white/50 p-3">
+                      <p className="text-[9px] uppercase text-muted-foreground">Correlation ID</p>
+                      <p className="mono mt-1 truncate text-xs" title={selectedRun.correlation_id}>
+                        {selectedRun.correlation_id}
+                      </p>
+                    </div>
                   </div>
                 </div>
                 <RunVisualization run={selectedRun} approvals={approvals} />
+                <section className="panel mt-3 p-4">
+                  <h3 className="text-xs font-semibold">Run audit history</h3>
+                  <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
+                    {selectedRun.events.map((event) => (
+                      <div
+                        key={event.id}
+                        className="rounded-xl border border-border bg-white/50 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="mono text-[10px] font-semibold">{event.event_type}</p>
+                          <p className="mono text-[9px] text-muted-foreground">
+                            #{event.sequence} · {new Date(event.created_at).toLocaleString()}
+                          </p>
+                        </div>
+                        <pre className="mt-2 overflow-auto whitespace-pre-wrap text-[9px] text-muted-foreground">
+                          {JSON.stringify(event.payload, null, 2)}
+                        </pre>
+                      </div>
+                    ))}
+                    {!selectedRun.events.length ? (
+                      <p className="text-xs text-muted-foreground">No run events recorded.</p>
+                    ) : null}
+                  </div>
+                </section>
               </main>
             ) : null}
           </div>

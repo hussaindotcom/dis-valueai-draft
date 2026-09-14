@@ -149,7 +149,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     let cancelled = false;
     async function loadCapabilityCatalog() {
       try {
-        const discovered = await platformApi.listCapabilities();
+        const discovered = await platformApi.listEffectiveCapabilities("development");
         if (cancelled) return;
         setCatalogSource(mergeDiscoveredCapabilities(workflowCatalog, discovered.items));
         setCatalogError(undefined);
@@ -157,8 +157,8 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
         if (cancelled) return;
         setCatalogError(
           error instanceof Error
-            ? `Discovered capabilities are unavailable: ${error.message}`
-            : "Discovered capabilities are unavailable.",
+            ? `Effective capabilities are unavailable: ${error.message}`
+            : "Effective capabilities are unavailable.",
         );
       } finally {
         if (!cancelled) setCatalogLoading(false);

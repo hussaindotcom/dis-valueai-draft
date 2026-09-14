@@ -62,6 +62,9 @@ export type ProviderNodeDefinition = {
   policyStatus?: "auto_enabled" | "pending_review" | "enabled" | "disabled";
   capabilityVersion?: string;
   schemaDigest?: string;
+  capabilityDigest?: string;
+  riskLevel?: "low" | "medium" | "high" | "critical";
+  approvalRequired?: boolean;
   runtime?: {
     executor: "demo" | "agent" | "approval" | "catalog" | "capability";
     agent?: "scm" | "cloud" | "kubernetes";
@@ -71,6 +74,7 @@ export type ProviderNodeDefinition = {
     connectionId?: string;
     capabilityId?: string;
     capabilityVersion?: string;
+    capabilityDigest?: string;
   };
 };
 

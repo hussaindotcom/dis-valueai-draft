@@ -17,6 +17,13 @@ export type PlatformWorkflowDefinition = {
     connection_id?: string;
     capability_id?: string;
     capability_version?: string;
+    capability_digest?: string;
+    input_bindings?: Array<{
+      edgeId: string;
+      sourceNode: string;
+      sourcePath: string;
+      targetPath: string;
+    }>;
     description?: string;
     parameters?: Record<string, unknown>;
     input_keys?: string[];
@@ -224,6 +231,7 @@ export function serializeWorkflow(workflow: WorkflowDefinition): WorkflowPayload
 export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflowDefinition {
   const incoming = new Map(payload.workflow.nodes.map((node) => [node.id, [] as string[]]));
   for (const edge of payload.workflow.edges) incoming.get(edge.target)?.push(edge.source);
+  const serializedById = new Map(payload.workflow.nodes.map((node) => [node.id, node]));
 
   return {
     summary: payload.workflow.name,
@@ -236,6 +244,28 @@ export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflow
       const parameters = Object.fromEntries(
         Object.entries(configuredParameters).filter(([, value]) => value !== null && value !== ""),
       );
+      const inputBindings = payload.workflow.edges
+        .filter((edge) => edge.target === node.id)
+        .flatMap((edge) => {
+          const sourceNode = serializedById.get(edge.source);
+          const sourceProvider = sourceNode ? findProvider(sourceNode.providerId) : undefined;
+          if (
+            provider.runtime?.executor !== "capability" ||
+            sourceProvider?.runtime?.executor !== "capability"
+          ) {
+            return [];
+          }
+          const sourcePath =
+            edge.sourceHandle && edge.sourceHandle !== "output"
+              ? edge.sourceHandle
+              : sourceProvider.outputs.find((output) => provider.inputs.includes(output));
+          const targetPath =
+            edge.targetHandle && edge.targetHandle !== "input"
+              ? edge.targetHandle
+              : provider.inputs.find((input) => input === sourcePath);
+          if (!sourcePath || !targetPath) return [];
+          return [{ edgeId: edge.id, sourceNode: edge.source, sourcePath, targetPath }];
+        });
       return {
         key: node.id,
         provider_id: node.providerId,
@@ -251,6 +281,10 @@ export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflow
         ...(provider.runtime.capabilityVersion
           ? { capability_version: provider.runtime.capabilityVersion }
           : {}),
+        ...(provider.runtime.capabilityDigest
+          ? { capability_digest: provider.runtime.capabilityDigest }
+          : {}),
+        ...(inputBindings.length ? { input_bindings: inputBindings } : {}),
         description: provider.description,
         ...(Object.keys(parameters).length ? { parameters } : {}),
         input_keys: Object.keys(parameters),

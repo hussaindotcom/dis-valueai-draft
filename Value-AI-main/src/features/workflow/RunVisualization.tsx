@@ -299,6 +299,7 @@ function StepDrawer({
   const metadata = record(node.output["metadata"]);
   const taskId = node.output["task_id"];
   const sessionId = metadata?.["orchestrator_session_id"];
+  const correlationId = node.output["correlationId"] ?? node.error_details?.["correlationId"];
   const snapshot = providerSnapshot(node.output);
   const visibleInputs = filteredInputs(node, definition);
   return (
@@ -314,7 +315,7 @@ function StepDrawer({
         </Button>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className="mt-4 grid grid-cols-4 gap-2">
         <div className="rounded-xl border border-border bg-white/55 p-2.5">
           <p className="text-[9px] text-muted-foreground">Executor</p>
           <p className="mono mt-1 text-[10px]">{executorLabel(node, definition)}</p>
@@ -327,9 +328,13 @@ function StepDrawer({
           <p className="text-[9px] text-muted-foreground">Duration</p>
           <p className="mono mt-1 text-[10px]">{duration(node)}</p>
         </div>
+        <div className="rounded-xl border border-border bg-white/55 p-2.5">
+          <p className="text-[9px] text-muted-foreground">Attempts</p>
+          <p className="mono mt-1 text-[10px]">{node.attempt}</p>
+        </div>
       </div>
 
-      {taskId || sessionId ? (
+      {taskId || sessionId || correlationId ? (
         <section className="mt-4 rounded-xl border border-info/20 bg-info/5 p-3">
           <h3 className="text-[10px] font-semibold uppercase tracking-wide text-info">
             Trace correlation
@@ -342,6 +347,11 @@ function StepDrawer({
           {sessionId ? (
             <p className="mono mt-1 break-all text-[9px] text-muted-foreground">
               orchestrator session: {String(sessionId)}
+            </p>
+          ) : null}
+          {correlationId ? (
+            <p className="mono mt-1 break-all text-[9px] text-muted-foreground">
+              correlation: {String(correlationId)}
             </p>
           ) : null}
           <p className="mt-2 text-[9px] text-muted-foreground">
@@ -496,9 +506,23 @@ function StepDrawer({
       ) : null}
 
       {node.error ? (
-        <p className="mt-5 rounded-xl border border-destructive/30 bg-destructive/8 p-3 text-xs text-destructive">
-          {presentationText(node.error)}
-        </p>
+        <section className="mt-5 rounded-xl border border-destructive/30 bg-destructive/8 p-3 text-xs text-destructive">
+          <p>{presentationText(node.error)}</p>
+          {node.error_details ? (
+            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-[9px]">
+              {JSON.stringify(redact(node.error_details), null, 2)}
+            </pre>
+          ) : null}
+        </section>
+      ) : null}
+
+      {node.artifacts.length ? (
+        <section className="mt-5">
+          <h3 className="text-xs font-semibold">Artifacts</h3>
+          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-muted/35 p-3 text-[9px] text-muted-foreground">
+            {JSON.stringify(redact(node.artifacts), null, 2)}
+          </pre>
+        </section>
       ) : null}
 
       <details className="mt-6 rounded-xl border border-border p-3">

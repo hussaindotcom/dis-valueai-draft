@@ -108,6 +108,8 @@ export type NodeRun = {
   input: Record<string, unknown>;
   logs: string;
   error: string | null;
+  error_details: Record<string, unknown> | null;
+  artifacts: Array<Record<string, unknown>>;
   started_at: string | null;
   finished_at: string | null;
 };
@@ -117,6 +119,7 @@ export type PlatformRun = {
   workflow_version_id: string;
   status: string;
   execution_mode: "simulated" | "hybrid";
+  correlation_id: string;
   inputs: Record<string, unknown>;
   created_by: string;
   created_at: string;
@@ -124,6 +127,13 @@ export type PlatformRun = {
   finished_at: string | null;
   workflow_definition?: GoldenPath["workflow_definition"];
   node_runs: NodeRun[];
+  events: Array<{
+    id: string;
+    sequence: number;
+    event_type: string;
+    payload: Record<string, unknown>;
+    created_at: string;
+  }>;
 };
 
 export type PlatformApproval = {
@@ -232,6 +242,64 @@ export type DiscoveredCapabilityCatalog = {
   items: DiscoveredCapability[];
 };
 
+export type EffectiveCapability = {
+  capabilityId: string;
+  version: string;
+  digest: string;
+  title: string;
+  description: string;
+  adapter: string;
+  plane:
+    "developer" | "integration" | "resource" | "security" | "observability" | "release-management";
+  operationType: "read" | "write" | "delete";
+  riskLevel: "low" | "medium" | "high" | "critical";
+  inputSchema: Record<string, unknown>;
+  outputSchema: Record<string, unknown>;
+  uiHints: { icon?: string; keywords?: string[]; [key: string]: unknown };
+  approvalRequired: boolean;
+  availability: "available" | "degraded" | "unavailable" | "unknown";
+  lifecycle: "active" | "deprecated" | "retired";
+};
+
+export type EffectiveCapabilityCatalog = {
+  environment: "development" | "uat" | "production";
+  items: EffectiveCapability[];
+};
+
+export type CapabilityCandidate = {
+  candidateId: string;
+  capabilityId: string;
+  version: string;
+  adapter: string;
+  plane: string;
+  riskLevel: string;
+  validationStatus: string;
+  state: string;
+  digest: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CapabilityCandidateDetail = CapabilityCandidate & {
+  contract: Record<string, unknown>;
+  provenance: Record<string, string | null>;
+  validationResults: Array<{
+    gate: string;
+    passed: boolean;
+    error: { code: string; path: string; message: string } | null;
+    ruleVersion: string;
+    timestamp: string;
+  }>;
+  previousRevision: { id: string; digest: string; contract: Record<string, unknown> } | null;
+  approvalHistory: Array<{
+    decision: string;
+    approver: string;
+    comment: string | null;
+    digest: string;
+    timestamp: string;
+  }>;
+};
+
 async function request<T>(path: string, init?: RequestInit, baseUrl = platformApiUrl): Promise<T> {
   await keycloak.updateToken(30);
 
@@ -327,6 +395,34 @@ export const platformApi = {
   listComponents: () => request<SoftwareComponent[]>("/components"),
   getCatalog: () => request<PlatformCatalog>("/catalog"),
   listCapabilities: () => request<DiscoveredCapabilityCatalog>("/capabilities"),
+  listEffectiveCapabilities: (environment: "development" | "uat" | "production" = "development") =>
+    request<EffectiveCapabilityCatalog>(`/capabilities/effective?environment=${environment}`),
+  listCapabilityCandidates: () =>
+    request<{ items: CapabilityCandidate[] }>("/capability-candidates"),
+  getCapabilityCandidate: (candidateId: string) =>
+    request<CapabilityCandidateDetail>(`/capability-candidates/${encodeURIComponent(candidateId)}`),
+  importValueOpsFixture: () =>
+    request<Record<string, unknown>>("/capability-discovery/import/valueops", { method: "POST" }),
+  validateCapabilityCandidate: (candidateId: string) =>
+    request<CapabilityCandidate>(
+      `/capability-candidates/${encodeURIComponent(candidateId)}/validate`,
+      { method: "POST" },
+    ),
+  decideCapabilityCandidate: (
+    candidateId: string,
+    decision: "approve" | "reject",
+    expectedDigest: string,
+    comment: string,
+  ) =>
+    request<CapabilityCandidate>(
+      `/capability-candidates/${encodeURIComponent(candidateId)}/${decision}`,
+      {
+        method: "POST",
+        body: JSON.stringify({ expectedDigest, comment: comment || null }),
+      },
+    ),
+  processCapabilityOutbox: () =>
+    request<{ published: number }>("/catalog/outbox/process", { method: "POST" }),
   getComponent: (componentId: string) =>
     request<SoftwareComponent>(`/components/${encodeURIComponent(componentId)}`),
   listApprovals: (status?: PlatformApproval["status"]) =>
