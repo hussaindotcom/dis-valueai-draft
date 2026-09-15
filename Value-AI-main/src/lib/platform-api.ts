@@ -286,6 +286,7 @@ export type CapabilityCandidate = {
 };
 
 export type CapabilityCandidateDetail = CapabilityCandidate & {
+  discoveryRunId: string;
   contract: Record<string, unknown>;
   provenance: Record<string, string | null>;
   validationResults: Array<{
@@ -331,7 +332,7 @@ export type CapabilityDiscoveryRun = {
   finishedAt: string | null;
   manifestDigest: string | null;
   providerConnectionId: string;
-  counts: { total?: number; created?: number; unchanged?: number; evidence?: Array<{ source: string; digest: string }>; unresolved?: Array<{ id?: string; name?: string; reason: string }> };
+  counts: { total?: number; created?: number; unchanged?: number; evidence?: Array<{ source: string; digest: string }>; unresolved?: Array<{ id?: string; name?: string; reason: string }>; interpretation?: { promptVersion: string; model: string; providerSummary: string; insights: Array<{ sourceKey: string; sourceDigest: string; nodeLabel: string; purpose: string; inputsSummary: string; outputsSummary: string; dependencies: string[]; suggestedPlane: string; suggestedLevel: string; confidence: string; taxonomyMatchesSource: boolean }>; usage?: { inputTokens?: number; outputTokens?: number } } | null };
   errorSummary: string | null;
 };
 

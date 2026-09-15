@@ -88,6 +88,11 @@ export function CapabilityLifecyclePanel() {
     }
   }
 
+  const selectedRun = runs.find((run) => run.runId === selected?.discoveryRunId);
+  const selectedInsight = selectedRun?.counts.interpretation?.insights.find(
+    (insight) => insight.sourceKey === `${selected?.capabilityId}@${selected?.version}`,
+  );
+
   return (
     <div className="space-y-6">
       <SectionTitle
@@ -129,10 +134,11 @@ export function CapabilityLifecyclePanel() {
                 <span>{run.sourceType}</span>
                 <span>{run.counts.total ?? 0} discovered</span>
                 <span>{run.counts.unresolved?.length ?? 0} unresolved</span>
+                {run.counts.interpretation ? <span>LLM interpreted {run.counts.interpretation.insights.length} claims</span> : null}
               </div>
               {run.errorSummary ? <p className="mt-2 text-destructive">{run.errorSummary}</p> : null}
               {run.sourceType === "agent-discovery-live" ? (
-                <JsonBlock value={{ evidence: run.counts.evidence, unresolved: run.counts.unresolved, manifestDigest: run.manifestDigest }} />
+                <JsonBlock value={{ interpretation: run.counts.interpretation, evidence: run.counts.evidence, unresolved: run.counts.unresolved, manifestDigest: run.manifestDigest }} />
               ) : null}
             </div>
           ))}
@@ -206,6 +212,12 @@ export function CapabilityLifecyclePanel() {
             description={selected.digest}
           />
           <div className="grid gap-4 xl:grid-cols-2">
+            {selectedInsight ? (
+              <div className="space-y-2 xl:col-span-2">
+                <p className="text-xs font-semibold">LLM interpretation of verified source claim</p>
+                <JsonBlock value={{ providerSummary: selectedRun?.counts.interpretation?.providerSummary, insight: selectedInsight }} />
+              </div>
+            ) : null}
             <div className="space-y-2">
               <p className="text-xs font-semibold">Executable contract</p>
               <JsonBlock value={selected.contract} />

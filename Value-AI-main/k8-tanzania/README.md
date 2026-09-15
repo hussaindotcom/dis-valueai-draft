@@ -1,7 +1,12 @@
 # Frontend OpenShift deployment
 
+For the `valueops-uat` namespace, use the git-root
+[`frontend.yaml`](../../frontend.yaml), which names its resources
+`orchestra-frontend`. The instructions below are for `ai-vo-dev`.
+
 `frontend.yaml` deploys the Orchestra frontend into
 `ai-vo-dev`, creates the internal Service, and exposes the only public Route used by Orchestra.
+The Route allows a 120-second response window for LLM-backed IDP discovery.
 
 The production image runs the TanStack/Nitro Node server on port `8080`. That server proxies
 `/api/*` and `/health/*` to `http://valueai-backend:8000`, so no backend Route or build-time API URL
