@@ -324,7 +324,10 @@ function IntegrationHubPage() {
   const connectedList = Object.values(connectedEntries);
   const connectedCount = connectedList.length;
   const errorCount = connectedList.filter(
-    (entry) => entry.providerHealth === "degraded" || entry.providerHealth === "error",
+    (entry) =>
+      entry.providerHealth === "degraded" ||
+      entry.providerHealth === "error" ||
+      entry.providerState === "discovery_failed",
   ).length;
   const coverage = totalEntries > 0 ? Math.round((connectedCount / totalEntries) * 100) : 0;
 

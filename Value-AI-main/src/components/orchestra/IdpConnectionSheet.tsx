@@ -21,7 +21,15 @@ type IdpConnectionSheetProps = {
   onSaved?: (detail?: string) => void;
 };
 
-function SecretInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function SecretInput({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+}) {
   const [visible, setVisible] = useState(false);
   return (
     <div className="relative">
@@ -29,7 +37,7 @@ function SecretInput({ value, onChange }: { value: string; onChange: (v: string)
         type={visible ? "text" : "password"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"
+        placeholder={placeholder}
         className="pr-9"
         autoComplete="off"
       />
@@ -228,6 +236,11 @@ export function IdpConnectionSheet({
           <SecretInput
             value={values[field.key] ?? ""}
             onChange={(v) => setValue(field.key, v)}
+            placeholder={
+              configuredSecretFields.has(field.key)
+                ? "Saved credential — leave blank to keep it"
+                : "Enter a new credential"
+            }
           />
           {configuredSecretFields.has(field.key) && !values[field.key] ? (
             <p className="mt-1 text-[11px] text-muted-foreground">
