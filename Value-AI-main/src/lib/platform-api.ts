@@ -251,6 +251,9 @@ export type EffectiveCapability = {
   adapter: string;
   plane:
     "developer" | "integration" | "resource" | "security" | "observability" | "release-management";
+  capabilityLevel?: string | null;
+  domain?: string | null;
+  supportedEnvironments?: string[];
   operationType: "read" | "write" | "delete";
   riskLevel: "low" | "medium" | "high" | "critical";
   inputSchema: Record<string, unknown>;
@@ -272,6 +275,8 @@ export type CapabilityCandidate = {
   version: string;
   adapter: string;
   plane: string;
+  capabilityLevel?: string | null;
+  domain?: string | null;
   riskLevel: string;
   validationStatus: string;
   state: string;
@@ -314,6 +319,20 @@ export type CapabilityOutboxEvent = {
 export type CapabilityOutboxStatus = {
   published?: number;
   events: CapabilityOutboxEvent[];
+};
+
+export type CapabilityDiscoveryRun = {
+  runId: string;
+  adapterId: string;
+  sourceType: string;
+  sourceRevision: string;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  manifestDigest: string | null;
+  providerConnectionId: string;
+  counts: { total?: number; created?: number; unchanged?: number; evidence?: Array<{ source: string; digest: string }>; unresolved?: Array<{ id?: string; name?: string; reason: string }> };
+  errorSummary: string | null;
 };
 
 async function request<T>(path: string, init?: RequestInit, baseUrl = platformApiUrl): Promise<T> {
@@ -415,6 +434,8 @@ export const platformApi = {
     request<EffectiveCapabilityCatalog>(`/capabilities/effective?environment=${environment}`),
   listCapabilityCandidates: () =>
     request<{ items: CapabilityCandidate[] }>("/capability-candidates"),
+  listCapabilityDiscoveryRuns: () =>
+    request<{ items: CapabilityDiscoveryRun[] }>("/capability-discovery/runs"),
   getCapabilityCandidate: (candidateId: string) =>
     request<CapabilityCandidateDetail>(`/capability-candidates/${encodeURIComponent(candidateId)}`),
   importValueOpsFixture: () =>

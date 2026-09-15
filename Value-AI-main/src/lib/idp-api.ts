@@ -75,7 +75,7 @@ export type IdpDiscoveryStatus = {
     id: string;
     trigger: string;
     status: string;
-    counts: Record<string, number>;
+    counts: Record<string, unknown>;
     validation_errors: string[];
   } | null;
 };

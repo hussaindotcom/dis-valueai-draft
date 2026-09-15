@@ -8,6 +8,7 @@ import {
   platformApi,
   type CapabilityCandidate,
   type CapabilityCandidateDetail,
+  type CapabilityDiscoveryRun,
   type CapabilityOutboxEvent,
   type EffectiveCapability,
 } from "@/lib/platform-api";
@@ -22,6 +23,7 @@ function JsonBlock({ value }: { value: unknown }) {
 
 export function CapabilityLifecyclePanel() {
   const [candidates, setCandidates] = useState<CapabilityCandidate[]>([]);
+  const [runs, setRuns] = useState<CapabilityDiscoveryRun[]>([]);
   const [effective, setEffective] = useState<EffectiveCapability[]>([]);
   const [selected, setSelected] = useState<CapabilityCandidateDetail | null>(null);
   const [outbox, setOutbox] = useState<CapabilityOutboxEvent[]>([]);
@@ -30,14 +32,18 @@ export function CapabilityLifecyclePanel() {
   const [error, setError] = useState<string>();
 
   const load = useCallback(async (selectedId?: string) => {
-    const [candidateResult, effectiveResult, outboxResult] = await Promise.all([
+    const [candidateResult, developmentResult, uatResult, productionResult, outboxResult, runResult] = await Promise.all([
       platformApi.listCapabilityCandidates(),
       platformApi.listEffectiveCapabilities("development"),
+      platformApi.listEffectiveCapabilities("uat"),
+      platformApi.listEffectiveCapabilities("production"),
       platformApi.getCapabilityOutbox(),
+      platformApi.listCapabilityDiscoveryRuns(),
     ]);
     setCandidates(candidateResult.items);
-    setEffective(effectiveResult.items);
+    setEffective([...new Map([...developmentResult.items, ...uatResult.items, ...productionResult.items].map((item) => [`${item.capabilityId}:${item.digest}`, item])).values()]);
     setOutbox(outboxResult.events);
+    setRuns(runResult.items);
     if (selectedId) setSelected(await platformApi.getCapabilityCandidate(selectedId));
   }, []);
 
@@ -89,15 +95,17 @@ export function CapabilityLifecyclePanel() {
         description="Discovery evidence stays quarantined here until validation, exact-digest approval, catalog publication, and synchronization complete."
         action={
           <div className="flex gap-2">
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                void act(platformApi.importValueOpsFixture, "ValueOps fixture imported")
-              }
-            >
-              Import fixture
-            </Button>
+            {import.meta.env.DEV ? (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  void act(platformApi.importValueOpsFixture, "ValueOps fixture imported")
+                }
+              >
+                Import fixture
+              </Button>
+            ) : null}
             <Button
               size="sm"
               variant="outline"
@@ -110,6 +118,26 @@ export function CapabilityLifecyclePanel() {
         }
       />
       {error ? <div className="panel p-3 text-sm text-destructive">{error}</div> : null}
+      {runs.length ? (
+        <div className="panel space-y-2 p-4">
+          <p className="text-xs font-semibold">Discovery runs and source evidence</p>
+          {runs.slice(0, 10).map((run) => (
+            <div key={run.runId} className="rounded-xl border border-border p-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="mono text-primary">{run.adapterId}</span>
+                <Pill variant={run.status === "succeeded" ? "success" : "warning"}>{run.status}</Pill>
+                <span>{run.sourceType}</span>
+                <span>{run.counts.total ?? 0} discovered</span>
+                <span>{run.counts.unresolved?.length ?? 0} unresolved</span>
+              </div>
+              {run.errorSummary ? <p className="mt-2 text-destructive">{run.errorSummary}</p> : null}
+              {run.sourceType === "agent-discovery-live" ? (
+                <JsonBlock value={{ evidence: run.counts.evidence, unresolved: run.counts.unresolved, manifestDigest: run.manifestDigest }} />
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
       {outbox.length ? (
         <div className="panel space-y-2 p-4">
           <p className="text-xs font-semibold">Catalog publication status</p>
@@ -161,6 +189,8 @@ export function CapabilityLifecyclePanel() {
                 {candidate.state}
               </Pill>
               <Pill>{candidate.riskLevel}</Pill>
+              {candidate.capabilityLevel ? <Pill>{candidate.capabilityLevel}</Pill> : null}
+              {candidate.domain ? <Pill>{candidate.domain}</Pill> : null}
             </div>
             <p className="mono mt-2 truncate text-[10px] text-muted-foreground">
               {candidate.digest}
@@ -264,6 +294,11 @@ export function CapabilityLifecyclePanel() {
               <span className="mono text-sm text-primary">{capability.capabilityId}</span>
               <Pill variant="success">{capability.availability}</Pill>
               <Pill>{capability.lifecycle}</Pill>
+              {capability.capabilityLevel ? <Pill>{capability.capabilityLevel}</Pill> : null}
+              {capability.domain ? <Pill>{capability.domain}</Pill> : null}
+              {capability.supportedEnvironments?.map((environment) => (
+                <Pill key={environment}>{environment}</Pill>
+              ))}
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
               {capability.title} · {capability.adapter} · {capability.plane}

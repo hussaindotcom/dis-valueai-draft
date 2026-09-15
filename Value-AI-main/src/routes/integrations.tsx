@@ -191,7 +191,7 @@ function SavedIntegrationRow({
         <div>
           <p className="text-sm font-semibold">{entry.name}</p>
           {entry.detail && <p className="text-xs text-muted-foreground">{entry.detail}</p>}
-          {entry.id === "valueops" ? (
+          {["valueops", "backstage"].includes(entry.id) ? (
             <p className="mt-1 text-[11px] text-muted-foreground">
               {entry.capabilityCount ?? 0} capabilities · {entry.providerState ?? "not discovered"}
               {entry.catalogRevision ? ` · revision ${entry.catalogRevision}` : ""}
@@ -203,8 +203,8 @@ function SavedIntegrationRow({
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <Pill variant={entry.id === "valueops" ? providerTone : "success"}>
-          {entry.id === "valueops" ? entry.providerHealth ?? "pending" : "Connected"}
+        <Pill variant={["valueops", "backstage"].includes(entry.id) ? providerTone : "success"}>
+          {["valueops", "backstage"].includes(entry.id) ? entry.providerState ?? "pending" : "Connected"}
         </Pill>
         {onDiscover ? (
           <button
@@ -295,7 +295,7 @@ function IntegrationHubPage() {
         const name = resolved.kind === "known" ? resolved.idp.name : resolved.option.name;
         const detail = resolveLeafLabel(entryRoot(resolved), item.path);
         const discovery =
-          item.entry_id === "valueops" ? await getIdpDiscoveryStatus(item.entry_id) : null;
+          ["valueops", "backstage"].includes(item.entry_id) ? await getIdpDiscoveryStatus(item.entry_id) : null;
         entries[item.entry_id] = {
           id: item.entry_id,
           name,
@@ -330,7 +330,7 @@ function IntegrationHubPage() {
 
   function markConnected(id: string, name: string, detail?: string) {
     setConnectedEntries((prev) => ({ ...prev, [id]: { id, name, detail } }));
-    if (id === "valueops") {
+    if (["valueops", "backstage"].includes(id)) {
       void refreshDiscoveryState(id);
     }
   }
@@ -452,7 +452,7 @@ function IntegrationHubPage() {
               entry={entry}
               onManage={() => openFromSavedRow(entry.id)}
               onDisconnect={() => handleDisconnect(entry.id, entry.name)}
-              {...(entry.id === "valueops"
+              {...(["valueops", "backstage"].includes(entry.id)
                 ? { onDiscover: () => handleDiscover(entry.id, entry.name) }
                 : {})}
             />
