@@ -24,6 +24,7 @@ function JsonBlock({ value }: { value: unknown }) {
 export function CapabilityLifecyclePanel() {
   const [candidates, setCandidates] = useState<CapabilityCandidate[]>([]);
   const [runs, setRuns] = useState<CapabilityDiscoveryRun[]>([]);
+  const [inventory, setInventory] = useState<{ runId: string; data: Record<string, unknown> } | null>(null);
   const [effective, setEffective] = useState<EffectiveCapability[]>([]);
   const [selected, setSelected] = useState<CapabilityCandidateDetail | null>(null);
   const [outbox, setOutbox] = useState<CapabilityOutboxEvent[]>([]);
@@ -138,7 +139,29 @@ export function CapabilityLifecyclePanel() {
               </div>
               {run.errorSummary ? <p className="mt-2 text-destructive">{run.errorSummary}</p> : null}
               {run.sourceType === "agent-discovery-live" ? (
-                <JsonBlock value={{ interpretation: run.counts.interpretation, evidence: run.counts.evidence, unresolved: run.counts.unresolved, manifestDigest: run.manifestDigest }} />
+                <>
+                  <JsonBlock value={{ interpretation: run.counts.interpretation, evidence: run.counts.evidence, unresolved: run.counts.unresolved, manifestDigest: run.manifestDigest }} />
+                  {run.status === "succeeded" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        if (inventory?.runId === run.runId) {
+                          setInventory(null);
+                          return;
+                        }
+                        void platformApi.getCapabilityAgentInventory(run.runId)
+                          .then((data) => setInventory({ runId: run.runId, data }))
+                          .catch((reason: unknown) => setError(
+                            reason instanceof Error ? reason.message : "Unable to load agent inventory.",
+                          ));
+                      }}
+                    >
+                      {inventory?.runId === run.runId ? "Hide agent inventory" : "View agent inventory"}
+                    </Button>
+                  ) : null}
+                  {inventory?.runId === run.runId ? <JsonBlock value={inventory.data} /> : null}
+                </>
               ) : null}
             </div>
           ))}

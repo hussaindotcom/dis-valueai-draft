@@ -437,6 +437,10 @@ export const platformApi = {
     request<{ items: CapabilityCandidate[] }>("/capability-candidates"),
   listCapabilityDiscoveryRuns: () =>
     request<{ items: CapabilityDiscoveryRun[] }>("/capability-discovery/runs"),
+  getCapabilityAgentInventory: (runId: string) =>
+    request<Record<string, unknown>>(
+      `/capability-discovery/runs/${encodeURIComponent(runId)}/agent-inventory`,
+    ),
   getCapabilityCandidate: (candidateId: string) =>
     request<CapabilityCandidateDetail>(`/capability-candidates/${encodeURIComponent(candidateId)}`),
   importValueOpsFixture: () =>
