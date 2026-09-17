@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, CircleDashed, Clock3, RefreshCw, Search, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, CircleDashed, Clock3, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
@@ -84,6 +84,25 @@ function relativeTime(value: string) {
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
   return `${Math.floor(seconds / 86400)}d ago`;
+}
+
+function runStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    succeeded: "Completed",
+    failed: "Failed",
+    running: "Running",
+    queued: "Queued",
+    awaiting_approval: "Needs approval",
+  };
+  return labels[status] ?? status.replaceAll("_", " ");
+}
+
+function runStepSummary(run: PlatformRun) {
+  const failed = run.node_runs.find((node) => node.status === "failed");
+  if (failed) return `Stopped at ${failed.label}`;
+  if (run.node_runs.length === 0) return "No steps started yet";
+  if (run.node_runs.length === 1) return `Step: ${run.node_runs[0]!.label}`;
+  return `${run.node_runs.length} steps: ${run.node_runs[0]!.label} to ${run.node_runs[run.node_runs.length - 1]!.label}`;
 }
 
 function RunsPage() {
@@ -202,7 +221,7 @@ function RunsPage() {
     <AppShell title="Workflow runs" breadcrumb={["orchestrate", "runs"]}>
       <SectionTitle
         title="Visual run history"
-        description="Follow workflow state; select any node for MCP calls, parameters, outputs, and evidence"
+        description="See what each run did, what it returned, and why a step failed."
         action={
           <Button
             size="sm"
@@ -264,14 +283,13 @@ function RunsPage() {
               ) : null}
               {filteredRuns.map((run) => {
                 const isSelected = run.id === selectedRun?.id;
-                const succeeded = run.node_runs.filter(
-                  (node) => node.status === "succeeded",
-                ).length;
+                const succeeded = run.node_runs.filter((node) => node.status === "succeeded").length;
                 return (
                   <button
                     key={run.id}
                     type="button"
                     onClick={() => selectRun(run.id)}
+                    aria-current={isSelected ? "true" : undefined}
                     className={cn(
                       "panel w-full p-3 text-left transition hover:border-primary/30",
                       isSelected && "border-primary/40 bg-white/70 ring-2 ring-primary/10",
@@ -279,31 +297,28 @@ function RunsPage() {
                   >
                     <div className="flex items-center gap-2">
                       {run.status === "succeeded" ? (
-                        <CheckCircle2 className="size-4 text-success" />
+                        <CheckCircle2 className="size-4 shrink-0 text-success" />
                       ) : run.status === "running" ? (
-                        <CircleDashed className="size-4 animate-spin text-info" />
+                        <CircleDashed className="size-4 shrink-0 animate-spin text-info" />
+                      ) : run.status === "failed" ? (
+                        <AlertCircle className="size-4 shrink-0 text-destructive" />
                       ) : (
-                        <Clock3 className="size-4 text-muted-foreground" />
+                        <Clock3 className="size-4 shrink-0 text-muted-foreground" />
                       )}
-                      <span className="min-w-0 flex-1 truncate text-xs font-semibold">
-                        {runName(run)}
-                      </span>
-                      <Pill variant={tone(run.status)}>{run.status.replaceAll("_", " ")}</Pill>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{runName(run)}</span>
+                      <Pill variant={tone(run.status)}>{runStatusLabel(run.status)}</Pill>
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {run.id === runs[0]?.id ? <Pill variant="info">latest</Pill> : null}
-                      {isSelected ? <Pill variant="neutral">viewing</Pill> : null}
-                      {isActive(run.status) ? <Pill variant="warning">live</Pill> : null}
-                    </div>
-                    <div className="mono mt-2 flex justify-between text-[9px] text-muted-foreground">
-                      <span>{run.id.slice(0, 8)}</span>
-                      <span>
-                        {succeeded}/{run.node_runs.length} steps
-                      </span>
-                    </div>
-                    <p className="mt-1 text-right text-[9px] text-muted-foreground">
-                      {relativeTime(run.created_at)}
+                    <p className="mt-2 truncate text-xs text-foreground" title={runStepSummary(run)}>
+                      {runStepSummary(run)}
                     </p>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                      <span title={new Date(run.created_at).toLocaleString()}>
+                        {new Date(run.created_at).toLocaleString(undefined, {
+                          month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+                        })}
+                      </span>
+                      <span>{succeeded} of {run.node_runs.length} completed</span>
+                    </div>
                   </button>
                 );
               })}
@@ -318,12 +333,11 @@ function RunsPage() {
                         <h2 className="text-base font-semibold">{runName(selectedRun)}</h2>
                         <Pill variant="info">{executionModeLabel(selectedRun.execution_mode)}</Pill>
                         <Pill variant={tone(selectedRun.status)}>
-                          {selectedRun.status.replaceAll("_", " ")}
+                          {runStatusLabel(selectedRun.status)}
                         </Pill>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {selectedRun.workflow_definition?.summary ||
-                          "Persisted platform workflow execution"}
+                        {runStepSummary(selectedRun)}
                       </p>
                     </div>
                     <div className="flex items-start gap-2">
@@ -348,7 +362,7 @@ function RunsPage() {
                       </Button>
                     </div>
                   </div>
-                  <div className="mt-4 grid gap-2 sm:grid-cols-4">
+                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
                     <div className="rounded-xl border border-border bg-white/50 p-3">
                       <p className="text-[9px] uppercase text-muted-foreground">Progress</p>
                       <p className="mono mt-1 text-xs">
@@ -367,17 +381,16 @@ function RunsPage() {
                         {actorLabel(selectedRun.created_by)}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-border bg-white/50 p-3">
-                      <p className="text-[9px] uppercase text-muted-foreground">Correlation ID</p>
-                      <p className="mono mt-1 truncate text-xs" title={selectedRun.correlation_id}>
-                        {selectedRun.correlation_id}
-                      </p>
-                    </div>
                   </div>
+                  <details className="mt-3 text-xs text-muted-foreground">
+                    <summary className="cursor-pointer">Technical run IDs</summary>
+                    <p className="mono mt-2 break-all">Run: {selectedRun.id}</p>
+                    <p className="mono mt-1 break-all">Correlation: {selectedRun.correlation_id}</p>
+                  </details>
                 </div>
                 <RunVisualization run={selectedRun} approvals={approvals} />
                 <section className="panel mt-3 p-4">
-                  <h3 className="text-xs font-semibold">Run audit history</h3>
+                  <h3 className="text-xs font-semibold">Technical event history</h3>
                   <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
                     {selectedRun.events.map((event) => (
                       <div
