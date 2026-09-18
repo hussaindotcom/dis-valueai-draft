@@ -23,6 +23,18 @@ export function validateParameter(
   if (parameter.required && isEmptyValue(value)) return `${parameter.label} is required.`;
   if (isEmptyValue(value)) return true;
 
+  if (parameter.type === "json-object") {
+    if (typeof value === "object" && !Array.isArray(value)) return true;
+    if (typeof value !== "string") return `${parameter.label} must be a JSON object.`;
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return true;
+    } catch {
+      // Report one clear validation error for malformed JSON and non-object values.
+    }
+    return `${parameter.label} must be a valid JSON object.`;
+  }
+
   if (parameter.type === "url") {
     if (typeof value !== "string") return `Enter a valid ${parameter.label.toLowerCase()}.`;
     try {

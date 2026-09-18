@@ -46,13 +46,24 @@ function ParameterFieldRenderer({
             {parameter.required ? <span className="text-destructive">*</span> : null}
           </label>
 
-          {parameter.type === "textarea" ? (
+          {parameter.type === "textarea" || parameter.type === "json-object" ? (
             <Textarea
               id={`parameter-${parameter.id}`}
-              value={textValue(field.value)}
+              value={
+                parameter.type === "json-object" &&
+                field.value &&
+                typeof field.value === "object" &&
+                !Array.isArray(field.value)
+                  ? JSON.stringify(field.value, null, 2)
+                  : textValue(field.value)
+              }
               onChange={field.onChange}
               onBlur={field.onBlur}
-              placeholder={parameter.placeholder}
+              placeholder={
+                parameter.type === "json-object"
+                  ? '{"name":"uat_1.01","target":{"hash":"<commit-sha>"}}'
+                  : parameter.placeholder
+              }
               className="min-h-20 resize-y rounded-xl border-white/60 bg-white/25 text-xs shadow-[inset_0_1px_0_white] backdrop-blur-md"
             />
           ) : parameter.type === "boolean" ? (

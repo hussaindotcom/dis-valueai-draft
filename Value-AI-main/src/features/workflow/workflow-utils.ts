@@ -242,7 +242,17 @@ export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflow
       }
       const { nodeName: _nodeName, approval_summary, ...configuredParameters } = node.config;
       const parameters = Object.fromEntries(
-        Object.entries(configuredParameters).filter(([, value]) => value !== null && value !== ""),
+        Object.entries(configuredParameters)
+          .filter(([, value]) => value !== null && value !== "")
+          .map(([key, value]) => {
+            const parameter = provider.parameters.find((item) => item.id === key);
+            return [
+              key,
+              parameter?.type === "json-object" && typeof value === "string"
+                ? (JSON.parse(value) as Record<string, unknown>)
+                : value,
+            ];
+          }),
       );
       const inputBindings = payload.workflow.edges
         .filter((edge) => edge.target === node.id)

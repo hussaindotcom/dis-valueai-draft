@@ -87,7 +87,9 @@ function parameterFromSchema(id: string, rawSchema: unknown, required: boolean) 
       : schemaType === "integer" || schemaType === "number"
         ? "number"
         : schemaType === "object"
-          ? "key-value"
+          ? id.toLowerCase() === "body"
+            ? "json-object"
+            : "key-value"
           : schemaType === "array"
             ? "multi-select"
             : "text";
