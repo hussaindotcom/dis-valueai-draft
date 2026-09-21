@@ -332,8 +332,15 @@ export type CapabilityDiscoveryRun = {
   finishedAt: string | null;
   manifestDigest: string | null;
   providerConnectionId: string;
-  counts: { total?: number; created?: number; unchanged?: number; evidence?: Array<{ source: string; digest: string }>; unresolved?: Array<{ id?: string; name?: string; reason: string }>; interpretation?: { promptVersion: string; model: string; providerSummary: string; insights: Array<{ sourceKey: string; sourceDigest: string; nodeLabel: string; purpose: string; inputsSummary: string; outputsSummary: string; dependencies: string[]; suggestedPlane: string; suggestedLevel: string; confidence: string; taxonomyMatchesSource: boolean }>; usage?: { inputTokens?: number; outputTokens?: number } } | null };
+  counts: { discovered?: number; valid?: number; invalid?: number; total?: number; created?: number; unchanged?: number; unresolvedCount?: number; interpretationCount?: number; evidenceCount?: number; evidence?: Array<{ source: string; digest: string }>; unresolved?: Array<{ id?: string; name?: string; reason: string }>; interpretation?: { promptVersion: string; model: string; providerSummary: string; insights: Array<{ sourceKey: string; sourceDigest: string; nodeLabel: string; purpose: string; inputsSummary: string; outputsSummary: string; dependencies: string[]; suggestedPlane: string; suggestedLevel: string; confidence: string; taxonomyMatchesSource: boolean }>; usage?: { inputTokens?: number; outputTokens?: number } } | null };
   errorSummary: string | null;
+  validationErrorCount?: number;
+  validationErrors?: string[];
+};
+
+export type CapabilityDiscoveryRunPage = {
+  items: CapabilityDiscoveryRun[];
+  pagination: { limit: number; offset: number; nextOffset: number | null };
 };
 
 async function request<T>(path: string, init?: RequestInit, baseUrl = platformApiUrl): Promise<T> {
@@ -435,8 +442,14 @@ export const platformApi = {
     request<EffectiveCapabilityCatalog>(`/capabilities/effective?environment=${environment}`),
   listCapabilityCandidates: () =>
     request<{ items: CapabilityCandidate[] }>("/capability-candidates"),
-  listCapabilityDiscoveryRuns: () =>
-    request<{ items: CapabilityDiscoveryRun[] }>("/capability-discovery/runs"),
+  listCapabilityDiscoveryRuns: (limit = 10, offset = 0) =>
+    request<CapabilityDiscoveryRunPage>(
+      `/capability-discovery/runs?limit=${limit}&offset=${offset}`,
+    ),
+  getCapabilityDiscoveryRun: (runId: string) =>
+    request<CapabilityDiscoveryRun>(
+      `/capability-discovery/runs/${encodeURIComponent(runId)}`,
+    ),
   getCapabilityAgentInventory: (runId: string) =>
     request<Record<string, unknown>>(
       `/capability-discovery/runs/${encodeURIComponent(runId)}/agent-inventory`,
@@ -465,7 +478,8 @@ export const platformApi = {
     ),
   processCapabilityOutbox: () =>
     request<CapabilityOutboxStatus>("/catalog/outbox/process", { method: "POST" }),
-  getCapabilityOutbox: () => request<CapabilityOutboxStatus>("/catalog/outbox"),
+  getCapabilityOutbox: (limit = 100) =>
+    request<CapabilityOutboxStatus>(`/catalog/outbox?limit=${limit}`),
   retryCapabilityOutbox: (eventId: string) =>
     request<CapabilityOutboxEvent>(`/catalog/outbox/${encodeURIComponent(eventId)}/retry`, {
       method: "POST",

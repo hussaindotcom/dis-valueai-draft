@@ -24,6 +24,7 @@ function JsonBlock({ value }: { value: unknown }) {
 export function CapabilityLifecyclePanel() {
   const [candidates, setCandidates] = useState<CapabilityCandidate[]>([]);
   const [runs, setRuns] = useState<CapabilityDiscoveryRun[]>([]);
+  const [runDetail, setRunDetail] = useState<CapabilityDiscoveryRun | null>(null);
   const [inventory, setInventory] = useState<{ runId: string; data: Record<string, unknown> } | null>(null);
   const [effective, setEffective] = useState<EffectiveCapability[]>([]);
   const [selected, setSelected] = useState<CapabilityCandidateDetail | null>(null);
@@ -33,7 +34,7 @@ export function CapabilityLifecyclePanel() {
   const [error, setError] = useState<string>();
 
   const load = useCallback(async (selectedId?: string) => {
-    const [candidateResult, developmentResult, uatResult, productionResult, outboxResult, runResult] = await Promise.all([
+    const [candidateResult, developmentResult, uatResult, productionResult, outboxResult, runResult] = await Promise.allSettled([
       platformApi.listCapabilityCandidates(),
       platformApi.listEffectiveCapabilities("development"),
       platformApi.listEffectiveCapabilities("uat"),
@@ -41,18 +42,66 @@ export function CapabilityLifecyclePanel() {
       platformApi.getCapabilityOutbox(),
       platformApi.listCapabilityDiscoveryRuns(),
     ]);
-    setCandidates(candidateResult.items);
-    setEffective([...new Map([...developmentResult.items, ...uatResult.items, ...productionResult.items].map((item) => [`${item.capabilityId}:${item.digest}`, item])).values()]);
-    setOutbox(outboxResult.events);
-    setRuns(runResult.items);
-    if (selectedId) setSelected(await platformApi.getCapabilityCandidate(selectedId));
+    const failures: string[] = [];
+    const message = (label: string, reason: unknown) =>
+      `${label}: ${reason instanceof Error ? reason.message : "request failed"}`;
+
+    if (candidateResult.status === "fulfilled") setCandidates(candidateResult.value.items);
+    else failures.push(message("Candidates", candidateResult.reason));
+
+    const effectiveItems: EffectiveCapability[] = [];
+    for (const [label, result] of [
+      ["Development capabilities", developmentResult],
+      ["UAT capabilities", uatResult],
+      ["Production capabilities", productionResult],
+    ] as const) {
+      if (result.status === "fulfilled") effectiveItems.push(...result.value.items);
+      else failures.push(message(label, result.reason));
+    }
+    setEffective([
+      ...new Map(
+        effectiveItems.map((item) => [`${item.capabilityId}:${item.digest}`, item]),
+      ).values(),
+    ]);
+
+    if (outboxResult.status === "fulfilled") setOutbox(outboxResult.value.events);
+    else failures.push(message("Publication status", outboxResult.reason));
+    if (runResult.status === "fulfilled") setRuns(runResult.value.items);
+    else failures.push(message("Discovery runs", runResult.reason));
+
+    if (selectedId) {
+      try {
+        const detail = await platformApi.getCapabilityCandidate(selectedId);
+        setSelected(detail);
+        try {
+          setRunDetail(await platformApi.getCapabilityDiscoveryRun(detail.discoveryRunId));
+        } catch (reason) {
+          failures.push(message("Discovery evidence", reason));
+        }
+      } catch (reason) {
+        failures.push(message("Selected capability", reason));
+      }
+    }
+    setError(failures.length ? `Some catalog data could not be loaded. ${failures.join(" ")}` : undefined);
   }, []);
 
   useEffect(() => {
-    void load().catch((reason: unknown) =>
-      setError(reason instanceof Error ? reason.message : "Unable to load capabilities."),
-    );
+    void load();
   }, [load]);
+
+  async function selectCandidate(candidateId: string) {
+    try {
+      const detail = await platformApi.getCapabilityCandidate(candidateId);
+      setSelected(detail);
+      try {
+        setRunDetail(await platformApi.getCapabilityDiscoveryRun(detail.discoveryRunId));
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Unable to load discovery evidence.");
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load capability details.");
+    }
+  }
 
   async function act(action: () => Promise<unknown>, message: string) {
     setBusy(true);
@@ -60,7 +109,6 @@ export function CapabilityLifecyclePanel() {
       await action();
       await load(selected?.candidateId);
       toast.success(message);
-      setError(undefined);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Capability action failed.");
     } finally {
@@ -89,7 +137,10 @@ export function CapabilityLifecyclePanel() {
     }
   }
 
-  const selectedRun = runs.find((run) => run.runId === selected?.discoveryRunId);
+  const selectedRun =
+    runDetail?.runId === selected?.discoveryRunId
+      ? runDetail
+      : runs.find((run) => run.runId === selected?.discoveryRunId);
   const selectedInsight = selectedRun?.counts.interpretation?.insights.find(
     (insight) => insight.sourceKey === `${selected?.capabilityId}@${selected?.version}`,
   );
@@ -127,21 +178,40 @@ export function CapabilityLifecyclePanel() {
       {runs.length ? (
         <div className="panel space-y-2 p-4">
           <p className="text-xs font-semibold">Discovery runs and source evidence</p>
-          {runs.slice(0, 10).map((run) => (
+          {runs.map((run) => (
             <div key={run.runId} className="rounded-xl border border-border p-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="mono text-primary">{run.adapterId}</span>
                 <Pill variant={run.status === "succeeded" ? "success" : "warning"}>{run.status}</Pill>
                 <span>{run.sourceType}</span>
                 <span>{run.counts.total ?? 0} discovered</span>
-                <span>{run.counts.unresolved?.length ?? 0} unresolved</span>
-                {run.counts.interpretation ? <span>LLM interpreted {run.counts.interpretation.insights.length} claims</span> : null}
+                <span>{run.counts.unresolvedCount ?? 0} unresolved</span>
+                {(run.counts.interpretationCount ?? 0) > 0 ? (
+                  <span>LLM interpreted {run.counts.interpretationCount} claims</span>
+                ) : null}
               </div>
               {run.errorSummary ? <p className="mt-2 text-destructive">{run.errorSummary}</p> : null}
               {run.sourceType === "agent-discovery-live" ? (
                 <>
-                  <JsonBlock value={{ interpretation: run.counts.interpretation, evidence: run.counts.evidence, unresolved: run.counts.unresolved, manifestDigest: run.manifestDigest }} />
-                  {run.status === "succeeded" ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        if (runDetail?.runId === run.runId) {
+                          setRunDetail(null);
+                          return;
+                        }
+                        void platformApi.getCapabilityDiscoveryRun(run.runId)
+                          .then(setRunDetail)
+                          .catch((reason: unknown) => setError(
+                            reason instanceof Error ? reason.message : "Unable to load discovery evidence.",
+                          ));
+                      }}
+                    >
+                      {runDetail?.runId === run.runId ? "Hide run evidence" : "View run evidence"}
+                    </Button>
+                    {run.status === "succeeded" ? (
                     <Button
                       size="sm"
                       variant="outline"
@@ -159,6 +229,15 @@ export function CapabilityLifecyclePanel() {
                     >
                       {inventory?.runId === run.runId ? "Hide agent inventory" : "View agent inventory"}
                     </Button>
+                    ) : null}
+                  </div>
+                  {runDetail?.runId === run.runId ? (
+                    <JsonBlock value={{
+                      interpretation: runDetail.counts.interpretation,
+                      evidence: runDetail.counts.evidence,
+                      unresolved: runDetail.counts.unresolved,
+                      manifestDigest: runDetail.manifestDigest,
+                    }} />
                   ) : null}
                   {inventory?.runId === run.runId ? <JsonBlock value={inventory.data} /> : null}
                 </>
@@ -207,9 +286,7 @@ export function CapabilityLifecyclePanel() {
             key={candidate.candidateId}
             type="button"
             className="panel p-4 text-left"
-            onClick={() =>
-              void platformApi.getCapabilityCandidate(candidate.candidateId).then(setSelected)
-            }
+            onClick={() => void selectCandidate(candidate.candidateId)}
           >
             <div className="flex flex-wrap items-center gap-2">
               <span className="mono text-sm text-primary">{candidate.capabilityId}</span>
