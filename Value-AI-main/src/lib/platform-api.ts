@@ -343,6 +343,42 @@ export type CapabilityDiscoveryRunPage = {
   pagination: { limit: number; offset: number; nextOffset: number | null };
 };
 
+function platformErrorMessage(body: unknown, status: number) {
+  const fallback = `Platform API request failed (${status}).`;
+  if (!body || typeof body !== "object") return fallback;
+
+  const payload = body as Record<string, unknown>;
+  const detail = payload.detail ?? payload;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail.flatMap((issue) => {
+      if (!issue || typeof issue !== "object") return [];
+      const item = issue as Record<string, unknown>;
+      const message = item.msg ?? item.message;
+      const location = Array.isArray(item.loc) ? item.loc.join(".") : undefined;
+      return typeof message === "string"
+        ? [`${location ? `${location}: ` : ""}${message}`]
+        : [];
+    });
+    return messages.length ? messages.join(" ") : fallback;
+  }
+  if (!detail || typeof detail !== "object") return fallback;
+
+  const record = detail as Record<string, unknown>;
+  if (typeof record.message === "string") return record.message;
+  const errors = Array.isArray(record.errors) ? record.errors : [];
+  const messages = errors.flatMap((issue) => {
+    if (!issue || typeof issue !== "object") return [];
+    const item = issue as Record<string, unknown>;
+    const message = item.message ?? item.msg;
+    if (typeof message !== "string") return [];
+    const node = typeof item.nodeId === "string" ? `Node ${item.nodeId}: ` : "";
+    const code = typeof item.code === "string" ? `${item.code} — ` : "";
+    return [`${node}${code}${message}`];
+  });
+  return messages.length ? messages.join(" ") : fallback;
+}
+
 async function request<T>(path: string, init?: RequestInit, baseUrl = platformApiUrl): Promise<T> {
   await keycloak.updateToken(30);
 
@@ -359,15 +395,7 @@ async function request<T>(path: string, init?: RequestInit, baseUrl = platformAp
     let detail = `Platform API request failed (${response.status}).`;
 
     try {
-      const body = (await response.json()) as {
-        detail?: string | { message?: string };
-      };
-
-      if (typeof body.detail === "string") {
-        detail = body.detail;
-      } else if (body.detail?.message) {
-        detail = body.detail.message;
-      }
+      detail = platformErrorMessage(await response.json(), response.status);
     } catch {
       // Keep the status-based message for non-JSON errors.
     }
@@ -438,8 +466,10 @@ export const platformApi = {
   listComponents: () => request<SoftwareComponent[]>("/components"),
   getCatalog: () => request<PlatformCatalog>("/catalog"),
   listCapabilities: () => request<DiscoveredCapabilityCatalog>("/capabilities"),
-  listEffectiveCapabilities: (environment: "development" | "uat" | "production" = "development") =>
-    request<EffectiveCapabilityCatalog>(`/capabilities/effective?environment=${environment}`),
+  listEffectiveCapabilities: (environment?: "development" | "uat" | "production") =>
+    request<EffectiveCapabilityCatalog>(
+      environment ? `/capabilities/effective?environment=${environment}` : "/capabilities/effective",
+    ),
   listCapabilityCandidates: () =>
     request<{ items: CapabilityCandidate[] }>("/capability-candidates"),
   listCapabilityDiscoveryRuns: (limit = 10, offset = 0) =>

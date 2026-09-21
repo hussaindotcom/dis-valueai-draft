@@ -149,7 +149,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     let cancelled = false;
     async function loadCapabilityCatalog() {
       try {
-        const discovered = await platformApi.listEffectiveCapabilities("uat");
+        const discovered = await platformApi.listEffectiveCapabilities();
         if (cancelled) return;
         setCatalogSource(mergeDiscoveredCapabilities(workflowCatalog, discovered.items));
         setCatalogError(undefined);
