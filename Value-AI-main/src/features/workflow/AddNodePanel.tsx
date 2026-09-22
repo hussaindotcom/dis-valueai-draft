@@ -91,7 +91,9 @@ function ProviderOption({
       disabled={!isExecutable}
       title={
         isExecutable
-          ? `Configure ${provider.label}`
+          ? `Configure ${provider.label}${
+              provider.capabilityVersion ? ` ${provider.capabilityVersion}` : ""
+            }${provider.capabilityDigest ? ` (${provider.capabilityDigest})` : ""}`
           : provider.discovered
             ? `${provider.label} was discovered successfully. ${provider.availabilityReason ?? "Availability has not been reported."} Its Orchestra execution contract is not enabled yet.`
             : `${provider.label} requires its backend connector before it can be added to an executable workflow.`
@@ -117,7 +119,11 @@ function ProviderOption({
           {provider.label}
         </span>
         <span className="mono flex items-center gap-1.5 truncate text-[9px] text-muted-foreground">
-          {isExecutable ? provider.id : (discoveredStatus ?? "Connector required")}
+          {provider.discovered
+            ? (discoveredStatus ?? provider.id)
+            : isExecutable
+              ? provider.id
+              : "Connector required"}
         </span>
       </span>
     </button>

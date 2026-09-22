@@ -198,15 +198,22 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
               },
             ];
           });
+          const restoredNodeIds = new Set(restoredNodes.map((node) => node.id));
           const restoredEdges = draft.definition.nodes.flatMap((node) =>
-            node.depends_on.map((source, index) => ({
-              id: `edge-${source}-to-${node.key}-${index}`,
-              source,
-              target: node.key,
-              sourceHandle: "output",
-              targetHandle: "input",
-              type: "smoothstep",
-            })),
+            node.depends_on.flatMap((source, index) =>
+              restoredNodeIds.has(source) && restoredNodeIds.has(node.key)
+                ? [
+                    {
+                      id: `edge-${source}-to-${node.key}-${index}`,
+                      source,
+                      target: node.key,
+                      sourceHandle: "output",
+                      targetHandle: "input",
+                      type: "smoothstep" as const,
+                    },
+                  ]
+                : [],
+            ),
           );
           setWorkflowName(draft.workflow.name);
           setWorkflowDescription(String(draft.workflow.configuration["description"] ?? ""));
@@ -240,17 +247,31 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
         },
       ];
     });
+    const restoredNodeIds = new Set(restoredNodes.map((node) => node.id));
     setWorkflowName(workflowService.rememberedName() ?? saved.workflow.name);
     setNodes(restoredNodes);
     setEdges(
-      saved.workflow.edges.map((edge) => ({
-        ...edge,
-        type: "smoothstep",
-      })),
+      saved.workflow.edges.flatMap((edge) =>
+        restoredNodeIds.has(edge.source) && restoredNodeIds.has(edge.target)
+          ? [{ ...edge, type: "smoothstep" as const }]
+          : [],
+      ),
     );
     nodeSequence.current = restoredNodes.length;
     if (restoredNodes.length) setPanelOpen(false);
   }, [persistedWorkflowId, setEdges, setNodes]);
+
+  // Capability revisions can disappear between saves. Never retain invisible
+  // orphan edges after their pinned source or target node is no longer loadable.
+  useEffect(() => {
+    const nodeIds = new Set(nodes.map((node) => node.id));
+    setEdges((current) => {
+      const connected = current.filter(
+        (edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target),
+      );
+      return connected.length === current.length ? current : connected;
+    });
+  }, [nodes, setEdges]);
 
   const triggerGlowTransfer = useCallback((sourceId: string) => {
     const currentTimer = glowTransferTimers.current.get(sourceId);

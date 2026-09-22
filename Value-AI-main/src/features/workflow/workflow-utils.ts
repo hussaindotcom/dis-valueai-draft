@@ -84,9 +84,13 @@ export function validateWorkflow(workflow: WorkflowDefinition): WorkflowValidati
     if (edgeIds.has(edge.id)) errors.push({ message: `Duplicate edge identifier: ${edge.id}.` });
     edgeIds.add(edge.id);
     if (!nodeIds.has(edge.source))
-      errors.push({ message: `Edge ${edge.id} has an invalid source node.` });
+      errors.push({
+        message: `Edge ${edge.id} references missing source node ${edge.source}.`,
+      });
     if (!nodeIds.has(edge.target))
-      errors.push({ message: `Edge ${edge.id} has an invalid target node.` });
+      errors.push({
+        message: `Edge ${edge.id} references missing target node ${edge.target}.`,
+      });
     if (edge.source === edge.target)
       errors.push({
         nodeId: edge.source,
