@@ -116,8 +116,8 @@ function JsonBlock({ value }: { value: unknown }) {
         size="sm"
         variant="outline"
         className={
-          "absolute right-2 top-2 z-10 h-7 border-white/15 bg-white/10 px-2 " +
-          "text-[10px] text-slate-200 hover:bg-white/15 hover:text-white"
+          "absolute right-2 top-2 z-10 h-7 border-white/30 bg-transparent px-2 " +
+          "text-[10px] text-white/80 hover:bg-white hover:text-primary"
         }
         onClick={() => void copy()}
       >
@@ -126,8 +126,8 @@ function JsonBlock({ value }: { value: unknown }) {
       </Button>
       <pre
         className={
-          "mono max-h-80 overflow-auto rounded-xl bg-slate-950 p-4 pr-20 " +
-          "text-[10px] leading-5 text-slate-100"
+          "mono max-h-80 overflow-auto bg-primary p-4 pr-20 " +
+          "text-[10px] leading-5 text-primary-foreground/90"
         }
       >
         {text}

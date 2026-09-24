@@ -107,8 +107,8 @@ function edgeDefinition(source: string, target: string): WorkflowEdge {
     targetHandle: "input",
     type: "smoothstep",
     className: "workflow-edge--pending",
-    markerEnd: { type: MarkerType.ArrowClosed, color: "#d7a625", width: 16, height: 16 },
-    style: { stroke: "#d7a625", strokeWidth: 2 },
+    markerEnd: { type: MarkerType.ArrowClosed, color: "#cca400", width: 16, height: 16 },
+    style: { stroke: "#cca400", strokeWidth: 2 },
   };
 }
 
@@ -808,7 +808,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     );
     return edges.map((edge) => {
       const configured = configuredNodeIds.has(edge.source) && configuredNodeIds.has(edge.target);
-      const color = configured ? "#22a06b" : "#d7a625";
+      const color = configured ? "#221d3e" : "#cca400";
       return {
         ...edge,
         className: configured ? "workflow-edge--connected" : "workflow-edge--pending",
@@ -888,12 +888,12 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
               defaultEdgeOptions={{
                 type: "smoothstep",
                 className: "workflow-edge--connected",
-                style: { stroke: "#22a06b", strokeWidth: 2 },
-                markerEnd: { type: MarkerType.ArrowClosed, color: "#22a06b" },
+                style: { stroke: "#221d3e", strokeWidth: 2 },
+                markerEnd: { type: MarkerType.ArrowClosed, color: "#221d3e" },
               }}
               proOptions={{ hideAttribution: true }}
             >
-              <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#c7d0dc" />
+              <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#cfcdc9" />
             </ReactFlow>
           </WorkflowNodeActionsContext.Provider>
 

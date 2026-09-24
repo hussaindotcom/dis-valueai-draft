@@ -358,7 +358,7 @@ function TemplatesPage() {
       ) : null}
 
       {selected ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/35 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 backdrop-blur-[2px]">
           <div className="panel max-h-[92vh] w-full max-w-5xl overflow-y-auto p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -487,7 +487,7 @@ function TemplatesPage() {
       ) : null}
 
       {selectedCustom ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/35 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 backdrop-blur-[2px]">
           <div className="panel w-full max-w-xl p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>

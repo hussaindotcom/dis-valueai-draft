@@ -191,29 +191,30 @@ function Dashboard() {
       }
     >
       <div className="space-y-6">
-        <section className="px-1 pb-1 pt-2">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
-            Hi {authenticatedUserName}, Welcome to the {currentUser.role} experience.
-          </h1>
-          <h2 className="mt-2 text-base font-medium text-muted-foreground md:text-lg">
-            Get started with a governed golden path or build your own executable workflow.
-          </h2>
-        </section>
-        <section className="panel gradient-signal relative overflow-hidden p-6">
-          <div className="signal-grid absolute inset-0 opacity-30" />
-          <div className="relative">
-            <div className="max-w-2xl">
-              <h2 className="font-display text-2xl font-semibold md:text-3xl">Orchestra</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Every change entering AWS passes through the same governed pipeline: AI-proposed
-                architecture, policy evaluation, cost estimation, human approval, and a versioned
-                Git release.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button asChild size="sm">
-                  <Link to="/workflows">Open workflow canvas</Link>
-                </Button>
-              </div>
+        <section className="relative overflow-hidden bg-primary px-6 py-10 text-primary-foreground md:px-12 md:py-14">
+          <div className="max-w-3xl">
+            <p className="eyebrow text-[10.5px] text-white/70">{currentUser.role} workspace</p>
+            <h1 className="mt-4 text-4xl leading-[1.08] text-white md:text-[3.5rem]">
+              Welcome, {authenticatedUserName}.
+              <span className="block text-white/85">Every change, beautifully governed.</span>
+            </h1>
+            <span className="shuttle mt-6 block w-16" aria-hidden="true" />
+            <p className="mt-6 max-w-2xl text-base font-light leading-relaxed text-white/80 md:text-lg">
+              Start from a governed golden path or compose your own workflow. Every change passes
+              through the same pipeline: AI-proposed architecture, policy evaluation, cost
+              estimation, human approval and a versioned Git release.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-6">
+              <Button
+                asChild
+                size="lg"
+                className="border-white bg-white text-primary hover:border-highlight hover:bg-highlight hover:text-black"
+              >
+                <Link to="/workflows">Open workflow canvas</Link>
+              </Button>
+              <Button asChild variant="link" className="px-0 text-white">
+                <Link to="/workflows/templates">Browse golden paths</Link>
+              </Button>
             </div>
           </div>
         </section>

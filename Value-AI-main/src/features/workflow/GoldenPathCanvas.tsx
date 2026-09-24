@@ -227,12 +227,12 @@ function canvasGraph(
       target: node.key,
       type: "smoothstep",
       label: transitionLabel(node),
-      labelStyle: { fill: "#64748b", fontSize: 9, fontFamily: "monospace" },
+      labelStyle: { fill: "#6a635e", fontSize: 9, fontFamily: "Barlow, sans-serif", letterSpacing: "0.08em" },
       labelBgStyle: { fill: "rgba(255,255,255,.8)" },
       labelBgPadding: [5, 3] as [number, number],
       labelBgBorderRadius: 6,
-      markerEnd: { type: MarkerType.ArrowClosed, color: "#5b8db8", width: 16, height: 16 },
-      style: { stroke: "#5b8db8", strokeWidth: 1.8 },
+      markerEnd: { type: MarkerType.ArrowClosed, color: "#221d3e", width: 16, height: 16 },
+      style: { stroke: "#221d3e", strokeWidth: 1.8 },
     })),
   );
   return { nodes, edges };
@@ -668,8 +668,8 @@ function GoldenPathWorkspace({
             ...connection,
             id: `${connection.source}-${connection.target}`,
             type: "smoothstep",
-            markerEnd: { type: MarkerType.ArrowClosed, color: "#5b8db8", width: 16, height: 16 },
-            style: { stroke: "#5b8db8", strokeWidth: 1.8 },
+            markerEnd: { type: MarkerType.ArrowClosed, color: "#221d3e", width: 16, height: 16 },
+            style: { stroke: "#221d3e", strokeWidth: 1.8 },
           },
           current,
         ),
@@ -802,7 +802,7 @@ function GoldenPathWorkspace({
             fitViewOptions={{ padding: 0.25 }}
             colorMode="light"
           >
-            <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#9db1c1" />
+            <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#cfcdc9" />
             <Controls showInteractive={!locked} />
           </ReactFlow>
         )}

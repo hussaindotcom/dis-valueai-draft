@@ -19,7 +19,7 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <div className="mx-auto mb-5 grid size-16 place-items-center rounded-2xl border border-white/65 bg-white/35 shadow-[inset_0_1px_0_white,0_12px_35px_rgba(91,0,135,.12)] backdrop-blur-xl">
+        <div className="mx-auto mb-5 grid size-16 place-items-center border border-border bg-card">
           <OrchestraLogo markOnly className="size-12" />
         </div>
         <h1 className="text-7xl font-bold text-foreground">404</h1>
@@ -50,7 +50,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <div className="mx-auto mb-5 grid size-16 place-items-center rounded-2xl border border-white/65 bg-white/35 shadow-[inset_0_1px_0_white,0_12px_35px_rgba(91,0,135,.12)] backdrop-blur-xl">
+        <div className="mx-auto mb-5 grid size-16 place-items-center border border-border bg-card">
           <OrchestraLogo markOnly className="size-12" />
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
@@ -86,7 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "theme-color", content: "#800084" },
+      { name: "theme-color", content: "#221D3E" },
       { title: "Orchestra — Internal Developer Platform" },
       {
         name: "description",
@@ -111,7 +111,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..700;1,400..700&family=Barlow:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300&family=JetBrains+Mono:wght@400;500;600&display=swap",
       },
       {
         rel: "icon",
@@ -168,8 +168,17 @@ function RootComponent() {
 
   if (!authReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p>Loading...</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-6 text-center">
+        <p className="eyebrow text-muted-foreground">Orchestra · Prepared for Tapestry</p>
+        <p className="font-display text-4xl font-medium text-black md:text-5xl">
+          Preparing your workspace
+        </p>
+        <span className="relative block h-2 w-24 overflow-hidden" aria-hidden="true">
+          <span className="shuttle shuttle--weaving absolute left-1/2 top-0 -ml-[1.375rem]" />
+        </span>
+        <span className="sr-only" role="status">
+          Loading
+        </span>
       </div>
     );
   }

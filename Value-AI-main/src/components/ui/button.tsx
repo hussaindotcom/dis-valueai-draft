@@ -5,25 +5,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-all duration-300 ease-out focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-none text-[11.5px] font-semibold uppercase tracking-[0.12em] cursor-pointer transition-colors duration-300 ease-[cubic-bezier(.45,0,.55,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "border border-white/25 bg-primary/90 text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_5px_14px_rgba(30,41,59,.12)] backdrop-blur-md hover:bg-primary/90",
+          "border border-primary bg-primary text-primary-foreground hover:border-black hover:bg-black",
         destructive:
-          "border border-white/25 bg-destructive/85 text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.2)] backdrop-blur-md hover:bg-destructive/85",
+          "border border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
-          "border border-white/60 bg-white/28 shadow-[inset_0_1px_0_rgba(255,255,255,.72),0_4px_12px_rgba(30,41,59,.07)] backdrop-blur-md hover:bg-white/38 hover:text-accent-foreground",
+          "border border-foreground bg-transparent text-foreground hover:bg-foreground hover:text-background",
         secondary:
-          "border border-white/45 bg-secondary/65 text-secondary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.5)] backdrop-blur-md hover:bg-secondary/75",
-        ghost: "bg-white/0 backdrop-blur-sm hover:bg-white/25 hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border border-transparent bg-secondary text-secondary-foreground hover:bg-input",
+        ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
+        link: "text-foreground underline decoration-1 underline-offset-[6px] hover:decoration-2",
       },
       size: {
         default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-md px-8",
+        sm: "h-8 px-3 text-[10.5px]",
+        lg: "h-11 px-8",
         icon: "h-9 w-9",
       },
     },

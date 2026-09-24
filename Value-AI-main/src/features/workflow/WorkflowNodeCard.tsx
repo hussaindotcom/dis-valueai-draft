@@ -36,7 +36,7 @@ export function WorkflowNodeCard({ id, data, selected }: NodeProps<WorkflowNode>
         id="input"
         type="target"
         position={Position.Left}
-        className="!z-10 !size-2.5 !border-2 !border-white/70 !shadow-sm transition-all group-hover:!scale-125"
+        className="!z-10 !size-2.5 !border-2 !border-white transition-all group-hover:!scale-125"
       />
       <div className="workflow-node__glass flex min-w-0 items-center gap-2.5 rounded-[15px] px-3 py-2.5">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-white/55 bg-white/30 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.75),0_5px_12px_rgba(30,41,59,.08)]">
@@ -52,7 +52,7 @@ export function WorkflowNodeCard({ id, data, selected }: NodeProps<WorkflowNode>
           />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-semibold text-slate-800">
+          <span className="block truncate text-xs font-semibold text-foreground">
             {data.providerLabel}
           </span>
         </span>
@@ -60,8 +60,8 @@ export function WorkflowNodeCard({ id, data, selected }: NodeProps<WorkflowNode>
       {data.runStatus === "succeeded" || data.runStatus === "failed" ? (
         <span
           className={cn(
-            "metal-badge absolute -bottom-3 right-2 z-20 flex items-center gap-1 rounded-full px-2 py-0.5 text-[8px] font-bold uppercase tracking-wide",
-            data.runStatus === "succeeded" ? "!text-emerald-700" : "!text-red-700",
+            "metal-badge absolute -bottom-3 right-2 z-20 flex items-center gap-1 border bg-card px-2 py-0.5 text-[8px] font-bold uppercase tracking-wide",
+            data.runStatus === "succeeded" ? "border-success text-success" : "border-destructive text-destructive",
           )}
         >
           {data.runStatus === "succeeded" ? (
@@ -75,7 +75,7 @@ export function WorkflowNodeCard({ id, data, selected }: NodeProps<WorkflowNode>
       {!data.isLocked ? (
         <button
           type="button"
-          className="nodrag nopan absolute -top-9 right-2 z-10 grid size-7 translate-y-2 place-items-center rounded-full border border-white/65 bg-white/55 text-slate-500 opacity-0 shadow-[inset_0_1px_0_white,0_5px_15px_rgba(15,23,42,.15)] backdrop-blur-xl transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 hover:!scale-110 hover:border-red-300 hover:text-destructive"
+          className="nodrag nopan absolute -top-9 right-2 z-10 grid size-7 translate-y-2 place-items-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 hover:border-destructive hover:text-destructive"
           aria-label={`Delete ${data.providerLabel}`}
           onClick={(event) => {
             event.stopPropagation();
@@ -89,7 +89,7 @@ export function WorkflowNodeCard({ id, data, selected }: NodeProps<WorkflowNode>
         id="output"
         type="source"
         position={Position.Right}
-        className="!z-10 !size-2.5 !border-2 !border-white/70 !shadow-sm transition-all group-hover:!scale-125"
+        className="!z-10 !size-2.5 !border-2 !border-white transition-all group-hover:!scale-125"
       />
     </div>
   );

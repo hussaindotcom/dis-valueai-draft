@@ -37,7 +37,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "mono inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider",
+        "mono inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[9.5px] uppercase",
         tone[variant],
         className,
       )}
@@ -79,9 +79,9 @@ export function Metric({
   trend?: "up" | "down" | "flat";
 }) {
   return (
-    <div className="panel p-4">
-      <p className="mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
-      <p className="mt-2 font-display text-2xl font-semibold">{value}</p>
+    <div className="panel p-5">
+      <p className="eyebrow text-[10px] text-muted-foreground">{label}</p>
+      <p className="mt-3 font-display text-[2rem] font-medium leading-none text-black">{value}</p>
       {hint ? (
         <p
           className={cn(
@@ -108,10 +108,12 @@ export function SectionTitle({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-3">
       <div>
-        <h2 className="font-display text-base font-semibold">{title}</h2>
-        {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
+        <h2 className="font-display text-xl font-medium">{title}</h2>
+        {description ? (
+          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+        ) : null}
       </div>
       {action}
     </div>

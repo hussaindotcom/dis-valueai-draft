@@ -628,10 +628,10 @@ function graph(run: PlatformRun, onSelect: (nodeId: string) => void) {
       if (!source || !target) return [];
       const color =
         target.status === "failed"
-          ? "#dc4c4c"
+          ? "#a8322d"
           : source.status === "succeeded"
-            ? "#22a06b"
-            : "#8aa1b4";
+            ? "#221d3e"
+            : "#aca3a0";
       return [
         {
           id: `${source.id}-${target.id}`,
@@ -647,7 +647,7 @@ function graph(run: PlatformRun, onSelect: (nodeId: string) => void) {
                     definition.action?.startsWith("prepare_")
                   ? "approved digest"
                   : "verified output",
-          labelStyle: { fill: "#64748b", fontSize: 9, fontFamily: "monospace" },
+          labelStyle: { fill: "#6a635e", fontSize: 9, fontFamily: "Barlow, sans-serif", letterSpacing: "0.08em" },
           labelBgStyle: { fill: "rgba(255,255,255,.82)" },
           labelBgPadding: [5, 3] as [number, number],
           labelBgBorderRadius: 6,
@@ -684,7 +684,7 @@ function RunGraph({ run, approvals }: { run: PlatformRun; approvals: PlatformApp
         fitViewOptions={{ padding: 0.25 }}
         minZoom={0.25}
       >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#a7b8c6" />
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#cfcdc9" />
         <Controls showInteractive={false} />
       </ReactFlow>
       {selectedNode ? (

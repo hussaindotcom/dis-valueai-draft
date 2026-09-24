@@ -142,19 +142,19 @@ export function AppShell({
       <div
         className={cn(
           "sticky top-0 z-[100] hidden h-screen shrink-0 transition-[width] duration-500 ease-[cubic-bezier(.22,1,.36,1)] lg:block",
-          sidebarCollapsed ? "w-[12.25rem]" : "w-[15.75rem]",
+          sidebarCollapsed ? "w-[12.25rem]" : "w-64",
         )}
       >
         <aside
           className={cn(
-            "sidebar-glass absolute left-3 top-3 flex overflow-hidden rounded-3xl border border-sidebar-border transition-[width,height,box-shadow,backdrop-filter,background] duration-500 ease-[cubic-bezier(.22,1,.36,1)]",
+            "sidebar-glass absolute left-0 top-0 flex overflow-hidden transition-[width,height] duration-500 ease-[cubic-bezier(.45,0,.55,1)]",
             sidebarCollapsed
-              ? "sidebar-glass--collapsed h-[5.5rem] w-[11.5rem]"
-              : "h-[calc(100vh-1.5rem)] w-60",
+              ? "sidebar-glass--collapsed h-[5.5rem] w-[12.25rem]"
+              : "h-screen w-64",
           )}
         >
           <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex h-[5.4rem] shrink-0 items-center justify-between gap-2 px-3.5">
+            <div className="flex h-[5.5rem] shrink-0 items-center justify-between gap-2 px-5">
               <OrchestraLogo
                 animated
                 className={cn(
@@ -167,7 +167,7 @@ export function AppShell({
                 onClick={() => setSidebarCollapsed((value) => !value)}
                 aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                 title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                className="grid size-8 shrink-0 place-items-center rounded-xl border border-slate-900/15 bg-white/20 text-sidebar-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.45)] hover:!bg-white/20"
+                className="grid size-8 shrink-0 place-items-center border border-border bg-card text-sidebar-foreground hover:border-black"
               >
                 {sidebarCollapsed ? (
                   <ChevronUp className="size-4" />
@@ -186,11 +186,11 @@ export function AppShell({
             >
               <div className="flex min-h-0 flex-col overflow-hidden">
                 <Separator className="bg-sidebar-border" />
-                <ScrollArea className="min-h-0 flex-1 px-2 py-3">
+                <ScrollArea className="min-h-0 flex-1 py-5">
                   <div ref={navContainerRef} className="relative">
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute z-0 rounded-full border border-white/65 bg-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,.82),inset_0_-1px_0_rgba(53,82,108,.12),0_7px_18px_rgba(45,72,96,.12)] backdrop-blur-xl backdrop-saturate-150 transition-[transform,width,height,opacity] duration-500 ease-[cubic-bezier(.22,1,.36,1)]"
+                      className="pointer-events-none absolute z-0 bg-sidebar-accent transition-[transform,width,height,opacity] duration-500 ease-[cubic-bezier(.45,0,.55,1)] before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-highlight before:content-['']"
                       style={{
                         width: navPill.width,
                         height: navPill.height,
@@ -199,23 +199,22 @@ export function AppShell({
                       }}
                     />
                     {nav.map((group) => (
-                      <div key={group.section} className="relative z-10 mb-4">
-                        <p className="px-3 pb-1.5 mono text-[10px] font-bold uppercase tracking-[0.18em] text-sidebar-foreground/65">
+                      <div key={group.section} className="relative z-10 mb-6">
+                        <p className="px-5 pb-2 eyebrow text-[10px] text-muted-foreground">
                           {group.section}
                         </p>
-                        <nav className="space-y-0.5">
+                        <nav>
                           {group.items.map((item) => (
                             <Link
                               key={item.to}
                               to={item.to}
                               data-sidebar-active={isActive(item.to)}
                               className={cn(
-                                "flex items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-sm font-bold text-sidebar-foreground/90 transition-all duration-300 ease-out hover:bg-white/10 hover:text-sidebar-accent-foreground",
-                                isActive(item.to) &&
-                                  "scale-[1.015] text-[14.5px] text-sidebar-accent-foreground hover:bg-transparent [&>svg]:scale-110 [&>span]:scale-[1.025]",
+                                "flex items-center gap-3 px-5 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70 transition-colors duration-300 ease-out hover:text-sidebar-foreground",
+                                isActive(item.to) && "text-sidebar-foreground",
                               )}
                             >
-                              <item.icon className="size-4 shrink-0" />
+                              <item.icon className="size-4 shrink-0" strokeWidth={1.5} />
                               <span className="truncate">{item.label}</span>
                               {item.badge ? (
                                 <span className="ml-auto mono rounded-full bg-warning/15 px-1.5 text-[10px] font-semibold text-warning">
@@ -229,6 +228,13 @@ export function AppShell({
                     ))}
                   </div>
                 </ScrollArea>
+                <div className="shrink-0 border-t border-sidebar-border px-5 py-4">
+                  <p className="eyebrow text-[9.5px] text-muted-foreground">Prepared for</p>
+                  <p className="mt-1.5 text-[15px] font-semibold uppercase tracking-[0.32em] text-black">
+                    Tapestry
+                  </p>
+                  <span className="shuttle mt-2.5 block" aria-hidden="true" />
+                </div>
               </div>
             </div>
           </div>
@@ -239,10 +245,11 @@ export function AppShell({
         {customHeader ? (
           customHeader()
         ) : (
-          <header className="app-topbar-glass sticky top-3 z-[110] mx-3 mt-3 flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 md:px-6">
+          <header className="app-topbar-glass sticky top-0 z-[110] flex flex-wrap items-center gap-4 border-b px-4 py-4 md:px-8">
             <div className="min-w-0 flex-1">
               {breadcrumb?.length ? (
-                <div className="flex items-center gap-1 mono text-[11px] text-muted-foreground">
+                <div className="mb-1 flex items-center gap-2 eyebrow text-[10px] text-muted-foreground">
+                  <span className="shuttle w-6" aria-hidden="true" />
                   {breadcrumb.map((crumb, i) => (
                     <span key={crumb} className="flex items-center gap-1">
                       {i > 0 ? <ChevronRight className="size-3" /> : null}
@@ -251,9 +258,9 @@ export function AppShell({
                   ))}
                 </div>
               ) : null}
-              <h1 className="truncate text-lg font-semibold md:text-xl">{title}</h1>
+              <h1 className="truncate text-2xl leading-tight md:text-[1.75rem]">{title}</h1>
             </div>
-            <div className="topbar-search relative hidden w-64 rounded-xl xl:block">
+            <div className="topbar-search relative hidden w-64 xl:block">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search apps, resources, runs"
@@ -267,11 +274,11 @@ export function AppShell({
           </header>
         )}
 
-        <div className="mx-3 mt-3 flex items-center gap-3 rounded-2xl border border-sidebar-border bg-sidebar px-3 py-2 text-sidebar-foreground lg:hidden">
+        <div className="flex items-center gap-3 border-b border-sidebar-border bg-sidebar px-4 py-2 text-sidebar-foreground lg:hidden">
           <Link
             to="/"
             aria-label="Orchestra home"
-            className="grid size-8 shrink-0 place-items-center rounded-xl border border-white/60 bg-white/35 shadow-sm"
+            className="grid size-8 shrink-0 place-items-center border border-border bg-card"
           >
             <OrchestraLogo markOnly className="size-6" />
           </Link>
@@ -285,8 +292,8 @@ export function AppShell({
                     key={item.to}
                     to={item.to}
                     className={cn(
-                      "flex items-center gap-1.5 whitespace-nowrap rounded-full border border-sidebar-border px-3 py-1.5 text-xs font-bold text-sidebar-foreground/85",
-                      isActive(item.to) && "border-primary/50 bg-primary/10 text-primary",
+                      "flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/70",
+                      isActive(item.to) && "border-highlight text-sidebar-foreground",
                     )}
                   >
                     <item.icon className="size-3.5" />
@@ -299,7 +306,7 @@ export function AppShell({
 
         <main
           className={cn(
-            "min-w-0 flex-1 p-4 transition-[margin,width] duration-500 ease-[cubic-bezier(.22,1,.36,1)] md:p-6",
+            "min-w-0 flex-1 p-4 transition-[margin,width] duration-500 ease-[cubic-bezier(.45,0,.55,1)] md:p-8",
             sidebarCollapsed && "lg:-ml-[12.25rem] lg:w-[calc(100%+12.25rem)]",
             mainClassName,
           )}
@@ -308,7 +315,7 @@ export function AppShell({
         </main>
 
         {!hideFooter ? (
-          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 mono text-[11px] text-muted-foreground md:px-6">
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-raised px-4 py-4 eyebrow text-[10px] text-muted-foreground md:px-8">
             <span>
               {organization.name} · {organization.plan} · governed automation
             </span>
