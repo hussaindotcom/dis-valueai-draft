@@ -43,8 +43,8 @@ const nav: {
   {
     section: "Orchestrate",
     items: [
-      { label: "Workflow canvas", to: "/workflows", icon: CircuitBoard },
       { label: "My Workflows", to: "/workflows/my-workflows", icon: FolderKanban },
+      { label: "Workflow canvas", to: "/workflows", icon: CircuitBoard },
       { label: "Golden paths", to: "/workflows/templates", icon: Workflow },
       { label: "Runs", to: "/workflows/runs", icon: ScrollText },
       { label: "Approvals", to: "/approvals", icon: ShieldCheck },
