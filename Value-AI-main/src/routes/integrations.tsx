@@ -42,7 +42,9 @@ type ConnectedEntry = {
   lastError?: string | null;
 };
 
-function findEntry(id: string): { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption } | null {
+function findEntry(
+  id: string,
+): { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption } | null {
   const known = knownIdps.find((i) => i.id === id);
   if (known) return { kind: "known", idp: known };
   const custom = customIdpOptions.find((o) => o.id === id);
@@ -191,7 +193,7 @@ function SavedIntegrationRow({
         <div>
           <p className="text-sm font-semibold">{entry.name}</p>
           {entry.detail && <p className="text-xs text-muted-foreground">{entry.detail}</p>}
-          {["valueops", "backstage"].includes(entry.id) ? (
+          {["valueops", "backstage", "agent_based"].includes(entry.id) ? (
             <p className="mt-1 text-[11px] text-muted-foreground">
               {entry.capabilityCount ?? 0} capabilities · {entry.providerState ?? "not discovered"}
               {entry.catalogRevision ? ` · revision ${entry.catalogRevision}` : ""}
@@ -203,8 +205,14 @@ function SavedIntegrationRow({
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <Pill variant={["valueops", "backstage"].includes(entry.id) ? providerTone : "success"}>
-          {["valueops", "backstage"].includes(entry.id) ? entry.providerState ?? "pending" : "Connected"}
+        <Pill
+          variant={
+            ["valueops", "backstage", "agent_based"].includes(entry.id) ? providerTone : "success"
+          }
+        >
+          {["valueops", "backstage", "agent_based"].includes(entry.id)
+            ? (entry.providerState ?? "pending")
+            : "Connected"}
         </Pill>
         {onDiscover ? (
           <button
@@ -263,9 +271,7 @@ function SavedIntegrationRow({
   );
 }
 
-type ActiveSheet =
-  | { kind: "known"; idp: KnownIdp }
-  | { kind: "custom"; option: CustomIdpOption };
+type ActiveSheet = { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption };
 
 function entryRoot(resolved: NonNullable<ReturnType<typeof findEntry>>) {
   if (resolved.kind === "known") return resolved.idp.root;
@@ -294,12 +300,13 @@ function IntegrationHubPage() {
         if (!resolved) continue;
         const name = resolved.kind === "known" ? resolved.idp.name : resolved.option.name;
         const detail = resolveLeafLabel(entryRoot(resolved), item.path);
-        const discovery =
-          ["valueops", "backstage"].includes(item.entry_id) ? await getIdpDiscoveryStatus(item.entry_id) : null;
+        const discovery = ["valueops", "backstage", "agent_based"].includes(item.entry_id)
+          ? await getIdpDiscoveryStatus(item.entry_id)
+          : null;
         entries[item.entry_id] = {
           id: item.entry_id,
           name,
-          detail,
+          ...(detail ? { detail } : {}),
           ...(discovery
             ? {
                 providerState: discovery.state,
@@ -332,8 +339,11 @@ function IntegrationHubPage() {
   const coverage = totalEntries > 0 ? Math.round((connectedCount / totalEntries) * 100) : 0;
 
   function markConnected(id: string, name: string, detail?: string) {
-    setConnectedEntries((prev) => ({ ...prev, [id]: { id, name, detail } }));
-    if (["valueops", "backstage"].includes(id)) {
+    setConnectedEntries((prev) => ({
+      ...prev,
+      [id]: { id, name, ...(detail ? { detail } : {}) },
+    }));
+    if (["valueops", "backstage", "agent_based"].includes(id)) {
       void refreshDiscoveryState(id);
     }
   }
@@ -455,7 +465,7 @@ function IntegrationHubPage() {
               entry={entry}
               onManage={() => openFromSavedRow(entry.id)}
               onDisconnect={() => handleDisconnect(entry.id, entry.name)}
-              {...(["valueops", "backstage"].includes(entry.id)
+              {...(["valueops", "backstage", "agent_based"].includes(entry.id)
                 ? { onDiscover: () => handleDiscover(entry.id, entry.name) }
                 : {})}
             />
@@ -463,8 +473,8 @@ function IntegrationHubPage() {
         </div>
       ) : (
         <div className="panel mb-8 p-6 text-sm text-muted-foreground">
-          No integrations connected yet. Click <span className="font-medium text-foreground">Add integration</span>{" "}
-          to connect one.
+          No integrations connected yet. Click{" "}
+          <span className="font-medium text-foreground">Add integration</span> to connect one.
         </div>
       )}
 
@@ -531,7 +541,9 @@ function IntegrationHubPage() {
             label: activeSheet.option.name,
             fields: activeSheet.option.fields,
           }}
-          onSaved={(detail) => markConnected(activeSheet.option.id, activeSheet.option.name, detail)}
+          onSaved={(detail) =>
+            markConnected(activeSheet.option.id, activeSheet.option.name, detail)
+          }
         />
       )}
     </AppShell>
