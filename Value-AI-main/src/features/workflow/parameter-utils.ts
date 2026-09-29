@@ -35,6 +35,17 @@ export function validateParameter(
     return `${parameter.label} must be a valid JSON object.`;
   }
 
+  if (parameter.type === "json-array") {
+    if (Array.isArray(value)) return true;
+    if (typeof value !== "string") return `${parameter.label} must be a JSON array.`;
+    try {
+      if (Array.isArray(JSON.parse(value))) return true;
+    } catch {
+      // Report one clear validation error for malformed JSON and non-array values.
+    }
+    return `${parameter.label} must be a valid JSON array.`;
+  }
+
   if (parameter.type === "url") {
     if (typeof value !== "string") return `Enter a valid ${parameter.label.toLowerCase()}.`;
     try {
@@ -69,7 +80,8 @@ export function defaultConfiguration(provider: ProviderNodeDefinition) {
   return provider.parameters.reduce<WorkflowNodeConfiguration>((values, parameter) => {
     if (parameter.defaultValue !== undefined) values[parameter.id] = parameter.defaultValue;
     else if (parameter.type === "boolean") values[parameter.id] = false;
-    else if (parameter.type === "multi-select") values[parameter.id] = [];
+    else if (parameter.type === "multi-select" || parameter.type === "json-array")
+      values[parameter.id] = [];
     else if (parameter.type === "key-value") values[parameter.id] = {};
     else values[parameter.id] = "";
     return values;

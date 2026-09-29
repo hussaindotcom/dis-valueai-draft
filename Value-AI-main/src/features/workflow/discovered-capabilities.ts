@@ -79,20 +79,28 @@ function parameterFromSchema(id: string, rawSchema: unknown, required: boolean) 
   const schemaType = Array.isArray(schema["type"])
     ? (schema["type"] as unknown[]).find((value) => value !== "null")
     : schema["type"];
-  const options = optionsFromSchema(schema);
-  const type: ParameterDefinition["type"] = options
-    ? "select"
-    : schemaType === "boolean"
-      ? "boolean"
-      : schemaType === "integer" || schemaType === "number"
-        ? "number"
-        : schemaType === "object"
-          ? id.toLowerCase() === "body"
-            ? "json-object"
-            : "key-value"
-          : schemaType === "array"
-            ? "multi-select"
-            : "text";
+  const itemSchema =
+    typeof schema["items"] === "object" && schema["items"] !== null
+      ? (schema["items"] as Record<string, unknown>)
+      : {};
+  const options =
+    schemaType === "array" ? optionsFromSchema(itemSchema) : optionsFromSchema(schema);
+  const type: ParameterDefinition["type"] =
+    schemaType === "array"
+      ? options?.length
+        ? "multi-select"
+        : "json-array"
+      : options
+        ? "select"
+        : schemaType === "boolean"
+          ? "boolean"
+          : schemaType === "integer" || schemaType === "number"
+            ? "number"
+            : schemaType === "object"
+              ? id.toLowerCase() === "body"
+                ? "json-object"
+                : "key-value"
+              : "text";
   const configuredDefault = defaultValue(schema["default"]);
   return {
     id,

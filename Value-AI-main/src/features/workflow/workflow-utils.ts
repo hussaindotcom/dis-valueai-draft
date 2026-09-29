@@ -270,8 +270,9 @@ export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflow
             const parameter = provider.parameters.find((item) => item.id === key);
             return [
               key,
-              parameter?.type === "json-object" && typeof value === "string"
-                ? (JSON.parse(value) as Record<string, unknown>)
+              (parameter?.type === "json-object" || parameter?.type === "json-array") &&
+              typeof value === "string"
+                ? (JSON.parse(value) as Record<string, unknown> | unknown[])
                 : value,
             ];
           }),

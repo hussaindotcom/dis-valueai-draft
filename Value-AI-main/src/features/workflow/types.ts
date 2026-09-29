@@ -20,6 +20,7 @@ export type ParameterType =
   | "region"
   | "namespace"
   | "json-object"
+  | "json-array"
   | "key-value";
 
 export type ParameterOption = { label: string; value: string };

@@ -49,23 +49,29 @@ function ParameterFieldRenderer({
             {bound ? <span className="text-primary">Provided by upstream step</span> : null}
           </label>
 
-          {parameter.type === "textarea" || parameter.type === "json-object" ? (
+          {parameter.type === "textarea" ||
+          parameter.type === "json-object" ||
+          parameter.type === "json-array" ? (
             <Textarea
               id={`parameter-${parameter.id}`}
               value={
-                parameter.type === "json-object" &&
-                field.value &&
-                typeof field.value === "object" &&
-                !Array.isArray(field.value)
+                (parameter.type === "json-object" &&
+                  field.value &&
+                  typeof field.value === "object" &&
+                  !Array.isArray(field.value)) ||
+                (parameter.type === "json-array" && Array.isArray(field.value))
                   ? JSON.stringify(field.value, null, 2)
                   : textValue(field.value)
               }
               onChange={field.onChange}
               onBlur={field.onBlur}
+              disabled={bound}
               placeholder={
                 parameter.type === "json-object"
                   ? '{"name":"uat_1.01","target":{"hash":"<commit-sha>"}}'
-                  : parameter.placeholder
+                  : parameter.type === "json-array"
+                    ? '["item-1", "item-2"]'
+                    : parameter.placeholder
               }
               className="min-h-20 resize-y rounded-xl border-white/60 bg-white/25 text-xs shadow-[inset_0_1px_0_white] backdrop-blur-md"
             />
