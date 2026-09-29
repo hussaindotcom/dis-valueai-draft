@@ -506,7 +506,9 @@ function StepDrawer({
           {inputFields.length ? inputFields.map(([key, value]) => (
             <div key={key} className="rounded-xl border border-border bg-white/55 p-3">
               <p className="text-[11px] font-semibold text-muted-foreground">{fieldLabel(key)}</p>
-              <p className="mt-1 whitespace-pre-wrap break-all text-sm text-foreground">{displayField(value)}</p>
+              <p className="mt-1 whitespace-pre-wrap break-all text-sm text-foreground">
+                {displayField(redact(value, key))}
+              </p>
             </div>
           )) : <p className="text-xs text-muted-foreground">This step has no inputs.</p>}
         </div>

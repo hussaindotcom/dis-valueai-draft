@@ -39,6 +39,18 @@ import {
 type CatalogView = "managerial" | "developer";
 type StatusTone = "success" | "warning" | "danger" | "info" | "neutral";
 
+function latestPublicationEvents(events: CapabilityOutboxEvent[]) {
+  const seen = new Set<string>();
+  return [...events]
+    .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+    .filter((event) => {
+      const key = event.capabilityRef.id ?? event.eventId;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
 type CatalogCapability = {
   id: string;
   title: string;
@@ -189,6 +201,8 @@ export function CapabilityLifecyclePanel() {
   const [domain, setDomain] = useState("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const currentOutbox = useMemo(() => latestPublicationEvents(outbox), [outbox]);
+  const historicalOutboxCount = outbox.length - currentOutbox.length;
 
   const load = useCallback(async (selectedId?: string) => {
     const [candidateResult, developmentResult, uatResult, productionResult, outboxResult, runResult] =
@@ -269,8 +283,23 @@ export function CapabilityLifecyclePanel() {
     setBusy(true);
     try {
       await action();
-      await load(selected?.candidateId);
+      // The mutation itself is complete at this point. Refresh the selected
+      // database record first so validation/approval feels immediate; the
+      // slower effective catalogs, discovery history and publication status
+      // can reconcile in the background.
+      const selectedId = selected?.candidateId;
+      if (selectedId) {
+        const detail = await platformApi.getCapabilityCandidate(selectedId);
+        setSelected(detail);
+        setSelectedCapabilityId(detail.capabilityId);
+        setCandidates((current) =>
+          current.map((candidate) =>
+            candidate.candidateId === detail.candidateId ? detail : candidate,
+          ),
+        );
+      }
       toast.success(message);
+      void load(selectedId);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Capability action failed.");
     } finally {
@@ -283,7 +312,9 @@ export function CapabilityLifecyclePanel() {
     try {
       const result = await platformApi.processCapabilityOutbox();
       await load(selected?.candidateId);
-      const failures = result.events.filter((event) => event.status === "failed");
+      const failures = latestPublicationEvents(result.events).filter(
+        (event) => event.status === "failed",
+      );
       if (failures.length) {
         const reason = failures[0]?.lastError ?? "The catalog worker did not provide an error.";
         setError(`Catalog publication failed: ${reason}`);
@@ -950,7 +981,10 @@ export function CapabilityLifecyclePanel() {
                 <div>
                   <p className="text-sm font-semibold">Publication queue</p>
                   <p className="text-xs text-muted-foreground">
-                    {outbox.length} events · retries and synchronization status
+                    {currentOutbox.length} current statuses
+                    {historicalOutboxCount
+                      ? ` · ${historicalOutboxCount} superseded events hidden`
+                      : ""}
                   </p>
                 </div>
               </div>
@@ -978,7 +1012,7 @@ export function CapabilityLifecyclePanel() {
                   Process outbox
                 </Button>
               </div>
-              {outbox.map((event) => (
+              {currentOutbox.map((event) => (
                 <div key={event.eventId} className="rounded-xl border border-border p-3 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="mono break-all text-primary">
@@ -1011,7 +1045,7 @@ export function CapabilityLifecyclePanel() {
                   ) : null}
                 </div>
               ))}
-              {!outbox.length ? (
+              {!currentOutbox.length ? (
                 <p className="text-sm text-muted-foreground">The publication queue is clear.</p>
               ) : null}
             </div>
