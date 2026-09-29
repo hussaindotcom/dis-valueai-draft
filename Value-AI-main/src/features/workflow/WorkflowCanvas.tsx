@@ -194,7 +194,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
                 id: node.key,
                 type: "configuredWorkflowNode" as const,
                 position: node.position ?? { x: 120 + index * horizontalSpacing, y: 240 },
-                data: createConfiguredNodeData(provider, config),
+                data: { ...createConfiguredNodeData(provider, config), inputBindings: Object.fromEntries((node.input_bindings ?? []).map((binding) => [binding.targetPath, { sourceNode: binding.sourceNode, sourcePath: binding.sourcePath }])) },
               },
             ];
           });
@@ -243,7 +243,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
           id: node.id,
           type: "configuredWorkflowNode" as const,
           position: node.position,
-          data: createConfiguredNodeData(provider, node.config),
+          data: { ...createConfiguredNodeData(provider, node.config), ...(node.inputBindings ? { inputBindings: node.inputBindings } : {}) },
         },
       ];
     });
@@ -389,7 +389,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   }, []);
 
   const saveConfiguredNode = useCallback(
-    (config: WorkflowNodeConfiguration) => {
+    (config: WorkflowNodeConfiguration, bindings: Record<string, { sourceNode: string; sourcePath: string }>) => {
       if (!draftConfiguration) return;
       const provider = findProvider(draftConfiguration.providerId);
       if (!provider) {
@@ -402,7 +402,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
         setNodes((current) =>
           current.map((node) =>
             node.id === editingNodeId
-              ? { ...node, data: createConfiguredNodeData(provider, config) }
+              ? { ...node, data: { ...createConfiguredNodeData(provider, config), inputBindings: bindings } }
               : node,
           ),
         );
@@ -417,7 +417,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
         id,
         type: "configuredWorkflowNode",
         position: findOpenPosition(sourceId),
-        data: createConfiguredNodeData(provider, config),
+        data: { ...createConfiguredNodeData(provider, config), inputBindings: bindings },
       };
       setNodes((current) => [...current, newNode]);
       if (sourceId && nodes.some((node) => node.id === sourceId)) {
@@ -815,6 +815,19 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     return activeProvider.inputs.filter((input) => outputs.has(input));
   }, [activeProvider, draftConfiguration, edges, nodes, pendingConnectionSourceId]);
 
+  const bindingOptions = useMemo(() => {
+    if (!draftConfiguration) return [];
+    const sourceIds = draftConfiguration.mode === "create"
+      ? pendingConnectionSourceId ? [pendingConnectionSourceId] : []
+      : edges.filter((edge) => edge.target === draftConfiguration.editingNodeId).map((edge) => edge.source);
+    return nodes.filter((node) => sourceIds.includes(node.id)).flatMap((node) => {
+      const provider = findProvider(node.data.providerId);
+      return provider?.runtime?.executor === "capability"
+        ? provider.outputs.map((sourcePath) => ({ sourceNode: node.id, sourcePath, label: `${node.data.config["nodeName"] || provider.label} → ${sourcePath}`, ...(provider.outputTypes?.[sourcePath] ? { type: provider.outputTypes[sourcePath] } : {}) }))
+        : [];
+    });
+  }, [draftConfiguration, edges, nodes, pendingConnectionSourceId]);
+
   const connectedNodeIds = useMemo(
     () => new Set(edges.flatMap((edge) => [edge.source, edge.target])),
     [edges],
@@ -964,6 +977,8 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
                   initialValues={draftConfiguration.values}
                   editing={draftConfiguration.mode === "edit"}
                   boundInputIds={boundInputIds}
+                  bindingOptions={bindingOptions}
+                  initialBindings={nodes.find((node) => node.id === draftConfiguration.editingNodeId)?.data.inputBindings ?? {}}
                   onBack={() => resetDraft(true)}
                   onCancel={() => resetDraft()}
                   onClose={closePanel}

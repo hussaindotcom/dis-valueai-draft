@@ -57,6 +57,7 @@ export type ProviderNodeDefinition = {
   parameters: ParameterDefinition[];
   inputs: string[];
   outputs: string[];
+  outputTypes?: Record<string, string>;
   discovered?: boolean;
   lifecycle?: "experimental" | "stable" | "deprecated" | "retired";
   availability?: "available" | "degraded" | "unavailable" | "unknown";
@@ -111,6 +112,7 @@ export type WorkflowNodeData = {
   logoPath?: string;
   logoUrl?: string;
   config: WorkflowNodeConfiguration;
+  inputBindings?: Record<string, { sourceNode: string; sourcePath: string }>;
   configurationStatus: "configured" | "unconfigured";
   inputs: string[];
   outputs: string[];
@@ -146,6 +148,7 @@ export type SerializedWorkflowNode = {
   plane: WorkflowPlane;
   configurationStatus: "configured" | "unconfigured";
   config: WorkflowNodeConfiguration;
+  inputBindings?: Record<string, { sourceNode: string; sourcePath: string }>;
   position: { x: number; y: number };
 };
 

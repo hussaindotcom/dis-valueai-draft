@@ -75,7 +75,11 @@ export function validateWorkflow(workflow: WorkflowDefinition): WorkflowValidati
       });
     }
     const boundInputs = new Set(
-      workflow.edges
+      [
+        ...Object.entries(node.data.inputBindings ?? {}).filter(([, binding]) =>
+          workflow.edges.some((edge) => edge.source === binding.sourceNode && edge.target === node.id),
+        ).map(([target]) => target),
+        ...workflow.edges
         .filter((edge) => edge.target === node.id)
         .flatMap((edge) => {
           const source = workflow.nodes.find((candidate) => candidate.id === edge.source);
@@ -91,7 +95,13 @@ export function validateWorkflow(workflow: WorkflowDefinition): WorkflowValidati
               : provider.inputs.find((input) => input === sourcePath);
           return targetPath ? [targetPath] : [];
         }),
+      ],
     );
+    for (const [target, binding] of Object.entries(node.data.inputBindings ?? {})) {
+      if (!workflow.edges.some((edge) => edge.source === binding.sourceNode && edge.target === node.id)) {
+        errors.push({ nodeId: node.id, message: `${node.data.providerLabel}: ${target} is bound to a disconnected step.` });
+      }
+    }
     const fieldErrors = validateProviderConfiguration(provider, node.data.config, boundInputs);
     for (const message of Object.values(fieldErrors)) {
       errors.push({ nodeId: node.id, message: `${node.data.providerLabel}: ${message}` });
@@ -236,6 +246,7 @@ export function serializeWorkflow(workflow: WorkflowDefinition): WorkflowPayload
           plane: node.data.plane,
           configurationStatus: node.data.configurationStatus,
           config: provider ? sanitizeConfiguration(provider, node.data.config) : {},
+          ...(node.data.inputBindings ? { inputBindings: node.data.inputBindings } : {}),
           position: { x: node.position.x, y: node.position.y },
         };
       }),
@@ -299,6 +310,11 @@ export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflow
           if (!sourcePath || !targetPath) return [];
           return [{ edgeId: edge.id, sourceNode: edge.source, sourcePath, targetPath }];
         });
+      const explicitBindings = Object.entries(node.inputBindings ?? {}).flatMap(([targetPath, binding]) => {
+        const edge = payload.workflow.edges.find((candidate) => candidate.source === binding.sourceNode && candidate.target === node.id);
+        return edge ? [{ edgeId: edge.id, sourceNode: binding.sourceNode, sourcePath: binding.sourcePath, targetPath }] : [];
+      });
+      const mergedBindings = [...inputBindings.filter((binding) => !explicitBindings.some((explicit) => explicit.targetPath === binding.targetPath)), ...explicitBindings];
       return {
         key: node.id,
         provider_id: node.providerId,
@@ -317,7 +333,7 @@ export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflow
         ...(provider.runtime.capabilityDigest
           ? { capability_digest: provider.runtime.capabilityDigest }
           : {}),
-        ...(inputBindings.length ? { input_bindings: inputBindings } : {}),
+        ...(mergedBindings.length ? { input_bindings: mergedBindings } : {}),
         description: provider.description,
         ...(Object.keys(parameters).length ? { parameters } : {}),
         input_keys: Object.keys(parameters),

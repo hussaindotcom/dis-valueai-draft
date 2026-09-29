@@ -1,4 +1,5 @@
 import { Controller, useForm } from "react-hook-form";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,12 +81,13 @@ function ParameterFieldRenderer({
               <span className="text-[11px] text-muted-foreground">
                 {field.value ? "Enabled" : "Disabled"}
               </span>
-              <Switch checked={field.value === true} onCheckedChange={field.onChange} />
+              <Switch checked={field.value === true} onCheckedChange={field.onChange} disabled={bound} />
             </div>
           ) : parameter.type === "select" || parameter.type === "environment" ? (
             <select
               id={`parameter-${parameter.id}`}
               value={textValue(field.value)}
+              disabled={bound}
               onChange={field.onChange}
               onBlur={field.onBlur}
               className="flex h-9 w-full rounded-xl border border-white/60 bg-white/40 px-2.5 text-xs text-foreground shadow-[inset_0_1px_0_white] outline-none focus:border-primary"
@@ -101,6 +103,7 @@ function ParameterFieldRenderer({
             <select
               id={`parameter-${parameter.id}`}
               multiple
+              disabled={bound}
               value={Array.isArray(field.value) ? field.value : []}
               onChange={(event) =>
                 field.onChange(
@@ -120,6 +123,7 @@ function ParameterFieldRenderer({
             <Textarea
               id={`parameter-${parameter.id}`}
               value={keyValueToText(field.value)}
+              disabled={bound}
               onChange={(event) => field.onChange(event.target.value)}
               onBlur={field.onBlur}
               placeholder="KEY=value"
@@ -179,34 +183,62 @@ export function ParameterForm({
   onCancel,
   onDelete,
   boundInputIds = [],
+  bindingOptions = [],
+  initialBindings = {},
 }: {
   provider: ProviderNodeDefinition;
   initialValues?: WorkflowNodeConfiguration;
   submitLabel: string;
-  onSubmit: (values: WorkflowNodeConfiguration) => void;
+  onSubmit: (values: WorkflowNodeConfiguration, bindings: Record<string, { sourceNode: string; sourcePath: string }>) => void;
   onCancel: () => void;
   onDelete?: () => void;
   boundInputIds?: string[];
+  bindingOptions?: Array<{ sourceNode: string; sourcePath: string; label: string; type?: string }>;
+  initialBindings?: Record<string, { sourceNode: string; sourcePath: string }>;
 }) {
+  const [bindings, setBindings] = useState(initialBindings);
   const form = useForm<WorkflowNodeConfiguration>({
     mode: "onChange",
     defaultValues: { ...defaultConfiguration(provider), ...initialValues },
   });
+  useEffect(() => { void form.trigger(); }, [bindings, form]);
 
   return (
     <form
       className="flex min-h-0 flex-1 flex-col"
-      onSubmit={form.handleSubmit((values) => onSubmit(sanitizeConfiguration(provider, values)))}
+      onSubmit={form.handleSubmit((values) => onSubmit(sanitizeConfiguration(provider, values), bindings))}
     >
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
-        {provider.parameters.map((parameter) => (
-          <ParameterFieldRenderer
-            key={parameter.id}
-            parameter={parameter}
-            control={form.control}
-            bound={boundInputIds.includes(parameter.id)}
-          />
-        ))}
+        {provider.parameters.map((parameter) => {
+          const options = provider.inputs.includes(parameter.id)
+            ? bindingOptions.filter((option) => {
+                if (!option.type) return true;
+                if (parameter.type === "number") return option.type === "number" || option.type === "integer";
+                if (parameter.type === "json-array" || parameter.type === "multi-select") return option.type === "array";
+                if (parameter.type === "json-object" || parameter.type === "key-value") return option.type === "object";
+                if (parameter.type === "boolean") return option.type === "boolean";
+                return option.type === "string";
+              })
+            : [];
+          const selected = bindings[parameter.id];
+          return <div key={parameter.id} className="space-y-2">
+            {options.length ? <select
+              aria-label={`Source for ${parameter.label}`}
+              value={selected ? JSON.stringify(selected) : ""}
+              onChange={(event) => {
+                const next = { ...bindings };
+                if (event.target.value) next[parameter.id] = JSON.parse(event.target.value) as { sourceNode: string; sourcePath: string };
+                else delete next[parameter.id];
+                setBindings(next);
+              }}
+              className="w-full rounded-xl border border-white/60 bg-white/40 px-2.5 py-2 text-xs text-foreground"
+            >
+              <option value="">Enter {parameter.label.toLowerCase()} manually</option>
+              {options.map((option) => <option key={`${option.sourceNode}:${option.sourcePath}`} value={JSON.stringify({ sourceNode: option.sourceNode, sourcePath: option.sourcePath })}>{option.label}</option>)}
+            </select> : null}
+            <ParameterFieldRenderer parameter={parameter} control={form.control} bound={Boolean(selected) || boundInputIds.includes(parameter.id)} />
+          </div>;
+        })}
       </div>
       <div className="space-y-2 border-t border-white/45 bg-white/10 p-4">
         <div className="flex gap-2">

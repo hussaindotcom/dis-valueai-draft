@@ -55,6 +55,7 @@ export type GoldenPathNode = {
   label: string;
   executor: string;
   depends_on: string[];
+  input_bindings?: Array<{ edgeId: string; sourceNode: string; sourcePath: string; targetPath: string }>;
   agent?: string;
   action?: string;
   connection_id?: string;

@@ -114,6 +114,34 @@ function parameterFromSchema(id: string, rawSchema: unknown, required: boolean) 
   } satisfies ParameterDefinition;
 }
 
+function outputFields(schema: Record<string, unknown>): Record<string, string> {
+  const fields: Record<string, string> = {};
+  const definitions = schema["$defs"] as Record<string, unknown> | undefined;
+  const visit = (raw: unknown, path: string, seen: Set<string>) => {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return;
+    const field = raw as Record<string, unknown>;
+    const ref = field["$ref"];
+    if (typeof ref === "string" && ref.startsWith("#/$defs/") && !seen.has(ref)) {
+      visit(definitions?.[ref.slice(8)], path, new Set([...seen, ref]));
+    }
+    for (const option of ["anyOf", "oneOf", "allOf"]) {
+      if (Array.isArray(field[option])) {
+        for (const variant of field[option]) visit(variant, path, seen);
+      }
+    }
+    const properties = field["properties"];
+    if (typeof properties === "object" && properties !== null && !Array.isArray(properties)) {
+      for (const [name, child] of Object.entries(properties)) {
+        visit(child, path ? `${path}.${name}` : name, seen);
+      }
+    } else if (path && typeof field["type"] === "string" && field["type"] !== "null") {
+      fields[path] = field["type"];
+    }
+  };
+  visit(schema, "", new Set());
+  return fields;
+}
+
 function effectiveProvider(capability: EffectiveCapability): ProviderNodeDefinition {
   const properties =
     typeof capability.inputSchema["properties"] === "object" &&
@@ -127,11 +155,8 @@ function effectiveProvider(capability: EffectiveCapability): ProviderNodeDefinit
         )
       : [],
   );
-  const outputs =
-    typeof capability.outputSchema["properties"] === "object" &&
-    capability.outputSchema["properties"] !== null
-      ? Object.keys(capability.outputSchema["properties"] as Record<string, unknown>)
-      : [];
+  const outputTypes = outputFields(capability.outputSchema);
+  const outputs = Object.keys(outputTypes);
   const keywords = Array.isArray(capability.uiHints.keywords)
     ? capability.uiHints.keywords.filter((value): value is string => typeof value === "string")
     : [];
@@ -159,6 +184,7 @@ function effectiveProvider(capability: EffectiveCapability): ProviderNodeDefinit
     ],
     inputs: Object.keys(properties),
     outputs,
+    outputTypes,
     discovered: true,
     lifecycle: capability.lifecycle === "active" ? "stable" : capability.lifecycle,
     availability: capability.availability,
