@@ -95,9 +95,11 @@ export function sanitizeConfiguration(
 export function validateProviderConfiguration(
   provider: ProviderNodeDefinition,
   config: WorkflowNodeConfiguration,
+  boundInputs: ReadonlySet<string> = new Set(),
 ) {
   const fieldErrors: Record<string, string> = {};
   for (const parameter of provider.parameters) {
+    if (boundInputs.has(parameter.id)) continue;
     const result = validateParameter(parameter, config[parameter.id]);
     if (result !== true) fieldErrors[parameter.id] = result;
   }

@@ -13,6 +13,7 @@ export function ProviderConfigurationPanel({
   onSubmit,
   onDelete,
   onClose,
+  boundInputIds = [],
 }: {
   provider: ProviderNodeDefinition;
   initialValues?: WorkflowNodeConfiguration;
@@ -22,6 +23,7 @@ export function ProviderConfigurationPanel({
   onSubmit: (values: WorkflowNodeConfiguration) => void;
   onDelete?: () => void;
   onClose: () => void;
+  boundInputIds?: string[];
 }) {
   return (
     <section
@@ -74,6 +76,7 @@ export function ProviderConfigurationPanel({
         submitLabel={editing ? "Save Changes" : "Save & Add Node"}
         onSubmit={onSubmit}
         onCancel={onCancel}
+        boundInputIds={boundInputIds}
         {...(initialValues ? { initialValues } : {})}
         {...(onDelete ? { onDelete } : {})}
       />

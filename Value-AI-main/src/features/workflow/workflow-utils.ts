@@ -74,7 +74,25 @@ export function validateWorkflow(workflow: WorkflowDefinition): WorkflowValidati
         message: `${node.data.providerLabel} has an invalid provider type.`,
       });
     }
-    const fieldErrors = validateProviderConfiguration(provider, node.data.config);
+    const boundInputs = new Set(
+      workflow.edges
+        .filter((edge) => edge.target === node.id)
+        .flatMap((edge) => {
+          const source = workflow.nodes.find((candidate) => candidate.id === edge.source);
+          const sourceProvider = source ? findProvider(source.data.providerId) : undefined;
+          if (!sourceProvider) return [];
+          const sourcePath =
+            edge.sourceHandle && edge.sourceHandle !== "output"
+              ? edge.sourceHandle
+              : sourceProvider.outputs.find((output) => provider.inputs.includes(output));
+          const targetPath =
+            edge.targetHandle && edge.targetHandle !== "input"
+              ? edge.targetHandle
+              : provider.inputs.find((input) => input === sourcePath);
+          return targetPath ? [targetPath] : [];
+        }),
+    );
+    const fieldErrors = validateProviderConfiguration(provider, node.data.config, boundInputs);
     for (const message of Object.values(fieldErrors)) {
       errors.push({ nodeId: node.id, message: `${node.data.providerLabel}: ${message}` });
     }

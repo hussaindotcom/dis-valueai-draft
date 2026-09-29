@@ -796,6 +796,24 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   const activeProvider = draftConfiguration
     ? findProvider(draftConfiguration.providerId)
     : undefined;
+  const boundInputIds = useMemo(() => {
+    if (!draftConfiguration || !activeProvider) return [];
+    const sourceIds = new Set<string>();
+    if (draftConfiguration.mode === "create" && pendingConnectionSourceId) {
+      sourceIds.add(pendingConnectionSourceId);
+    }
+    if (draftConfiguration.mode === "edit" && draftConfiguration.editingNodeId) {
+      edges
+        .filter((edge) => edge.target === draftConfiguration.editingNodeId)
+        .forEach((edge) => sourceIds.add(edge.source));
+    }
+    const outputs = new Set(
+      nodes
+        .filter((node) => sourceIds.has(node.id))
+        .flatMap((node) => findProvider(node.data.providerId)?.outputs ?? []),
+    );
+    return activeProvider.inputs.filter((input) => outputs.has(input));
+  }, [activeProvider, draftConfiguration, edges, nodes, pendingConnectionSourceId]);
 
   const connectedNodeIds = useMemo(
     () => new Set(edges.flatMap((edge) => [edge.source, edge.target])),
@@ -945,6 +963,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
                   provider={activeProvider}
                   initialValues={draftConfiguration.values}
                   editing={draftConfiguration.mode === "edit"}
+                  boundInputIds={boundInputIds}
                   onBack={() => resetDraft(true)}
                   onCancel={() => resetDraft()}
                   onClose={closePanel}

@@ -26,15 +26,17 @@ function textValue(value: WorkflowConfigurationValue | undefined) {
 function ParameterFieldRenderer({
   parameter,
   control,
+  bound,
 }: {
   parameter: ParameterDefinition;
   control: ReturnType<typeof useForm<WorkflowNodeConfiguration>>["control"];
+  bound: boolean;
 }) {
   return (
     <Controller
       name={parameter.id}
       control={control}
-      rules={{ validate: (value) => validateParameter(parameter, value) }}
+      rules={{ validate: (value) => bound || validateParameter(parameter, value) }}
       render={({ field, fieldState }) => (
         <div className="space-y-1.5">
           <label
@@ -44,6 +46,7 @@ function ParameterFieldRenderer({
             <WorkflowIcon name={parameter.icon} className="size-3.5 text-primary" />
             {parameter.label}
             {parameter.required ? <span className="text-destructive">*</span> : null}
+            {bound ? <span className="text-primary">Provided by upstream step</span> : null}
           </label>
 
           {parameter.type === "textarea" || parameter.type === "json-object" ? (
@@ -129,13 +132,14 @@ function ParameterFieldRenderer({
                       : "text"
               }
               value={textValue(field.value)}
+              disabled={bound}
               onChange={(event) =>
                 field.onChange(
                   parameter.type === "number" ? event.target.valueAsNumber : event.target.value,
                 )
               }
               onBlur={field.onBlur}
-              placeholder={parameter.placeholder}
+              placeholder={bound ? "Provided by upstream step" : parameter.placeholder}
               autoComplete={
                 parameter.type.includes("reference") || parameter.type === "secret"
                   ? "off"
@@ -168,6 +172,7 @@ export function ParameterForm({
   onSubmit,
   onCancel,
   onDelete,
+  boundInputIds = [],
 }: {
   provider: ProviderNodeDefinition;
   initialValues?: WorkflowNodeConfiguration;
@@ -175,6 +180,7 @@ export function ParameterForm({
   onSubmit: (values: WorkflowNodeConfiguration) => void;
   onCancel: () => void;
   onDelete?: () => void;
+  boundInputIds?: string[];
 }) {
   const form = useForm<WorkflowNodeConfiguration>({
     mode: "onChange",
@@ -188,7 +194,12 @@ export function ParameterForm({
     >
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
         {provider.parameters.map((parameter) => (
-          <ParameterFieldRenderer key={parameter.id} parameter={parameter} control={form.control} />
+          <ParameterFieldRenderer
+            key={parameter.id}
+            parameter={parameter}
+            control={form.control}
+            bound={boundInputIds.includes(parameter.id)}
+          />
         ))}
       </div>
       <div className="space-y-2 border-t border-white/45 bg-white/10 p-4">
