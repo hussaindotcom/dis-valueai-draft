@@ -299,9 +299,11 @@ export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflow
         .flatMap((edge) => {
           const sourceNode = serializedById.get(edge.source);
           const sourceProvider = sourceNode ? findProvider(sourceNode.providerId) : undefined;
+          const scoreProvisioningSource =
+            sourceProvider?.id === "orchestra_monitor_platform_provisioning";
           if (
             provider.runtime?.executor !== "capability" ||
-            sourceProvider?.runtime?.executor !== "capability"
+            (sourceProvider?.runtime?.executor !== "capability" && !scoreProvisioningSource)
           ) {
             return [];
           }

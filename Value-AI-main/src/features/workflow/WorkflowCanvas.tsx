@@ -822,7 +822,10 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
       : edges.filter((edge) => edge.target === draftConfiguration.editingNodeId).map((edge) => edge.source);
     return nodes.filter((node) => sourceIds.includes(node.id)).flatMap((node) => {
       const provider = findProvider(node.data.providerId);
-      return provider?.runtime?.executor === "capability"
+      const exposesBindableOutputs =
+        provider?.runtime?.executor === "capability" ||
+        provider?.id === "orchestra_monitor_platform_provisioning";
+      return exposesBindableOutputs && provider
         ? provider.outputs.map((sourcePath) => ({ sourceNode: node.id, sourcePath, label: `${node.data.config["nodeName"] || provider.label} → ${sourcePath}`, ...(provider.outputTypes?.[sourcePath] ? { type: provider.outputTypes[sourcePath] } : {}) }))
         : [];
     });
