@@ -2,7 +2,7 @@ image: docker:20.10.16
 
 pipelines:
   branches:
-    backstage-implementation:
+    platform-node:
       - step:
           name: Build and Push Docker Image
           services:
