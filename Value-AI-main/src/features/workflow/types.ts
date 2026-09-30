@@ -133,7 +133,7 @@ export type WorkflowNodeData = {
 };
 
 export type WorkflowNode = Node<WorkflowNodeData, "configuredWorkflowNode">;
-export type WorkflowEdge = Edge;
+export type WorkflowEdge = Edge<{ waypoint?: { x: number; y: number } }, "editable">;
 
 export type WorkflowDefinition = {
   id: string;
@@ -164,6 +164,7 @@ export type SerializedWorkflowEdge = {
   target: string;
   sourceHandle?: string;
   targetHandle?: string;
+  waypoint?: { x: number; y: number };
 };
 
 export type WorkflowPayload = {

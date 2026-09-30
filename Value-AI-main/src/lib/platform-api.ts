@@ -46,6 +46,7 @@ export type GoldenPath = {
     golden_path?: string;
     golden_path_version?: string;
     nodes: GoldenPathNode[];
+    edges?: Array<{ id: string; source: string; target: string; sourceHandle?: string; targetHandle?: string; waypoint?: { x: number; y: number } }>;
   };
 };
 
@@ -119,7 +120,7 @@ export type PlatformRun = {
   id: string;
   workflow_version_id: string;
   status: string;
-  execution_mode: "simulated" | "hybrid";
+  execution_mode: "simulated" | "hybrid" | "backstage";
   correlation_id: string;
   inputs: Record<string, unknown>;
   created_by: string;
@@ -462,6 +463,8 @@ export const platformApi = {
       body: JSON.stringify({ inputs, created_by: "platform.user" }),
     }),
   listRuns: () => request<PlatformRun[]>("/runs"),
+  cancelRun: (runId: string) =>
+    request<PlatformRun>(`/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" }),
   deleteRun: (runId: string) =>
     request<void>(`/runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
   listComponents: () => request<SoftwareComponent[]>("/components"),

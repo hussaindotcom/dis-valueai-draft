@@ -552,6 +552,14 @@
   animation: edge-glow-travel 1.45s cubic-bezier(0.45, 0, 0.2, 1) forwards;
 }
 
+.react-flow__edges {
+  z-index: 0;
+}
+
+.react-flow__nodes {
+  z-index: 1;
+}
+
 .react-flow__edge.workflow-edge--pending .react-flow__edge-path {
   animation: edge-glow-travel-pending 1.45s cubic-bezier(0.45, 0, 0.2, 1) forwards;
 }

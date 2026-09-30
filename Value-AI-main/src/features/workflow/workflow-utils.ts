@@ -4,6 +4,7 @@ import type { WorkflowDefinition, WorkflowPayload, WorkflowValidationResult } fr
 
 export type PlatformWorkflowDefinition = {
   summary: string;
+  edges?: WorkflowPayload["workflow"]["edges"];
   nodes: Array<{
     key: string;
     provider_id?: string;
@@ -262,6 +263,7 @@ export function serializeWorkflow(workflow: WorkflowDefinition): WorkflowPayload
         target: edge.target,
         ...(edge.sourceHandle ? { sourceHandle: edge.sourceHandle } : {}),
         ...(edge.targetHandle ? { targetHandle: edge.targetHandle } : {}),
+        ...(edge.data?.waypoint ? { waypoint: edge.data.waypoint } : {}),
       })),
     },
   };
@@ -274,6 +276,7 @@ export function toPlatformDefinition(payload: WorkflowPayload): PlatformWorkflow
 
   return {
     summary: payload.workflow.name,
+    edges: payload.workflow.edges,
     nodes: payload.workflow.nodes.map((node) => {
       const provider = findProvider(node.providerId);
       if (!provider?.runtime) {

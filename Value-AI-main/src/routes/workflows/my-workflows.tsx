@@ -321,7 +321,7 @@ function MyWorkflowsPage() {
             <DialogTitle>Delete workflow?</DialogTitle>
             <DialogDescription>
               This permanently removes <strong>{workflowToDelete?.workflow.name}</strong> and its
-              completed run history. This cannot be undone.
+              run history. Active runs are stopped first. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="mt-6">
