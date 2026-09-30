@@ -97,7 +97,7 @@ type ExecutableSpec = {
   plane: WorkflowPlane;
   description: string;
   icon: string;
-  executor: "demo" | "agent" | "approval" | "catalog";
+  executor: "demo" | "platform" | "agent" | "approval" | "catalog";
   kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";
   provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog";
   agent?: "scm" | "cloud" | "kubernetes";
@@ -542,6 +542,22 @@ const observeWorkflow = executableProvider({
   ],
 });
 
+const monitorPlatformProvisioning = executableProvider({
+  id: "orchestra_monitor_platform_provisioning",
+  label: "Monitor platform provisioning",
+  categoryId: "platform_capabilities",
+  categoryLabel: "Platform",
+  plane: "Dev Plane",
+  description:
+    "Keep the workflow paused while Orchestra polls the configured Score status endpoint, then continue only after provisioning succeeds.",
+  icon: "Activity",
+  executor: "platform",
+  kind: "monitor",
+  provider: "valueai",
+  action: "poll_score_provisioning_status",
+  keywords: ["cluster", "provisioning", "status", "poll", "score"],
+});
+
 const gitInspect = category(
   "git_inspect",
   "Inspect",
@@ -636,7 +652,14 @@ const platformCapabilities = category(
   "Shared Orchestra controls available across every platform workflow.",
   "Boxes",
   "Dev Plane",
-  [manualTrigger, scoreDevCapability, policyCheck, humanApproval, observeWorkflow],
+  [
+    manualTrigger,
+    scoreDevCapability,
+    monitorPlatformProvisioning,
+    policyCheck,
+    humanApproval,
+    observeWorkflow,
+  ],
   ["platform", "trigger", "score", "policy", "approval", "observability"],
 );
 

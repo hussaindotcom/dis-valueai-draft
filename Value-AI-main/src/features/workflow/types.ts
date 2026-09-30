@@ -69,7 +69,13 @@ export type ProviderNodeDefinition = {
   riskLevel?: "low" | "medium" | "high" | "critical";
   approvalRequired?: boolean;
   runtime?: {
-    executor: "demo" | "agent" | "approval" | "catalog" | "capability";
+    executor:
+      | "demo"
+      | "platform"
+      | "agent"
+      | "approval"
+      | "catalog"
+      | "capability";
     agent?: "scm" | "cloud" | "kubernetes";
     action?: string;
     kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";

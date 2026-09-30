@@ -8,7 +8,13 @@ export type PlatformWorkflowDefinition = {
     key: string;
     provider_id?: string;
     label: string;
-    executor: "demo" | "agent" | "approval" | "catalog" | "capability";
+    executor:
+      | "demo"
+      | "platform"
+      | "agent"
+      | "approval"
+      | "catalog"
+      | "capability";
     depends_on: string[];
     kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";
     provider: "valueai" | "bitbucket" | "aws" | "openshift" | "catalog" | "valueops";
