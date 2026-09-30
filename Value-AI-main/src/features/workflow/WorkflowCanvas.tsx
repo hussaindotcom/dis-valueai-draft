@@ -36,6 +36,7 @@ import {
   workflowCatalog,
 } from "./catalog";
 import { mergeDiscoveredCapabilities } from "./discovered-capabilities";
+import { EditableWorkflowEdge } from "./EditableWorkflowEdge";
 import { platformApi } from "@/lib/platform-api";
 import { defaultConfiguration } from "./parameter-utils";
 import { ProviderConfigurationPanel } from "./ProviderConfigurationPanel";
@@ -55,6 +56,7 @@ import { serializeWorkflow, toPlatformDefinition, validateWorkflow } from "./wor
 
 const newWorkflowId = "my-workflow";
 const nodeTypes = { configuredWorkflowNode: WorkflowNodeCard };
+const edgeTypes = { editable: EditableWorkflowEdge };
 const horizontalSpacing = 360;
 
 function CanvasControls() {
@@ -105,7 +107,7 @@ function edgeDefinition(source: string, target: string): WorkflowEdge {
     target,
     sourceHandle: "output",
     targetHandle: "input",
-    type: "smoothstep",
+    type: "editable",
     className: "workflow-edge--pending",
     markerEnd: { type: MarkerType.ArrowClosed, color: "#d7a625", width: 16, height: 16 },
     style: { stroke: "#d7a625", strokeWidth: 2 },
@@ -199,22 +201,26 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
             ];
           });
           const restoredNodeIds = new Set(restoredNodes.map((node) => node.id));
-          const restoredEdges = draft.definition.nodes.flatMap((node) =>
-            node.depends_on.flatMap((source, index) =>
-              restoredNodeIds.has(source) && restoredNodeIds.has(node.key)
-                ? [
-                    {
-                      id: `edge-${source}-to-${node.key}-${index}`,
-                      source,
-                      target: node.key,
-                      sourceHandle: "output",
-                      targetHandle: "input",
-                      type: "smoothstep" as const,
-                    },
-                  ]
-                : [],
-            ),
-          );
+          const restoredEdges = draft.definition.edges?.length
+            ? draft.definition.edges.flatMap((edge) =>
+                restoredNodeIds.has(edge.source) && restoredNodeIds.has(edge.target)
+                  ? [{ ...edge, type: "editable" as const, data: edge.waypoint ? { waypoint: edge.waypoint } : {} }]
+                  : [],
+              )
+            : draft.definition.nodes.flatMap((node) =>
+                node.depends_on.flatMap((source, index) =>
+                  restoredNodeIds.has(source) && restoredNodeIds.has(node.key)
+                    ? [{
+                        id: `edge-${source}-to-${node.key}-${index}`,
+                        source,
+                        target: node.key,
+                        sourceHandle: "output",
+                        targetHandle: "input",
+                        type: "editable" as const,
+                      }]
+                    : [],
+                ),
+              );
           setWorkflowName(draft.workflow.name);
           setWorkflowDescription(String(draft.workflow.configuration["description"] ?? ""));
           setVersion(String(versions[0]?.version ?? 0));
@@ -253,7 +259,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     setEdges(
       saved.workflow.edges.flatMap((edge) =>
         restoredNodeIds.has(edge.source) && restoredNodeIds.has(edge.target)
-          ? [{ ...edge, type: "smoothstep" as const }]
+          ? [{ ...edge, type: "editable" as const, data: edge.waypoint ? { waypoint: edge.waypoint } : {} }]
           : [],
       ),
     );
@@ -900,6 +906,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
               nodes={renderedNodes}
               edges={renderedEdges}
               nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
@@ -913,11 +920,12 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
               }
               deleteKeyCode={["Backspace", "Delete"]}
               selectionMode={SelectionMode.Partial}
+              elevateEdgesOnSelect={false}
               panOnScroll
               fitView
               colorMode="light"
               defaultEdgeOptions={{
-                type: "smoothstep",
+                type: "editable",
                 className: "workflow-edge--connected",
                 style: { stroke: "#22a06b", strokeWidth: 2 },
                 markerEnd: { type: MarkerType.ArrowClosed, color: "#22a06b" },
@@ -927,6 +935,12 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
               <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#c7d0dc" />
             </ReactFlow>
           </WorkflowNodeActionsContext.Provider>
+
+          {edges.length ? (
+            <p className="pointer-events-none absolute left-4 top-4 z-10 rounded-lg bg-white/85 px-3 py-1.5 text-[11px] text-slate-600 shadow-sm">
+              Select a connection and drag its dot to route it. Double-click the dot to reset.
+            </p>
+          ) : null}
 
           {nodes.length === 0 ? (
             <button
@@ -1074,7 +1088,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
             <DialogTitle>Delete workflow?</DialogTitle>
             <DialogDescription>
               This permanently removes <strong>{workflowName}</strong> from the canvas and Your
-              workflows. Completed runs belonging to it are also removed.
+              workflows. Active runs are stopped, and all run history belonging to it is removed.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="mt-6">

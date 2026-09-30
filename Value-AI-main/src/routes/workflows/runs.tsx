@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, CheckCircle2, CircleDashed, Clock3, RefreshCw, Search, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, CircleDashed, Clock3, RefreshCw, Search, Square, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
@@ -93,6 +93,7 @@ function runStatusLabel(status: string) {
     running: "Running",
     queued: "Queued",
     awaiting_approval: "Needs approval",
+    cancelled: "Stopped",
   };
   return labels[status] ?? status.replaceAll("_", " ");
 }
@@ -115,8 +116,11 @@ function RunsPage() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [stopWarning, setStopWarning] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingRun, setDeletingRun] = useState(false);
+  const [stopDialogOpen, setStopDialogOpen] = useState(false);
+  const [stoppingRun, setStoppingRun] = useState(false);
 
   const loadRuns = useCallback(
     async (showLoading = false) => {
@@ -169,6 +173,7 @@ function RunsPage() {
   }, [filter, query, runs]);
   const selectRun = useCallback(
     (runId: string) => {
+      setStopWarning(null);
       setSelectedRunId(runId);
       void navigate({ search: { runId }, replace: true });
     },
@@ -217,6 +222,23 @@ function RunsPage() {
     }
   };
 
+  const stopSelectedRun = async () => {
+    if (!selectedRun) return;
+    setStoppingRun(true);
+    try {
+      const stopped = await platformApi.cancelRun(selectedRun.id);
+      const warning = [...stopped.events].reverse().find((event) => event.event_type === "run.cancelled")?.payload["warning"];
+      setStopWarning(typeof warning === "string" ? warning : null);
+      setStopDialogOpen(false);
+      setFilter("all");
+      await loadRuns();
+    } catch (stopError) {
+      setError(stopError instanceof Error ? stopError.message : "Unable to stop run.");
+    } finally {
+      setStoppingRun(false);
+    }
+  };
+
   return (
     <AppShell title="Workflow runs" breadcrumb={["orchestrate", "runs"]}>
       <SectionTitle
@@ -238,6 +260,11 @@ function RunsPage() {
         <div className="panel mb-4 border-destructive/30 p-4 text-xs text-destructive">
           {error}{" "}
           <span className="mono ml-2 text-[10px] text-muted-foreground">{platformApiUrl}</span>
+        </div>
+      ) : null}
+      {stopWarning ? (
+        <div className="panel mb-4 border-amber-400/40 p-4 text-xs text-amber-800">
+          The run is stopped in Orchestra. {stopWarning} An external operation may still finish.
         </div>
       ) : null}
       {loading ? (
@@ -345,6 +372,16 @@ function RunsPage() {
                         <p>{new Date(selectedRun.created_at).toLocaleString()}</p>
                         <p className="mt-1">elapsed {elapsed(selectedRun)}</p>
                       </div>
+                      {isActive(selectedRun.status) ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 gap-1.5 text-destructive hover:text-destructive"
+                          onClick={() => setStopDialogOpen(true)}
+                        >
+                          <Square className="size-3" /> Stop run
+                        </Button>
+                      ) : null}
                       <Button
                         size="icon"
                         variant="outline"
@@ -352,7 +389,7 @@ function RunsPage() {
                         aria-label="Delete run"
                         title={
                           isActive(selectedRun.status)
-                            ? "Active runs cannot be deleted"
+                            ? "Stop this run before deleting it"
                             : "Delete run"
                         }
                         disabled={isActive(selectedRun.status)}
@@ -441,6 +478,25 @@ function RunsPage() {
               onClick={() => void deleteSelectedRun()}
             >
               {deletingRun ? "Deleting..." : "Delete run"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={stopDialogOpen} onOpenChange={setStopDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Stop this run?</DialogTitle>
+            <DialogDescription>
+              Orchestra will stop scheduling steps and request cancellation of the current task.
+              An external operation that has already started may still finish. You can delete the run afterward.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-6">
+            <Button variant="outline" disabled={stoppingRun} onClick={() => setStopDialogOpen(false)}>
+              Keep running
+            </Button>
+            <Button variant="destructive" disabled={stoppingRun} onClick={() => void stopSelectedRun()}>
+              {stoppingRun ? "Stopping..." : "Stop run"}
             </Button>
           </DialogFooter>
         </DialogContent>
