@@ -18,7 +18,7 @@ type IdpConnectionSheetProps = {
   title: string;
   description?: string;
   root: ConnectionNode;
-  onSaved?: (detail?: string) => void;
+  onSaved?: (detail?: string, values?: Record<string, string>) => void;
 };
 
 function SecretInput({
@@ -124,7 +124,9 @@ export function IdpConnectionSheet({
       if (cancelled) return;
       if (detail) {
         setPath(detail.path);
-        setValues(detail.fields);
+        setValues(entryId.startsWith("agent_based")
+          ? { ...detail.fields, display_name: detail.fields["display_name"] || detail.display_name || "A2A Agent" }
+          : detail.fields);
         setConfiguredSecretFields(new Set(detail.configured_secret_fields));
         setExistingFileName(detail.file_name ?? undefined);
       }
@@ -190,7 +192,7 @@ export function IdpConnectionSheet({
       } else {
         toast.success(result.message ?? `${title} connection saved`);
       }
-      onSaved?.(leaf?.label);
+      onSaved?.(leaf?.label, values);
       onOpenChange(false);
     } else {
       toast.error(result.message ?? `Couldn't save the ${title} connection`);

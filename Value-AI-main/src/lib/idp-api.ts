@@ -37,6 +37,7 @@ export type IdpApiResult = {
 
 export type SavedIntegration = {
   entry_id: string;
+  display_name: string;
   path: string[];
   file_name: string | null;
   connected_at: string;

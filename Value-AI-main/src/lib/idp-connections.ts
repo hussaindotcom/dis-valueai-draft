@@ -148,6 +148,7 @@ export const customIdpOptions: CustomIdpOption[] = [
     name: "Agent-Based Connection",
     description: "Connect via a lightweight agent installed in your environment.",
     fields: [
+      { key: "display_name", label: "Agent name", kind: "text", placeholder: "My agent" },
       {
         key: "endpoint_url",
         label: "Endpoint URL",
