@@ -69,13 +69,7 @@ export type ProviderNodeDefinition = {
   riskLevel?: "low" | "medium" | "high" | "critical";
   approvalRequired?: boolean;
   runtime?: {
-    executor:
-      | "demo"
-      | "platform"
-      | "agent"
-      | "approval"
-      | "catalog"
-      | "capability";
+    executor: "demo" | "platform" | "agent" | "approval" | "catalog" | "capability";
     agent?: "scm" | "cloud" | "kubernetes";
     action?: string;
     kind: "trigger" | "action" | "policy" | "approval" | "monitor" | "catalog";
@@ -129,11 +123,16 @@ export type WorkflowNodeData = {
   /** Brief canvas-only state while the perimeter glow hands off to a new edge. */
   isTransferringGlow?: boolean;
   isLocked?: boolean;
+  layoutPinned?: boolean;
   runStatus?: "pending" | "running" | "succeeded" | "failed";
 };
 
 export type WorkflowNode = Node<WorkflowNodeData, "configuredWorkflowNode">;
-export type WorkflowEdge = Edge<{ waypoint?: { x: number; y: number } }, "editable">;
+export type WorkflowPoint = { x: number; y: number };
+export type WorkflowEdge = Edge<
+  { waypoint?: WorkflowPoint; waypoints?: WorkflowPoint[] },
+  "editable"
+>;
 
 export type WorkflowDefinition = {
   id: string;
@@ -156,6 +155,7 @@ export type SerializedWorkflowNode = {
   config: WorkflowNodeConfiguration;
   inputBindings?: Record<string, { sourceNode: string; sourcePath: string }>;
   position: { x: number; y: number };
+  layoutPinned?: boolean;
 };
 
 export type SerializedWorkflowEdge = {
@@ -165,6 +165,7 @@ export type SerializedWorkflowEdge = {
   sourceHandle?: string;
   targetHandle?: string;
   waypoint?: { x: number; y: number };
+  waypoints?: WorkflowPoint[];
 };
 
 export type WorkflowPayload = {

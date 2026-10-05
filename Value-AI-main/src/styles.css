@@ -481,7 +481,7 @@
 }
 
 .side-panel-glass {
-  background: linear-gradient(165deg, rgba(248, 250, 252, 0.68), rgba(225, 232, 240, 0.4));
+  background: linear-gradient(165deg, rgba(250, 252, 254, 0.96), rgba(236, 242, 248, 0.94));
   box-shadow:
     inset 1px 0 0 rgba(255, 255, 255, 0.8),
     -16px 0 42px rgba(30, 41, 59, 0.09);
@@ -550,6 +550,11 @@
 
 .react-flow__edge.workflow-edge--connected .react-flow__edge-path {
   animation: edge-glow-travel 1.45s cubic-bezier(0.45, 0, 0.2, 1) forwards;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 2.6 !important;
+  filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.28));
 }
 
 .react-flow__edges {

@@ -259,12 +259,18 @@ export function AddNodePanel({
   catalogSource = defaultWorkflowCatalog,
   catalogLoading = false,
   catalogError,
+  width,
+  onWidthChange,
+  onResizeEnd,
 }: {
   onSelectProvider: (provider: ProviderNodeDefinition) => void;
   onClose: () => void;
   catalogSource?: CatalogBranch[];
   catalogLoading?: boolean;
-  catalogError?: string;
+  catalogError?: string | undefined;
+  width: number;
+  onWidthChange: (width: number) => void;
+  onResizeEnd: () => void;
 }) {
   const [query, setQuery] = useState("");
   const normalizedQuery = query.trim().toLowerCase();
@@ -277,7 +283,47 @@ export function AddNodePanel({
   );
 
   return (
-    <aside className="side-panel-glass absolute bottom-4 right-4 top-4 z-20 flex min-h-0 w-[340px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-white/55">
+    <aside
+      className="side-panel-glass absolute bottom-4 right-4 top-4 z-20 flex min-h-0 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-white/55 lg:relative lg:inset-auto lg:my-4 lg:mr-4 lg:ml-0 lg:shrink-0"
+      style={{ width }}
+    >
+      <div
+        role="separator"
+        aria-label="Resize node catalog"
+        aria-orientation="vertical"
+        aria-valuemin={280}
+        aria-valuemax={520}
+        aria-valuenow={width}
+        tabIndex={0}
+        className="absolute bottom-0 left-0 top-0 z-30 hidden w-2.5 cursor-ew-resize touch-none bg-transparent hover:bg-blue-300/50 focus:bg-blue-300/50 lg:block"
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          event.preventDefault();
+        }}
+        onPointerMove={(event) => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          onWidthChange(
+            Math.max(
+              280,
+              Math.min(
+                520,
+                event.currentTarget.parentElement!.getBoundingClientRect().right - event.clientX,
+              ),
+            ),
+          );
+        }}
+        onPointerUp={onResizeEnd}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          onWidthChange(
+            Math.max(280, Math.min(520, width + (event.key === "ArrowLeft" ? 20 : -20))),
+          );
+          onResizeEnd();
+        }}
+      >
+        <span className="pointer-events-none absolute left-0 top-1/2 h-12 w-1 -translate-y-1/2 rounded-full bg-slate-300" />
+      </div>
       <div className="flex items-start border-b border-white/45 px-4 py-3.5">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-foreground">Add Node</h2>

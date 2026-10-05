@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { CheckCircle2, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Pin, PinOff, Trash2, XCircle } from "lucide-react";
 import { useContext } from "react";
 
 import { cn } from "@/lib/utils";
@@ -71,6 +71,25 @@ export function WorkflowNodeCard({ id, data, selected }: NodeProps<WorkflowNode>
           )}
           {data.runStatus === "succeeded" ? "Success" : "Failed"}
         </span>
+      ) : null}
+      {!data.isLocked ? (
+        <button
+          type="button"
+          className={cn(
+            "nodrag nopan absolute -top-9 left-2 z-10 grid size-7 place-items-center rounded-full border border-white/65 bg-white/90 text-slate-500 shadow-sm hover:text-blue-700",
+            data.layoutPinned ? "opacity-100 text-blue-700" : "opacity-0 group-hover:opacity-100",
+          )}
+          aria-label={
+            data.layoutPinned ? `Unpin ${data.providerLabel}` : `Pin ${data.providerLabel}`
+          }
+          title={data.layoutPinned ? "Unpin position" : "Keep position when tidying"}
+          onClick={(event) => {
+            event.stopPropagation();
+            actions.togglePin(id);
+          }}
+        >
+          {data.layoutPinned ? <Pin className="size-3.5" /> : <PinOff className="size-3.5" />}
+        </button>
       ) : null}
       {!data.isLocked ? (
         <button

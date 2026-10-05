@@ -46,7 +46,15 @@ export type GoldenPath = {
     golden_path?: string;
     golden_path_version?: string;
     nodes: GoldenPathNode[];
-    edges?: Array<{ id: string; source: string; target: string; sourceHandle?: string; targetHandle?: string; waypoint?: { x: number; y: number } }>;
+    edges?: Array<{
+      id: string;
+      source: string;
+      target: string;
+      sourceHandle?: string;
+      targetHandle?: string;
+      waypoint?: { x: number; y: number };
+      waypoints?: Array<{ x: number; y: number }>;
+    }>;
   };
 };
 
@@ -56,7 +64,12 @@ export type GoldenPathNode = {
   label: string;
   executor: string;
   depends_on: string[];
-  input_bindings?: Array<{ edgeId: string; sourceNode: string; sourcePath: string; targetPath: string }>;
+  input_bindings?: Array<{
+    edgeId: string;
+    sourceNode: string;
+    sourcePath: string;
+    targetPath: string;
+  }>;
   agent?: string;
   action?: string;
   connection_id?: string;
@@ -71,6 +84,7 @@ export type GoldenPathNode = {
   input_keys?: string[];
   output_keys?: string[];
   position?: { x: number; y: number };
+  layout_pinned?: boolean;
 };
 
 export type PlatformWorkflow = {
@@ -334,7 +348,38 @@ export type CapabilityDiscoveryRun = {
   finishedAt: string | null;
   manifestDigest: string | null;
   providerConnectionId: string;
-  counts: { discovered?: number; valid?: number; invalid?: number; total?: number; created?: number; unchanged?: number; unresolvedCount?: number; interpretationCount?: number; evidenceCount?: number; evidence?: Array<{ source: string; digest: string }>; unresolved?: Array<{ id?: string; name?: string; reason: string }>; interpretation?: { promptVersion: string; model: string; providerSummary: string; insights: Array<{ sourceKey: string; sourceDigest: string; nodeLabel: string; purpose: string; inputsSummary: string; outputsSummary: string; dependencies: string[]; suggestedPlane: string; suggestedLevel: string; confidence: string; taxonomyMatchesSource: boolean }>; usage?: { inputTokens?: number; outputTokens?: number } } | null };
+  counts: {
+    discovered?: number;
+    valid?: number;
+    invalid?: number;
+    total?: number;
+    created?: number;
+    unchanged?: number;
+    unresolvedCount?: number;
+    interpretationCount?: number;
+    evidenceCount?: number;
+    evidence?: Array<{ source: string; digest: string }>;
+    unresolved?: Array<{ id?: string; name?: string; reason: string }>;
+    interpretation?: {
+      promptVersion: string;
+      model: string;
+      providerSummary: string;
+      insights: Array<{
+        sourceKey: string;
+        sourceDigest: string;
+        nodeLabel: string;
+        purpose: string;
+        inputsSummary: string;
+        outputsSummary: string;
+        dependencies: string[];
+        suggestedPlane: string;
+        suggestedLevel: string;
+        confidence: string;
+        taxonomyMatchesSource: boolean;
+      }>;
+      usage?: { inputTokens?: number; outputTokens?: number };
+    } | null;
+  };
   errorSummary: string | null;
   validationErrorCount?: number;
   validationErrors?: string[];
@@ -358,9 +403,7 @@ function platformErrorMessage(body: unknown, status: number) {
       const item = issue as Record<string, unknown>;
       const message = item.msg ?? item.message;
       const location = Array.isArray(item.loc) ? item.loc.join(".") : undefined;
-      return typeof message === "string"
-        ? [`${location ? `${location}: ` : ""}${message}`]
-        : [];
+      return typeof message === "string" ? [`${location ? `${location}: ` : ""}${message}`] : [];
     });
     return messages.length ? messages.join(" ") : fallback;
   }
@@ -472,7 +515,9 @@ export const platformApi = {
   listCapabilities: () => request<DiscoveredCapabilityCatalog>("/capabilities"),
   listEffectiveCapabilities: (environment?: "development" | "uat" | "production") =>
     request<EffectiveCapabilityCatalog>(
-      environment ? `/capabilities/effective?environment=${environment}` : "/capabilities/effective",
+      environment
+        ? `/capabilities/effective?environment=${environment}`
+        : "/capabilities/effective",
     ),
   listCapabilityCandidates: () =>
     request<{ items: CapabilityCandidate[] }>("/capability-candidates"),
@@ -481,9 +526,7 @@ export const platformApi = {
       `/capability-discovery/runs?limit=${limit}&offset=${offset}`,
     ),
   getCapabilityDiscoveryRun: (runId: string) =>
-    request<CapabilityDiscoveryRun>(
-      `/capability-discovery/runs/${encodeURIComponent(runId)}`,
-    ),
+    request<CapabilityDiscoveryRun>(`/capability-discovery/runs/${encodeURIComponent(runId)}`),
   getCapabilityAgentInventory: (runId: string) =>
     request<Record<string, unknown>>(
       `/capability-discovery/runs/${encodeURIComponent(runId)}/agent-inventory`,
