@@ -279,7 +279,7 @@ export function CapabilityLifecyclePanel() {
     }
   }
 
-  async function act(action: () => Promise<unknown>, message: string) {
+  async function act(action: () => Promise<unknown>, message: string, validation = false) {
     setBusy(true);
     try {
       await action();
@@ -288,8 +288,10 @@ export function CapabilityLifecyclePanel() {
       // slower effective catalogs, discovery history and publication status
       // can reconcile in the background.
       const selectedId = selected?.candidateId;
+      let updated: CapabilityCandidateDetail | null = null;
       if (selectedId) {
         const detail = await platformApi.getCapabilityCandidate(selectedId);
+        updated = detail;
         setSelected(detail);
         setSelectedCapabilityId(detail.capabilityId);
         setCandidates((current) =>
@@ -298,7 +300,14 @@ export function CapabilityLifecyclePanel() {
           ),
         );
       }
-      toast.success(message);
+      if (validation && updated?.validationStatus === "FAILED") {
+        const firstError = updated.validationResults.find((result) => !result.passed)?.error;
+        toast.error("Validation failed", {
+          description: firstError?.message ?? "Review the failed checks below.",
+        });
+      } else {
+        toast.success(message);
+      }
       void load(selectedId);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Capability action failed.");
@@ -372,7 +381,7 @@ export function CapabilityLifecyclePanel() {
     }
 
     const orderedCandidates = [...candidates].sort(
-      (left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
+      (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
     );
     for (const candidate of orderedCandidates) {
       const current = byId.get(candidate.capabilityId);
@@ -795,6 +804,22 @@ export function CapabilityLifecyclePanel() {
                         Decisions apply to this exact digest: {shortDigest(selectedCandidate.digest)}
                       </p>
                     </div>
+                    {selectedCandidate.validationStatus === "FAILED" && (
+                      <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                        <p className="font-semibold text-destructive">
+                          Validation failed. Fix these checks before approval:
+                        </p>
+                        <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+                          {selectedCandidate.validationResults
+                            .filter((result) => !result.passed)
+                            .map((result, index) => (
+                              <li key={`${result.gate}-${result.error?.code ?? index}`}>
+                                {result.error?.message ?? `${result.gate} failed`}
+                              </li>
+                            ))}
+                        </ul>
+                      </div>
+                    )}
                     <Textarea
                       value={comment}
                       onChange={(event) => setComment(event.target.value)}
@@ -812,7 +837,8 @@ export function CapabilityLifecyclePanel() {
                           void act(
                             () =>
                               platformApi.validateCapabilityCandidate(selectedCandidate.candidateId),
-                            "Validation completed",
+                            "Validation passed",
+                            true,
                           )
                         }
                       >
