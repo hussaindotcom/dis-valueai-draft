@@ -1,4 +1,4 @@
-export type IdpFieldKind = "text" | "secret" | "file";
+export type IdpFieldKind = "text" | "secret" | "file" | "select";
 
 export type IdpField = {
   key: string;
@@ -8,6 +8,7 @@ export type IdpField = {
   /** File input accept attribute, e.g. ".yaml,.yml" for a Kubeconfig upload. */
   accept?: string;
   optional?: boolean;
+  options?: { value: string; label: string }[];
 };
 
 export type ConnectionNode =
@@ -153,7 +154,16 @@ export const customIdpOptions: CustomIdpOption[] = [
         key: "endpoint_url",
         label: "Endpoint URL",
         kind: "text",
-        placeholder: "https://idp.example.com",
+        placeholder: "https://agent.example.com/a2a",
+      },
+      {
+        key: "request_format",
+        label: "A2A request format",
+        kind: "select",
+        options: [
+          { value: "direct", label: "Direct skill (params.skill)" },
+          { value: "message", label: "Message parts (existing agents)" },
+        ],
       },
       { key: "access_key", label: "Access Key", kind: "secret" },
     ],

@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { ConnectionNode, IdpField } from "@/lib/idp-connections";
 import { testIdpConnection, saveIdpIntegration, getIdpConnection } from "@/lib/idp-api";
@@ -114,7 +115,7 @@ export function IdpConnectionSheet({
     if (!open) return;
     let cancelled = false;
     setHydrating(true);
-    setValues({});
+    setValues(entryId.startsWith("agent_based.") ? { request_format: "direct" } : {});
     setPath(defaultPath(root));
     setFile(null);
     setExistingFileName(undefined);
@@ -125,7 +126,11 @@ export function IdpConnectionSheet({
       if (detail) {
         setPath(detail.path);
         setValues(entryId.startsWith("agent_based")
-          ? { ...detail.fields, display_name: detail.fields["display_name"] || detail.display_name || "A2A Agent" }
+          ? {
+              ...detail.fields,
+              request_format: detail.fields["request_format"] || "message",
+              display_name: detail.fields["display_name"] || detail.display_name || "A2A Agent",
+            }
           : detail.fields);
         setConfiguredSecretFields(new Set(detail.configured_secret_fields));
         setExistingFileName(detail.file_name ?? undefined);
@@ -202,6 +207,18 @@ export function IdpConnectionSheet({
   const isConnected = connectionState === "connected";
 
   function renderField(field: IdpField) {
+    if (field.kind === "select") {
+      return (
+        <Select value={values[field.key] ?? ""} onValueChange={(value) => setValue(field.key, value)}>
+          <SelectTrigger><SelectValue placeholder="Select a format" /></SelectTrigger>
+          <SelectContent>
+            {(field.options ?? []).map((option) => (
+              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      );
+    }
     if (field.kind === "file") {
       return (
         <div>
