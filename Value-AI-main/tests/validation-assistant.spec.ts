@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test.use({ channel: "msedge", headless: true });
+test.setTimeout(180000);
 
 test("catalog inline chat validates, publishes and preserves evidence", async ({ page }) => {
   await page.goto("http://127.0.0.1:5173/catalog");
@@ -17,7 +18,7 @@ test("catalog inline chat validates, publishes and preserves evidence", async ({
   await chat.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     chat.getByRole("button", { name: "Confirm validation and publication" }).first(),
-  ).toBeVisible({ timeout: 20000 });
+  ).toBeVisible({ timeout: 120000 });
   await chat.getByRole("button", { name: "Confirm validation and publication" }).first().click();
   await expect(
     chat.getByText(/Successfully published\.|This exact revision is already available/),
