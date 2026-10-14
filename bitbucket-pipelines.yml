@@ -1,26 +1,32 @@
 image: docker:20.10.16
-
 pipelines:
   branches:
     platform-node:
-      - step:
-          name: Build and Push Docker Image
-          services:
-            - docker
-          script:
-            # Docker Hub credentials must be secured Bitbucket repository variables.
-            - test -n "$DOCKER_USER" && test -n "$DOCKER_PASS"
-            - echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
-
-            # Build the Value AI frontend with an immutable build-number tag.
-            - VERSION="$BITBUCKET_BUILD_NUMBER"
-            - IMAGE_NAME="docker.io/$DOCKER_USER/valueai-frontend"
-            - docker build --pull -f Value-AI-main/Dockerfile -t "$IMAGE_NAME:$VERSION" -t "$IMAGE_NAME:latest" Value-AI-main
-
-            # Publish the immutable version and the current feature image.
-            - docker push "$IMAGE_NAME:$VERSION"
-            - docker push "$IMAGE_NAME:latest"
-
+    - step:
+        name: Build and Push Docker Image
+        services:
+        - docker
+        script:
+        - test -n "$DOCKER_USER" && test -n "$DOCKER_PASS"
+        - echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+        - VERSION="$BITBUCKET_BUILD_NUMBER"
+        - IMAGE_NAME="docker.io/$DOCKER_USER/valueai-frontend"
+        - docker build --pull -f Value-AI-main/Dockerfile -t "$IMAGE_NAME:$VERSION" -t "$IMAGE_NAME:latest" Value-AI-main
+        - docker push "$IMAGE_NAME:$VERSION"
+        - docker push "$IMAGE_NAME:latest"
+    feature/agentic-validation:
+    - step:
+        name: Build isolated agentic validation image
+        services:
+        - docker
+        script:
+        - test -n "$DOCKER_USER" && test -n "$DOCKER_PASS"
+        - echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+        - VERSION="agentic-${BITBUCKET_BUILD_NUMBER}-${BITBUCKET_COMMIT}"
+        - IMAGE_NAME="docker.io/$DOCKER_USER/valueai-frontend"
+        - docker build --pull -f Value-AI-main/Dockerfile -t "$IMAGE_NAME:$VERSION" Value-AI-main
+        - docker push "$IMAGE_NAME:$VERSION"
+        - 'echo "Feature image ready: $IMAGE_NAME:$VERSION"'
 definitions:
   services:
     docker:

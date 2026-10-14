@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestra-validation-frontend
+  namespace: dis-cmb-716155
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: orchestra-validation-frontend
+  template:
+    metadata:
+      labels:
+        app: orchestra-validation-frontend
+    spec:
+      containers:
+      - name: frontend
+        image: FRONTEND_FEATURE_IMAGE
+        ports:
+        - name: http
+          containerPort: 8080
+        env:
+        - name: NODE_ENV
+          value: production
+        - name: HOST
+          value: 0.0.0.0
+        - name: PORT
+          value: '8080'
+        - name: NITRO_HOST
+          value: 0.0.0.0
+        - name: NITRO_PORT
+          value: '8080'
+        - name: VALUEAI_BACKEND_URL
+          value: http://orchestra-validation-backend:8000
+        - name: HOME
+          value: /tmp
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            cpu: '1'
+            memory: 2Gi
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 40
+          timeoutSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestra-validation-frontend
+  namespace: dis-cmb-716155
+spec:
+  selector:
+    app: orchestra-validation-frontend
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: orchestra-validation-frontend
+  annotations:
+    haproxy.router.openshift.io/timeout: 300s
+  namespace: dis-cmb-716155
+spec:
+  to:
+    kind: Service
+    name: orchestra-validation-frontend
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
