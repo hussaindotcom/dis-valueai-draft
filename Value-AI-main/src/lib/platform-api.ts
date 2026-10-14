@@ -455,7 +455,41 @@ async function request<T>(path: string, init?: RequestInit, baseUrl = platformAp
   return (await response.json()) as T;
 }
 
+export type ValidationMatch = {
+  candidateId: string;
+  capabilityId: string;
+  title: string;
+  description: string;
+  provider: string;
+  version: string;
+  digest: string;
+  riskLevel: string;
+};
+export type ValidationConversation = {
+  id: string;
+  status: string;
+  mode: string;
+  messages: Array<{ role: "user" | "assistant"; text: string }>;
+  matches: ValidationMatch[];
+  report: Record<string, unknown> | null;
+  selection?: ValidationMatch;
+};
+
 export const platformApi = {
+  searchValidationCapabilities: (prompt: string) =>
+    request<ValidationConversation>("/validation-assistant/sessions", {
+      method: "POST",
+      body: JSON.stringify({ prompt }),
+    }),
+  listValidationConversations: () =>
+    request<{ items: ValidationConversation[] }>("/validation-assistant/sessions"),
+  getValidationConversation: (id: string) =>
+    request<ValidationConversation>(`/validation-assistant/sessions/${encodeURIComponent(id)}`),
+  confirmValidationCapability: (id: string, candidateId: string, expectedDigest: string) =>
+    request<ValidationConversation>(
+      `/validation-assistant/sessions/${encodeURIComponent(id)}/confirm`,
+      { method: "POST", body: JSON.stringify({ candidateId, expectedDigest }) },
+    ),
   getCurrentUser: () => request<AuthenticatedUser>("/auth/me", undefined, authApiUrl),
   listGoldenPaths: () => request<GoldenPath[]>("/golden-paths"),
   getGoldenPath: (slug: string) => request<GoldenPath>(`/golden-paths/${encodeURIComponent(slug)}`),

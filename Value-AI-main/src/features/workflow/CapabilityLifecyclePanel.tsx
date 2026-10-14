@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ValidationAssistantPanel } from "./ValidationAssistantPanel";
 import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -196,6 +197,7 @@ export function CapabilityLifecyclePanel() {
   const [selectedCapabilityId, setSelectedCapabilityId] = useState<string>();
   const [outbox, setOutbox] = useState<CapabilityOutboxEvent[]>([]);
   const [comment, setComment] = useState("");
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [view, setView] = useState<CatalogView>("managerial");
   const [query, setQuery] = useState("");
   const [domain, setDomain] = useState("all");
@@ -205,15 +207,21 @@ export function CapabilityLifecyclePanel() {
   const historicalOutboxCount = outbox.length - currentOutbox.length;
 
   const load = useCallback(async (selectedId?: string) => {
-    const [candidateResult, developmentResult, uatResult, productionResult, outboxResult, runResult] =
-      await Promise.allSettled([
-        platformApi.listCapabilityCandidates(),
-        platformApi.listEffectiveCapabilities("development"),
-        platformApi.listEffectiveCapabilities("uat"),
-        platformApi.listEffectiveCapabilities("production"),
-        platformApi.getCapabilityOutbox(),
-        platformApi.listCapabilityDiscoveryRuns(),
-      ]);
+    const [
+      candidateResult,
+      developmentResult,
+      uatResult,
+      productionResult,
+      outboxResult,
+      runResult,
+    ] = await Promise.allSettled([
+      platformApi.listCapabilityCandidates(),
+      platformApi.listEffectiveCapabilities("development"),
+      platformApi.listEffectiveCapabilities("uat"),
+      platformApi.listEffectiveCapabilities("production"),
+      platformApi.getCapabilityOutbox(),
+      platformApi.listCapabilityDiscoveryRuns(),
+    ]);
     const failures: string[] = [];
     const message = (label: string, reason: unknown) =>
       `${label}: ${reason instanceof Error ? reason.message : "request failed"}`;
@@ -370,7 +378,9 @@ export function CapabilityLifecyclePanel() {
         riskLevel: capability.riskLevel,
         operationType: capability.operationType,
         status:
-          capability.availability === "available" ? "Available" : titleCase(capability.availability),
+          capability.availability === "available"
+            ? "Available"
+            : titleCase(capability.availability),
         statusTone: capability.availability === "available" ? "success" : "warning",
         effective: { ...capability, supportedEnvironments: [...environments] },
         candidate: existing?.candidate,
@@ -388,7 +398,9 @@ export function CapabilityLifecyclePanel() {
       if (current?.candidate) continue;
       const insight = insights.get(`${candidate.capabilityId}@${candidate.version}`);
       const state = candidateStatus(candidate);
-      const hasPendingRevision = Boolean(current?.effective && current.effective.digest !== candidate.digest);
+      const hasPendingRevision = Boolean(
+        current?.effective && current.effective.digest !== candidate.digest,
+      );
       byId.set(candidate.capabilityId, {
         id: candidate.capabilityId,
         title: current?.title || insight?.nodeLabel || capabilityName(candidate.capabilityId),
@@ -462,35 +474,46 @@ export function CapabilityLifecyclePanel() {
             : "Inspect executable contracts, provenance, validation, discovery evidence, and publication state."
         }
         action={
-          <div className="flex rounded-xl border border-border bg-muted/50 p-1">
-            <button
-              type="button"
-              aria-pressed={view === "managerial"}
-              className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                view === "managerial"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-              onClick={() => setView("managerial")}
-            >
-              <LayoutGrid className="size-3.5" />
-              Managerial
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === "developer"}
-              className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                view === "developer"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-              onClick={() => openDeveloper()}
-            >
-              <Terminal className="size-3.5" />
-              Developer
-            </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={() => setAssistantOpen((open) => !open)} aria-expanded={assistantOpen}>
+              Validate with AI
+            </Button>
+            <div className="flex rounded-xl border border-border bg-muted/50 p-1">
+              <button
+                type="button"
+                aria-pressed={view === "managerial"}
+                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  view === "managerial"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+                onClick={() => setView("managerial")}
+              >
+                <LayoutGrid className="size-3.5" />
+                Managerial
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === "developer"}
+                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  view === "developer"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+                onClick={() => openDeveloper()}
+              >
+                <Terminal className="size-3.5" />
+                Developer
+              </button>
+            </div>
           </div>
         }
+      />
+
+      <ValidationAssistantPanel
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+        onComplete={() => void load(selected?.candidateId)}
       />
 
       {error ? (
@@ -682,7 +705,9 @@ export function CapabilityLifecyclePanel() {
                       {selectedItem.id}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <Pill>{selectedItem.candidate?.version ?? selectedItem.effective?.version}</Pill>
+                      <Pill>
+                        {selectedItem.candidate?.version ?? selectedItem.effective?.version}
+                      </Pill>
                       <Pill>{selectedItem.domain}</Pill>
                       <Pill>{selectedItem.adapter}</Pill>
                     </div>
@@ -719,7 +744,10 @@ export function CapabilityLifecyclePanel() {
                           "See output schema"
                         }
                       />
-                      <DetailField label="Operation" value={titleCase(selectedItem.operationType)} />
+                      <DetailField
+                        label="Operation"
+                        value={titleCase(selectedItem.operationType)}
+                      />
                       <DetailField label="Risk" value={titleCase(selectedItem.riskLevel)} />
                       <DetailField
                         label="Digest"
@@ -801,11 +829,15 @@ export function CapabilityLifecyclePanel() {
                     <div>
                       <p className="text-sm font-semibold">Review this revision</p>
                       <p className="text-xs text-muted-foreground">
-                        Decisions apply to this exact digest: {shortDigest(selectedCandidate.digest)}
+                        Decisions apply to this exact digest:{" "}
+                        {shortDigest(selectedCandidate.digest)}
                       </p>
                     </div>
                     {selectedCandidate.validationStatus === "FAILED" && (
-                      <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                      <div
+                        role="alert"
+                        className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm"
+                      >
                         <p className="font-semibold text-destructive">
                           Validation failed. Fix these checks before approval:
                         </p>
@@ -836,7 +868,9 @@ export function CapabilityLifecyclePanel() {
                         onClick={() =>
                           void act(
                             () =>
-                              platformApi.validateCapabilityCandidate(selectedCandidate.candidateId),
+                              platformApi.validateCapabilityCandidate(
+                                selectedCandidate.candidateId,
+                              ),
                             "Validation passed",
                             true,
                           )
