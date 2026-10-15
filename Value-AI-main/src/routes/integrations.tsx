@@ -42,11 +42,25 @@ type ConnectedEntry = {
   lastError?: string | null;
 };
 
-function findEntry(id: string): { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption } | null {
+function isAgentEntry(id: string) {
+  return id === "agent_based" || id.startsWith("agent_based.");
+}
+
+function supportsDiscovery(id: string) {
+  return isAgentEntry(id) || id === "valueops" || id === "backstage";
+}
+
+function findEntry(
+  id: string,
+): { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption } | null {
   const known = knownIdps.find((i) => i.id === id);
   if (known) return { kind: "known", idp: known };
   const custom = customIdpOptions.find((o) => o.id === id);
   if (custom) return { kind: "custom", option: custom };
+  if (isAgentEntry(id)) {
+    const agent = customIdpOptions.find((option) => option.id === "agent_based");
+    if (agent) return { kind: "custom", option: agent };
+  }
   return null;
 }
 
@@ -134,7 +148,7 @@ function CustomIdpCard({
         className="flex items-center justify-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
       >
         <Plug className="size-3" />
-        {connected ? "Manage" : "Configure"}
+        {option.id === "agent_based" ? "Add agent" : connected ? "Manage" : "Configure"}
       </button>
     </div>
   );
@@ -191,7 +205,7 @@ function SavedIntegrationRow({
         <div>
           <p className="text-sm font-semibold">{entry.name}</p>
           {entry.detail && <p className="text-xs text-muted-foreground">{entry.detail}</p>}
-          {entry.id === "valueops" ? (
+          {supportsDiscovery(entry.id) ? (
             <p className="mt-1 text-[11px] text-muted-foreground">
               {entry.capabilityCount ?? 0} capabilities · {entry.providerState ?? "not discovered"}
               {entry.catalogRevision ? ` · revision ${entry.catalogRevision}` : ""}
@@ -203,8 +217,14 @@ function SavedIntegrationRow({
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <Pill variant={entry.id === "valueops" ? providerTone : "success"}>
-          {entry.id === "valueops" ? entry.providerHealth ?? "pending" : "Connected"}
+        <Pill
+          variant={
+            supportsDiscovery(entry.id) ? providerTone : "success"
+          }
+        >
+          {supportsDiscovery(entry.id)
+            ? (entry.providerState ?? "pending")
+            : "Connected"}
         </Pill>
         {onDiscover ? (
           <button
@@ -263,9 +283,7 @@ function SavedIntegrationRow({
   );
 }
 
-type ActiveSheet =
-  | { kind: "known"; idp: KnownIdp }
-  | { kind: "custom"; option: CustomIdpOption };
+type ActiveSheet = { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption; entryId?: string };
 
 function entryRoot(resolved: NonNullable<ReturnType<typeof findEntry>>) {
   if (resolved.kind === "known") return resolved.idp.root;
@@ -292,14 +310,15 @@ function IntegrationHubPage() {
       for (const item of saved) {
         const resolved = findEntry(item.entry_id);
         if (!resolved) continue;
-        const name = resolved.kind === "known" ? resolved.idp.name : resolved.option.name;
+        const name = item.display_name || (resolved.kind === "known" ? resolved.idp.name : resolved.option.name);
         const detail = resolveLeafLabel(entryRoot(resolved), item.path);
-        const discovery =
-          item.entry_id === "valueops" ? await getIdpDiscoveryStatus(item.entry_id) : null;
+        const discovery = supportsDiscovery(item.entry_id)
+          ? await getIdpDiscoveryStatus(item.entry_id)
+          : null;
         entries[item.entry_id] = {
           id: item.entry_id,
           name,
-          detail,
+          ...(detail ? { detail } : {}),
           ...(discovery
             ? {
                 providerState: discovery.state,
@@ -320,17 +339,24 @@ function IntegrationHubPage() {
     };
   }, []);
 
-  const totalEntries = knownIdps.length + customIdpOptions.length;
   const connectedList = Object.values(connectedEntries);
+  const agentCount = connectedList.filter((entry) => isAgentEntry(entry.id)).length;
+  const totalEntries = knownIdps.length + customIdpOptions.length + Math.max(0, agentCount - 1);
   const connectedCount = connectedList.length;
   const errorCount = connectedList.filter(
-    (entry) => entry.providerHealth === "degraded" || entry.providerHealth === "error",
+    (entry) =>
+      entry.providerHealth === "degraded" ||
+      entry.providerHealth === "error" ||
+      entry.providerState === "discovery_failed",
   ).length;
   const coverage = totalEntries > 0 ? Math.round((connectedCount / totalEntries) * 100) : 0;
 
   function markConnected(id: string, name: string, detail?: string) {
-    setConnectedEntries((prev) => ({ ...prev, [id]: { id, name, detail } }));
-    if (id === "valueops") {
+    setConnectedEntries((prev) => ({
+      ...prev,
+      [id]: { id, name, ...(detail ? { detail } : {}) },
+    }));
+    if (supportsDiscovery(id)) {
       void refreshDiscoveryState(id);
     }
   }
@@ -369,7 +395,7 @@ function IntegrationHubPage() {
 
   function openFromSavedRow(id: string) {
     const resolved = findEntry(id);
-    if (resolved) setActiveSheet(resolved);
+    if (resolved) setActiveSheet(resolved.kind === "custom" ? { ...resolved, entryId: id } : resolved);
   }
 
   async function handleDisconnect(id: string, name: string) {
@@ -452,7 +478,7 @@ function IntegrationHubPage() {
               entry={entry}
               onManage={() => openFromSavedRow(entry.id)}
               onDisconnect={() => handleDisconnect(entry.id, entry.name)}
-              {...(entry.id === "valueops"
+              {...(supportsDiscovery(entry.id)
                 ? { onDiscover: () => handleDiscover(entry.id, entry.name) }
                 : {})}
             />
@@ -460,8 +486,8 @@ function IntegrationHubPage() {
         </div>
       ) : (
         <div className="panel mb-8 p-6 text-sm text-muted-foreground">
-          No integrations connected yet. Click <span className="font-medium text-foreground">Add integration</span>{" "}
-          to connect one.
+          No integrations connected yet. Click{" "}
+          <span className="font-medium text-foreground">Add integration</span> to connect one.
         </div>
       )}
 
@@ -491,8 +517,11 @@ function IntegrationHubPage() {
               <CustomIdpCard
                 key={option.id}
                 option={option}
-                connected={Boolean(connectedEntries[option.id])}
-                onConfigure={() => setActiveSheet({ kind: "custom", option })}
+                connected={option.id === "agent_based" ? agentCount > 0 : Boolean(connectedEntries[option.id])}
+                onConfigure={() => setActiveSheet({
+                  kind: "custom", option,
+                  ...(option.id === "agent_based" ? { entryId: `agent_based.${crypto.randomUUID()}` } : {}),
+                })}
               />
             ))}
           </div>
@@ -519,7 +548,7 @@ function IntegrationHubPage() {
           onOpenChange={(open) => {
             if (!open) setActiveSheet(null);
           }}
-          entryId={activeSheet.option.id}
+          entryId={activeSheet.entryId ?? activeSheet.option.id}
           title={`Configure ${activeSheet.option.name}`}
           description={activeSheet.option.description}
           root={{
@@ -528,7 +557,10 @@ function IntegrationHubPage() {
             label: activeSheet.option.name,
             fields: activeSheet.option.fields,
           }}
-          onSaved={(detail) => markConnected(activeSheet.option.id, activeSheet.option.name, detail)}
+          onSaved={(detail, values) =>
+            markConnected(activeSheet.entryId ?? activeSheet.option.id,
+              values?.["display_name"] || activeSheet.option.name, detail)
+          }
         />
       )}
     </AppShell>

@@ -5,6 +5,7 @@ import { AppShell } from "@/components/orchestra/AppShell";
 import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { platformApi, type PlatformCatalog } from "@/lib/platform-api";
+import { CapabilityLifecyclePanel } from "@/features/workflow/CapabilityLifecyclePanel";
 
 export const Route = createFileRoute("/catalog")({
   head: () => ({
@@ -53,6 +54,7 @@ function CatalogPage() {
             <TabsTrigger value="resources">Resource types</TabsTrigger>
             <TabsTrigger value="baselines">Delivery baselines</TabsTrigger>
             <TabsTrigger value="templates">Workflow templates</TabsTrigger>
+            <TabsTrigger value="capabilities">Capabilities</TabsTrigger>
           </TabsList>
 
           <TabsContent value="resources" className="mt-4">
@@ -115,9 +117,7 @@ function CatalogPage() {
               {catalog.workflow_templates.map((template) => (
                 <div key={template.slug} className="panel p-4">
                   <p className="font-display text-sm font-semibold">{template.name}</p>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    {template.description}
-                  </p>
+                  <p className="mt-1.5 text-xs text-muted-foreground">{template.description}</p>
                   <div className="mt-2">
                     <Pill variant={template.status === "verified" ? "success" : "warning"}>
                       {template.status}
@@ -126,6 +126,10 @@ function CatalogPage() {
                 </div>
               ))}
             </div>
+          </TabsContent>
+
+          <TabsContent value="capabilities" className="mt-4">
+            <CapabilityLifecyclePanel />
           </TabsContent>
         </Tabs>
       ) : null}

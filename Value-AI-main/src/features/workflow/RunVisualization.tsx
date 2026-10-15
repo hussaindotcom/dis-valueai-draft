@@ -35,6 +35,7 @@ import {
 } from "@/lib/platform-api";
 import { cn } from "@/lib/utils";
 import { ProviderIcon } from "./ProviderIcon";
+import { ReadableOutput } from "./ReadableOutput";
 
 type RunCanvasNodeData = {
   run: NodeRun;
@@ -282,6 +283,36 @@ function providerSnapshot(output: Record<string, unknown>) {
   return { facts, records };
 }
 
+function displayField(value: unknown) {
+  if (value === null || value === undefined || value === "") return "Not provided";
+  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+function fieldLabel(key: string) {
+  return key.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function stepErrorMessage(node: NodeRun) {
+  const detail = node.error_details?.["message"];
+  const message = typeof detail === "string" ? detail : node.error ?? "The step failed.";
+  return /ValueOps capability execution failed: HTTP 502/i.test(message)
+    ? "ValueOps could not complete this step. The tool did not provide a clear reason."
+    : presentationText(message);
+}
+
+function nextCheck(node: NodeRun, definition?: GoldenPathNode) {
+  const message = stepErrorMessage(node).toLowerCase();
+  if (/not found|invalid.*name/.test(message))
+    return "Check the exact resource name and namespace, then run this step again.";
+  if (/forbidden|permission|unauthorized/.test(message))
+    return "Ask a platform administrator to check the agent's access to this resource.";
+  if (/timeout|connection|unavailable/.test(message))
+    return "Check the provider connection and retry when the service is available.";
+  if (/taskrun|pipelinerun|tekton/.test(`${definition?.capability_id ?? ""} ${definition?.action ?? ""}`))
+    return "Confirm the resource is a TaskRun or PipelineRun as required by this action, and verify its exact name and namespace.";
+  return "Review the inputs below. If they are correct, share the troubleshooting ID with your platform team.";
+}
+
 function StepDrawer({
   node,
   definition,
@@ -299,22 +330,24 @@ function StepDrawer({
   const metadata = record(node.output["metadata"]);
   const taskId = node.output["task_id"];
   const sessionId = metadata?.["orchestrator_session_id"];
+  const correlationId = node.output["correlationId"] ?? node.error_details?.["correlationId"];
   const snapshot = providerSnapshot(node.output);
   const visibleInputs = filteredInputs(node, definition);
+  const inputFields = Object.entries(record(redact(visibleInputs)) ?? {});
   return (
-    <aside className="fixed bottom-6 right-6 top-24 z-[210] w-[440px] max-w-[calc(100%-3rem)] overflow-y-auto rounded-3xl border border-white/70 bg-white/80 p-5 shadow-[0_24px_70px_rgba(30,41,59,.20)] backdrop-blur-2xl">
+    <aside className="fixed bottom-6 right-6 top-24 z-[210] w-[480px] max-w-[calc(100%-3rem)] overflow-y-auto rounded-3xl border border-white/70 bg-white/80 p-5 shadow-[0_24px_70px_rgba(30,41,59,.20)] backdrop-blur-2xl">
       <div className="flex items-start justify-between gap-3">
         <div>
           <Pill variant={tone(node.status)}>{node.status.replaceAll("_", " ")}</Pill>
           <h2 className="mt-2 text-base font-semibold">{node.label}</h2>
-          <p className="mono mt-1 text-[9px] text-muted-foreground">{node.node_key}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{node.status === "succeeded" ? "This step completed and saved its result." : node.status === "failed" ? "This step stopped before completing." : "This step is still in progress."}</p>
         </div>
         <Button size="icon" variant="ghost" onClick={onClose} aria-label="Close step details">
           <X className="size-4" />
         </Button>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className="mt-4 grid grid-cols-4 gap-2">
         <div className="rounded-xl border border-border bg-white/55 p-2.5">
           <p className="text-[9px] text-muted-foreground">Executor</p>
           <p className="mono mt-1 text-[10px]">{executorLabel(node, definition)}</p>
@@ -327,13 +360,15 @@ function StepDrawer({
           <p className="text-[9px] text-muted-foreground">Duration</p>
           <p className="mono mt-1 text-[10px]">{duration(node)}</p>
         </div>
+        <div className="rounded-xl border border-border bg-white/55 p-2.5">
+          <p className="text-[9px] text-muted-foreground">Attempts</p>
+          <p className="mono mt-1 text-[10px]">{node.attempt}</p>
+        </div>
       </div>
 
-      {taskId || sessionId ? (
-        <section className="mt-4 rounded-xl border border-info/20 bg-info/5 p-3">
-          <h3 className="text-[10px] font-semibold uppercase tracking-wide text-info">
-            Trace correlation
-          </h3>
+      {taskId || sessionId || correlationId ? (
+        <details className="mt-4 rounded-xl border border-info/20 bg-info/5 p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-info">Troubleshooting IDs</summary>
           {taskId ? (
             <p className="mono mt-2 break-all text-[9px] text-muted-foreground">
               agent task: {String(taskId)}
@@ -344,10 +379,15 @@ function StepDrawer({
               orchestrator session: {String(sessionId)}
             </p>
           ) : null}
+          {correlationId ? (
+            <p className="mono mt-1 break-all text-[9px] text-muted-foreground">
+              correlation: {String(correlationId)}
+            </p>
+          ) : null}
           <p className="mt-2 text-[9px] text-muted-foreground">
-            Use these IDs to correlate this platform step with agent or LangSmith traces.
+            Share these IDs with your platform team if the step failed.
           </p>
-        </section>
+        </details>
       ) : null}
 
       {approval ? (
@@ -393,6 +433,15 @@ function StepDrawer({
         </section>
       ) : null}
 
+      {node.error ? (
+        <section className="mt-5 rounded-xl border border-destructive/30 bg-destructive/8 p-4">
+          <h3 className="text-sm font-semibold text-destructive">Why this step failed</h3>
+          <p className="mt-2 text-sm leading-5 text-foreground">{stepErrorMessage(node)}</p>
+          <p className="mt-3 text-xs font-semibold text-foreground">What to check next</p>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">{nextCheck(node, definition)}</p>
+        </section>
+      ) : null}
+
       <section className="mt-5">
         <h3 className="flex items-center gap-2 text-xs font-semibold">
           <TerminalSquare className="size-3.5 text-primary" /> Execution activity
@@ -435,9 +484,11 @@ function StepDrawer({
               ) : null}
             </div>
           ))}
-          <div className="relative border-l-2 border-success/25 pl-5">
-            <span className="absolute -left-[5px] top-1 size-2 rounded-full bg-success" />
-            <p className="text-[11px] font-semibold">Evidence persisted</p>
+          <div className={cn("relative border-l-2 pl-5", node.status === "failed" ? "border-destructive/25" : "border-success/25")}>
+            <span className={cn("absolute -left-[5px] top-1 size-2 rounded-full", node.status === "failed" ? "bg-destructive" : "bg-success")} />
+            <p className="text-[11px] font-semibold">
+              {node.status === "failed" ? "Step failed" : node.finished_at ? "Step completed" : "Waiting for result"}
+            </p>
             <p className="mono mt-1 text-[9px] text-muted-foreground">
               {node.finished_at
                 ? new Date(node.finished_at).toLocaleString()
@@ -451,10 +502,27 @@ function StepDrawer({
         <h3 className="flex items-center gap-2 text-xs font-semibold">
           <Wrench className="size-3.5 text-primary" /> Inputs and parameters
         </h3>
-        <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-muted/35 p-3 text-[9px] text-muted-foreground">
-          {JSON.stringify(redact(visibleInputs), null, 2)}
-        </pre>
+        <div className="mt-2 space-y-2">
+          {inputFields.length ? inputFields.map(([key, value]) => (
+            <div key={key} className="rounded-xl border border-border bg-white/55 p-3">
+              <p className="text-[11px] font-semibold text-muted-foreground">{fieldLabel(key)}</p>
+              <p className="mt-1 whitespace-pre-wrap break-all text-sm text-foreground">
+                {displayField(redact(value, key))}
+              </p>
+            </div>
+          )) : <p className="text-xs text-muted-foreground">This step has no inputs.</p>}
+        </div>
       </section>
+
+      {node.status === "succeeded" ? (
+        <section className="mt-6">
+          <h3 className="text-sm font-semibold">Output</h3>
+          <p className="mt-1 text-xs text-muted-foreground">What this step returned</p>
+          <div className="mt-3">
+            <ReadableOutput output={node.output} />
+          </div>
+        </section>
+      ) : null}
 
       {produced.length ? (
         <section className="mt-6">
@@ -495,16 +563,25 @@ function StepDrawer({
         </section>
       ) : null}
 
-      {node.error ? (
-        <p className="mt-5 rounded-xl border border-destructive/30 bg-destructive/8 p-3 text-xs text-destructive">
-          {presentationText(node.error)}
-        </p>
+
+      {node.artifacts.length ? (
+        <section className="mt-5">
+          <h3 className="text-xs font-semibold">Artifacts</h3>
+          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-muted/35 p-3 text-[9px] text-muted-foreground">
+            {JSON.stringify(redact(node.artifacts), null, 2)}
+          </pre>
+        </section>
       ) : null}
 
       <details className="mt-6 rounded-xl border border-border p-3">
         <summary className="cursor-pointer text-[10px] font-semibold text-primary">
-          Advanced persisted evidence
+          Raw evidence and logs
         </summary>
+        {node.error_details ? (
+          <pre className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap bg-muted/35 p-2 text-[10px] text-muted-foreground">
+            {JSON.stringify(redact(node.error_details), null, 2)}
+          </pre>
+        ) : null}
         {node.logs ? (
           <pre className="mt-3 whitespace-pre-wrap text-[9px] text-muted-foreground">
             {presentationText(node.logs)}

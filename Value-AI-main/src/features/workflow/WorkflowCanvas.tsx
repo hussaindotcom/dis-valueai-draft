@@ -11,7 +11,7 @@ import {
   useReactFlow,
   type Connection,
 } from "@xyflow/react";
-import { LocateFixed, Minus, MousePointer2, PanelRightOpen, Plus } from "lucide-react";
+import { LocateFixed, Minus, PanelRightOpen, Plus, ScanLine } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -36,6 +36,8 @@ import {
   workflowCatalog,
 } from "./catalog";
 import { mergeDiscoveredCapabilities } from "./discovered-capabilities";
+import { EditableWorkflowEdge } from "./EditableWorkflowEdge";
+import { tidyWorkflow } from "./workflow-layout";
 import { platformApi } from "@/lib/platform-api";
 import { defaultConfiguration } from "./parameter-utils";
 import { ProviderConfigurationPanel } from "./ProviderConfigurationPanel";
@@ -55,9 +57,10 @@ import { serializeWorkflow, toPlatformDefinition, validateWorkflow } from "./wor
 
 const newWorkflowId = "my-workflow";
 const nodeTypes = { configuredWorkflowNode: WorkflowNodeCard };
+const edgeTypes = { editable: EditableWorkflowEdge };
 const horizontalSpacing = 360;
 
-function CanvasControls() {
+function CanvasControls({ onTidy }: { onTidy: () => void }) {
   const { fitView, zoomIn, zoomOut } = useReactFlow();
   const controlClass =
     "grid size-8 place-items-center border-r border-border text-muted-foreground last:border-r-0 hover:bg-accent hover:text-foreground";
@@ -89,10 +92,13 @@ function CanvasControls() {
       </button>
       <button
         type="button"
-        className={`${controlClass} bg-accent text-foreground`}
-        aria-label="Select"
+        onClick={onTidy}
+        className={`${controlClass} w-auto gap-1.5 px-2.5 text-foreground`}
+        aria-label="Tidy workflow"
+        title="Arrange workflow; pinned nodes stay in place"
       >
-        <MousePointer2 className="size-3.5" />
+        <ScanLine className="size-3.5" />
+        <span className="text-[11px] font-medium">Tidy</span>
       </button>
     </div>
   );
@@ -105,7 +111,7 @@ function edgeDefinition(source: string, target: string): WorkflowEdge {
     target,
     sourceHandle: "output",
     targetHandle: "input",
-    type: "smoothstep",
+    type: "editable",
     className: "workflow-edge--pending",
     markerEnd: { type: MarkerType.ArrowClosed, color: "#d7a625", width: 16, height: 16 },
     style: { stroke: "#d7a625", strokeWidth: 2 },
@@ -130,6 +136,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   const [deletingWorkflow, setDeletingWorkflow] = useState(false);
   const [version, setVersion] = useState("1.0.0");
   const [panelOpen, setPanelOpen] = useState(true);
+  const [panelWidth, setPanelWidth] = useState(340);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [draftConfiguration, setDraftConfiguration] = useState<DraftConfiguration | null>(null);
   const [pendingConnectionSourceId, setPendingConnectionSourceId] = useState<string | null>(null);
@@ -143,13 +150,19 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     null,
   );
   const canvasRef = useRef<HTMLDivElement>(null);
-  const { screenToFlowPosition } = useReactFlow<WorkflowNode, WorkflowEdge>();
+  const { screenToFlowPosition, fitView } = useReactFlow<WorkflowNode, WorkflowEdge>();
+
+  useEffect(() => {
+    if (!nodes.length) return;
+    const timer = window.setTimeout(() => void fitView({ padding: 0.2, duration: 250 }), 80);
+    return () => window.clearTimeout(timer);
+  }, [panelOpen, fitView, nodes.length]);
 
   useEffect(() => {
     let cancelled = false;
     async function loadCapabilityCatalog() {
       try {
-        const discovered = await platformApi.listCapabilities();
+        const discovered = await platformApi.listEffectiveCapabilities();
         if (cancelled) return;
         setCatalogSource(mergeDiscoveredCapabilities(workflowCatalog, discovered.items));
         setCatalogError(undefined);
@@ -157,8 +170,8 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
         if (cancelled) return;
         setCatalogError(
           error instanceof Error
-            ? `Discovered capabilities are unavailable: ${error.message}`
-            : "Discovered capabilities are unavailable.",
+            ? `Effective capabilities are unavailable: ${error.message}`
+            : "Effective capabilities are unavailable.",
         );
       } finally {
         if (!cancelled) setCatalogLoading(false);
@@ -194,20 +207,51 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
                 id: node.key,
                 type: "configuredWorkflowNode" as const,
                 position: node.position ?? { x: 120 + index * horizontalSpacing, y: 240 },
-                data: createConfiguredNodeData(provider, config),
+                data: {
+                  ...createConfiguredNodeData(provider, config),
+                  layoutPinned: node.layout_pinned === true,
+                  inputBindings: Object.fromEntries(
+                    (node.input_bindings ?? []).map((binding) => [
+                      binding.targetPath,
+                      { sourceNode: binding.sourceNode, sourcePath: binding.sourcePath },
+                    ]),
+                  ),
+                },
               },
             ];
           });
-          const restoredEdges = draft.definition.nodes.flatMap((node) =>
-            node.depends_on.map((source, index) => ({
-              id: `edge-${source}-to-${node.key}-${index}`,
-              source,
-              target: node.key,
-              sourceHandle: "output",
-              targetHandle: "input",
-              type: "smoothstep",
-            })),
-          );
+          const restoredNodeIds = new Set(restoredNodes.map((node) => node.id));
+          const restoredEdges = draft.definition.edges?.length
+            ? draft.definition.edges.flatMap((edge) =>
+                restoredNodeIds.has(edge.source) && restoredNodeIds.has(edge.target)
+                  ? [
+                      {
+                        ...edge,
+                        type: "editable" as const,
+                        data: {
+                          ...(edge.waypoint ? { waypoint: edge.waypoint } : {}),
+                          ...(edge.waypoints ? { waypoints: edge.waypoints } : {}),
+                        },
+                      },
+                    ]
+                  : [],
+              )
+            : draft.definition.nodes.flatMap((node) =>
+                node.depends_on.flatMap((source, index) =>
+                  restoredNodeIds.has(source) && restoredNodeIds.has(node.key)
+                    ? [
+                        {
+                          id: `edge-${source}-to-${node.key}-${index}`,
+                          source,
+                          target: node.key,
+                          sourceHandle: "output",
+                          targetHandle: "input",
+                          type: "editable" as const,
+                        },
+                      ]
+                    : [],
+                ),
+              );
           setWorkflowName(draft.workflow.name);
           setWorkflowDescription(String(draft.workflow.configuration["description"] ?? ""));
           setVersion(String(versions[0]?.version ?? 0));
@@ -236,21 +280,48 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
           id: node.id,
           type: "configuredWorkflowNode" as const,
           position: node.position,
-          data: createConfiguredNodeData(provider, node.config),
+          data: {
+            ...createConfiguredNodeData(provider, node.config),
+            layoutPinned: node.layoutPinned === true,
+            ...(node.inputBindings ? { inputBindings: node.inputBindings } : {}),
+          },
         },
       ];
     });
+    const restoredNodeIds = new Set(restoredNodes.map((node) => node.id));
     setWorkflowName(workflowService.rememberedName() ?? saved.workflow.name);
     setNodes(restoredNodes);
     setEdges(
-      saved.workflow.edges.map((edge) => ({
-        ...edge,
-        type: "smoothstep",
-      })),
+      saved.workflow.edges.flatMap((edge) =>
+        restoredNodeIds.has(edge.source) && restoredNodeIds.has(edge.target)
+          ? [
+              {
+                ...edge,
+                type: "editable" as const,
+                data: {
+                  ...(edge.waypoint ? { waypoint: edge.waypoint } : {}),
+                  ...(edge.waypoints ? { waypoints: edge.waypoints } : {}),
+                },
+              },
+            ]
+          : [],
+      ),
     );
     nodeSequence.current = restoredNodes.length;
     if (restoredNodes.length) setPanelOpen(false);
   }, [persistedWorkflowId, setEdges, setNodes]);
+
+  // Capability revisions can disappear between saves. Never retain invisible
+  // orphan edges after their pinned source or target node is no longer loadable.
+  useEffect(() => {
+    const nodeIds = new Set(nodes.map((node) => node.id));
+    setEdges((current) => {
+      const connected = current.filter(
+        (edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target),
+      );
+      return connected.length === current.length ? current : connected;
+    });
+  }, [nodes, setEdges]);
 
   const triggerGlowTransfer = useCallback((sourceId: string) => {
     const currentTimer = glowTransferTimers.current.get(sourceId);
@@ -368,7 +439,10 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   }, []);
 
   const saveConfiguredNode = useCallback(
-    (config: WorkflowNodeConfiguration) => {
+    (
+      config: WorkflowNodeConfiguration,
+      bindings: Record<string, { sourceNode: string; sourcePath: string }>,
+    ) => {
       if (!draftConfiguration) return;
       const provider = findProvider(draftConfiguration.providerId);
       if (!provider) {
@@ -381,7 +455,14 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
         setNodes((current) =>
           current.map((node) =>
             node.id === editingNodeId
-              ? { ...node, data: createConfiguredNodeData(provider, config) }
+              ? {
+                  ...node,
+                  data: {
+                    ...createConfiguredNodeData(provider, config),
+                    inputBindings: bindings,
+                    layoutPinned: node.data.layoutPinned === true,
+                  },
+                }
               : node,
           ),
         );
@@ -396,7 +477,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
         id,
         type: "configuredWorkflowNode",
         position: findOpenPosition(sourceId),
-        data: createConfiguredNodeData(provider, config),
+        data: { ...createConfiguredNodeData(provider, config), inputBindings: bindings },
       };
       setNodes((current) => [...current, newNode]);
       if (sourceId && nodes.some((node) => node.id === sourceId)) {
@@ -438,10 +519,42 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     [nodes, resetDraft, setEdges, setNodes],
   );
 
-  const nodeActions = useMemo(
-    () => ({ editNode, addNextNode, deleteNode }),
-    [addNextNode, deleteNode, editNode],
+  const togglePin = useCallback(
+    (nodeId: string) =>
+      setNodes((current) =>
+        current.map((node) =>
+          node.id === nodeId
+            ? { ...node, data: { ...node.data, layoutPinned: !node.data.layoutPinned } }
+            : node,
+        ),
+      ),
+    [setNodes],
   );
+
+  const nodeActions = useMemo(
+    () => ({ editNode, addNextNode, deleteNode, togglePin }),
+    [addNextNode, deleteNode, editNode, togglePin],
+  );
+
+  const tidy = useCallback(() => {
+    const arranged = tidyWorkflow(nodes, edges);
+    const moved = new Set(
+      arranged
+        .filter(
+          (node, index) =>
+            node.position.x !== nodes[index]?.position.x ||
+            node.position.y !== nodes[index]?.position.y,
+        )
+        .map((node) => node.id),
+    );
+    setNodes(arranged);
+    setEdges((current) =>
+      current.map((edge) =>
+        moved.has(edge.source) || moved.has(edge.target) ? { ...edge, data: {} } : edge,
+      ),
+    );
+    window.setTimeout(() => void fitView({ padding: 0.2, duration: 350 }), 30);
+  }, [edges, fitView, nodes, setEdges, setNodes]);
 
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -612,6 +725,19 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
           source,
           target,
           selected: false,
+          data: {
+            ...(edge.data?.waypoints
+              ? {
+                  waypoints: edge.data.waypoints.map((point) => ({
+                    x: point.x + 48,
+                    y: point.y + 48,
+                  })),
+                }
+              : {}),
+            ...(edge.data?.waypoint
+              ? { waypoint: { x: edge.data.waypoint.x + 48, y: edge.data.waypoint.y + 48 } }
+              : {}),
+          },
         } satisfies WorkflowEdge,
       ];
     });
@@ -775,6 +901,54 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   const activeProvider = draftConfiguration
     ? findProvider(draftConfiguration.providerId)
     : undefined;
+  const boundInputIds = useMemo(() => {
+    if (!draftConfiguration || !activeProvider) return [];
+    const sourceIds = new Set<string>();
+    if (draftConfiguration.mode === "create" && pendingConnectionSourceId) {
+      sourceIds.add(pendingConnectionSourceId);
+    }
+    if (draftConfiguration.mode === "edit" && draftConfiguration.editingNodeId) {
+      edges
+        .filter((edge) => edge.target === draftConfiguration.editingNodeId)
+        .forEach((edge) => sourceIds.add(edge.source));
+    }
+    const outputs = new Set(
+      nodes
+        .filter((node) => sourceIds.has(node.id))
+        .flatMap((node) => findProvider(node.data.providerId)?.outputs ?? []),
+    );
+    return activeProvider.inputs.filter((input) => outputs.has(input));
+  }, [activeProvider, draftConfiguration, edges, nodes, pendingConnectionSourceId]);
+
+  const bindingOptions = useMemo(() => {
+    if (!draftConfiguration) return [];
+    const sourceIds =
+      draftConfiguration.mode === "create"
+        ? pendingConnectionSourceId
+          ? [pendingConnectionSourceId]
+          : []
+        : edges
+            .filter((edge) => edge.target === draftConfiguration.editingNodeId)
+            .map((edge) => edge.source);
+    return nodes
+      .filter((node) => sourceIds.includes(node.id))
+      .flatMap((node) => {
+        const provider = findProvider(node.data.providerId);
+        const exposesBindableOutputs =
+          provider?.runtime?.executor === "capability" ||
+          provider?.id === "orchestra_monitor_platform_provisioning";
+        return exposesBindableOutputs && provider
+          ? provider.outputs.map((sourcePath) => ({
+              sourceNode: node.id,
+              sourcePath,
+              label: `${node.data.config["nodeName"] || provider.label} → ${sourcePath}`,
+              ...(provider.outputTypes?.[sourcePath]
+                ? { type: provider.outputTypes[sourcePath] }
+                : {}),
+            }))
+          : [];
+      });
+  }, [draftConfiguration, edges, nodes, pendingConnectionSourceId]);
 
   const connectedNodeIds = useMemo(
     () => new Set(edges.flatMap((edge) => [edge.source, edge.target])),
@@ -791,8 +965,8 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
       return {
         ...edge,
         className: configured ? "workflow-edge--connected" : "workflow-edge--pending",
-        markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
-        style: { ...edge.style, stroke: color, strokeWidth: 2 },
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 12, height: 12 },
+        style: { ...edge.style, stroke: color, strokeWidth: 1.8 },
       };
     });
   }, [edges, nodes]);
@@ -800,6 +974,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     () =>
       nodes.map((node) => ({
         ...node,
+        draggable: !node.data.layoutPinned,
         data: {
           ...node.data,
           isConnected: connectedNodeIds.has(node.id),
@@ -848,6 +1023,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
               nodes={renderedNodes}
               edges={renderedEdges}
               nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
@@ -861,11 +1037,12 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
               }
               deleteKeyCode={["Backspace", "Delete"]}
               selectionMode={SelectionMode.Partial}
+              elevateEdgesOnSelect={false}
               panOnScroll
               fitView
               colorMode="light"
               defaultEdgeOptions={{
-                type: "smoothstep",
+                type: "editable",
                 className: "workflow-edge--connected",
                 style: { stroke: "#22a06b", strokeWidth: 2 },
                 markerEnd: { type: MarkerType.ArrowClosed, color: "#22a06b" },
@@ -875,6 +1052,13 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
               <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#c7d0dc" />
             </ReactFlow>
           </WorkflowNodeActionsContext.Provider>
+
+          {edges.length ? (
+            <p className="pointer-events-none absolute left-4 top-4 z-10 rounded-lg bg-white/85 px-3 py-1.5 text-[11px] text-slate-600 shadow-sm">
+              Select a connection to add a bend or drag a segment. Double-click a segment to remove
+              its bends.
+            </p>
+          ) : null}
 
           {nodes.length === 0 ? (
             <button
@@ -889,7 +1073,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
               <Plus className="size-5" />
             </button>
           ) : null}
-          <CanvasControls />
+          <CanvasControls onTidy={tidy} />
           {!panelOpen ? (
             <Button
               type="button"
@@ -913,6 +1097,11 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
             catalogSource={catalogSource}
             catalogLoading={catalogLoading}
             catalogError={catalogError}
+            width={panelWidth}
+            onWidthChange={setPanelWidth}
+            onResizeEnd={() =>
+              window.setTimeout(() => void fitView({ padding: 0.2, duration: 250 }), 30)
+            }
           />
         ) : null}
 
@@ -924,6 +1113,12 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
                   provider={activeProvider}
                   initialValues={draftConfiguration.values}
                   editing={draftConfiguration.mode === "edit"}
+                  boundInputIds={boundInputIds}
+                  bindingOptions={bindingOptions}
+                  initialBindings={
+                    nodes.find((node) => node.id === draftConfiguration.editingNodeId)?.data
+                      .inputBindings ?? {}
+                  }
                   onBack={() => resetDraft(true)}
                   onCancel={() => resetDraft()}
                   onClose={closePanel}
@@ -1019,7 +1214,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
             <DialogTitle>Delete workflow?</DialogTitle>
             <DialogDescription>
               This permanently removes <strong>{workflowName}</strong> from the canvas and Your
-              workflows. Completed runs belonging to it are also removed.
+              workflows. Active runs are stopped, and all run history belonging to it is removed.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="mt-6">

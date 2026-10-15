@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, CircleDashed, Clock3, RefreshCw, Search, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, CircleDashed, Clock3, RefreshCw, Search, Square, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
@@ -86,6 +86,26 @@ function relativeTime(value: string) {
   return `${Math.floor(seconds / 86400)}d ago`;
 }
 
+function runStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    succeeded: "Completed",
+    failed: "Failed",
+    running: "Running",
+    queued: "Queued",
+    awaiting_approval: "Needs approval",
+    cancelled: "Stopped",
+  };
+  return labels[status] ?? status.replaceAll("_", " ");
+}
+
+function runStepSummary(run: PlatformRun) {
+  const failed = run.node_runs.find((node) => node.status === "failed");
+  if (failed) return `Stopped at ${failed.label}`;
+  if (run.node_runs.length === 0) return "No steps started yet";
+  if (run.node_runs.length === 1) return `Step: ${run.node_runs[0]!.label}`;
+  return `${run.node_runs.length} steps: ${run.node_runs[0]!.label} to ${run.node_runs[run.node_runs.length - 1]!.label}`;
+}
+
 function RunsPage() {
   const { runId: linkedRunId } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -96,8 +116,11 @@ function RunsPage() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [stopWarning, setStopWarning] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingRun, setDeletingRun] = useState(false);
+  const [stopDialogOpen, setStopDialogOpen] = useState(false);
+  const [stoppingRun, setStoppingRun] = useState(false);
 
   const loadRuns = useCallback(
     async (showLoading = false) => {
@@ -150,6 +173,7 @@ function RunsPage() {
   }, [filter, query, runs]);
   const selectRun = useCallback(
     (runId: string) => {
+      setStopWarning(null);
       setSelectedRunId(runId);
       void navigate({ search: { runId }, replace: true });
     },
@@ -198,11 +222,28 @@ function RunsPage() {
     }
   };
 
+  const stopSelectedRun = async () => {
+    if (!selectedRun) return;
+    setStoppingRun(true);
+    try {
+      const stopped = await platformApi.cancelRun(selectedRun.id);
+      const warning = [...stopped.events].reverse().find((event) => event.event_type === "run.cancelled")?.payload["warning"];
+      setStopWarning(typeof warning === "string" ? warning : null);
+      setStopDialogOpen(false);
+      setFilter("all");
+      await loadRuns();
+    } catch (stopError) {
+      setError(stopError instanceof Error ? stopError.message : "Unable to stop run.");
+    } finally {
+      setStoppingRun(false);
+    }
+  };
+
   return (
     <AppShell title="Workflow runs" breadcrumb={["orchestrate", "runs"]}>
       <SectionTitle
         title="Visual run history"
-        description="Follow workflow state; select any node for MCP calls, parameters, outputs, and evidence"
+        description="See what each run did, what it returned, and why a step failed."
         action={
           <Button
             size="sm"
@@ -219,6 +260,11 @@ function RunsPage() {
         <div className="panel mb-4 border-destructive/30 p-4 text-xs text-destructive">
           {error}{" "}
           <span className="mono ml-2 text-[10px] text-muted-foreground">{platformApiUrl}</span>
+        </div>
+      ) : null}
+      {stopWarning ? (
+        <div className="panel mb-4 border-amber-400/40 p-4 text-xs text-amber-800">
+          The run is stopped in Orchestra. {stopWarning} An external operation may still finish.
         </div>
       ) : null}
       {loading ? (
@@ -264,14 +310,13 @@ function RunsPage() {
               ) : null}
               {filteredRuns.map((run) => {
                 const isSelected = run.id === selectedRun?.id;
-                const succeeded = run.node_runs.filter(
-                  (node) => node.status === "succeeded",
-                ).length;
+                const succeeded = run.node_runs.filter((node) => node.status === "succeeded").length;
                 return (
                   <button
                     key={run.id}
                     type="button"
                     onClick={() => selectRun(run.id)}
+                    aria-current={isSelected ? "true" : undefined}
                     className={cn(
                       "panel w-full p-3 text-left transition hover:border-primary/30",
                       isSelected && "border-primary/40 bg-white/70 ring-2 ring-primary/10",
@@ -279,31 +324,28 @@ function RunsPage() {
                   >
                     <div className="flex items-center gap-2">
                       {run.status === "succeeded" ? (
-                        <CheckCircle2 className="size-4 text-success" />
+                        <CheckCircle2 className="size-4 shrink-0 text-success" />
                       ) : run.status === "running" ? (
-                        <CircleDashed className="size-4 animate-spin text-info" />
+                        <CircleDashed className="size-4 shrink-0 animate-spin text-info" />
+                      ) : run.status === "failed" ? (
+                        <AlertCircle className="size-4 shrink-0 text-destructive" />
                       ) : (
-                        <Clock3 className="size-4 text-muted-foreground" />
+                        <Clock3 className="size-4 shrink-0 text-muted-foreground" />
                       )}
-                      <span className="min-w-0 flex-1 truncate text-xs font-semibold">
-                        {runName(run)}
-                      </span>
-                      <Pill variant={tone(run.status)}>{run.status.replaceAll("_", " ")}</Pill>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{runName(run)}</span>
+                      <Pill variant={tone(run.status)}>{runStatusLabel(run.status)}</Pill>
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {run.id === runs[0]?.id ? <Pill variant="info">latest</Pill> : null}
-                      {isSelected ? <Pill variant="neutral">viewing</Pill> : null}
-                      {isActive(run.status) ? <Pill variant="warning">live</Pill> : null}
-                    </div>
-                    <div className="mono mt-2 flex justify-between text-[9px] text-muted-foreground">
-                      <span>{run.id.slice(0, 8)}</span>
-                      <span>
-                        {succeeded}/{run.node_runs.length} steps
-                      </span>
-                    </div>
-                    <p className="mt-1 text-right text-[9px] text-muted-foreground">
-                      {relativeTime(run.created_at)}
+                    <p className="mt-2 truncate text-xs text-foreground" title={runStepSummary(run)}>
+                      {runStepSummary(run)}
                     </p>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                      <span title={new Date(run.created_at).toLocaleString()}>
+                        {new Date(run.created_at).toLocaleString(undefined, {
+                          month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+                        })}
+                      </span>
+                      <span>{succeeded} of {run.node_runs.length} completed</span>
+                    </div>
                   </button>
                 );
               })}
@@ -318,12 +360,11 @@ function RunsPage() {
                         <h2 className="text-base font-semibold">{runName(selectedRun)}</h2>
                         <Pill variant="info">{executionModeLabel(selectedRun.execution_mode)}</Pill>
                         <Pill variant={tone(selectedRun.status)}>
-                          {selectedRun.status.replaceAll("_", " ")}
+                          {runStatusLabel(selectedRun.status)}
                         </Pill>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {selectedRun.workflow_definition?.summary ||
-                          "Persisted platform workflow execution"}
+                        {runStepSummary(selectedRun)}
                       </p>
                     </div>
                     <div className="flex items-start gap-2">
@@ -331,6 +372,16 @@ function RunsPage() {
                         <p>{new Date(selectedRun.created_at).toLocaleString()}</p>
                         <p className="mt-1">elapsed {elapsed(selectedRun)}</p>
                       </div>
+                      {isActive(selectedRun.status) ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 gap-1.5 text-destructive hover:text-destructive"
+                          onClick={() => setStopDialogOpen(true)}
+                        >
+                          <Square className="size-3" /> Stop run
+                        </Button>
+                      ) : null}
                       <Button
                         size="icon"
                         variant="outline"
@@ -338,7 +389,7 @@ function RunsPage() {
                         aria-label="Delete run"
                         title={
                           isActive(selectedRun.status)
-                            ? "Active runs cannot be deleted"
+                            ? "Stop this run before deleting it"
                             : "Delete run"
                         }
                         disabled={isActive(selectedRun.status)}
@@ -368,8 +419,37 @@ function RunsPage() {
                       </p>
                     </div>
                   </div>
+                  <details className="mt-3 text-xs text-muted-foreground">
+                    <summary className="cursor-pointer">Technical run IDs</summary>
+                    <p className="mono mt-2 break-all">Run: {selectedRun.id}</p>
+                    <p className="mono mt-1 break-all">Correlation: {selectedRun.correlation_id}</p>
+                  </details>
                 </div>
                 <RunVisualization run={selectedRun} approvals={approvals} />
+                <section className="panel mt-3 p-4">
+                  <h3 className="text-xs font-semibold">Technical event history</h3>
+                  <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
+                    {selectedRun.events.map((event) => (
+                      <div
+                        key={event.id}
+                        className="rounded-xl border border-border bg-white/50 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="mono text-[10px] font-semibold">{event.event_type}</p>
+                          <p className="mono text-[9px] text-muted-foreground">
+                            #{event.sequence} · {new Date(event.created_at).toLocaleString()}
+                          </p>
+                        </div>
+                        <pre className="mt-2 overflow-auto whitespace-pre-wrap text-[9px] text-muted-foreground">
+                          {JSON.stringify(event.payload, null, 2)}
+                        </pre>
+                      </div>
+                    ))}
+                    {!selectedRun.events.length ? (
+                      <p className="text-xs text-muted-foreground">No run events recorded.</p>
+                    ) : null}
+                  </div>
+                </section>
               </main>
             ) : null}
           </div>
@@ -398,6 +478,25 @@ function RunsPage() {
               onClick={() => void deleteSelectedRun()}
             >
               {deletingRun ? "Deleting..." : "Delete run"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={stopDialogOpen} onOpenChange={setStopDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Stop this run?</DialogTitle>
+            <DialogDescription>
+              Orchestra will stop scheduling steps and request cancellation of the current task.
+              An external operation that has already started may still finish. You can delete the run afterward.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-6">
+            <Button variant="outline" disabled={stoppingRun} onClick={() => setStopDialogOpen(false)}>
+              Keep running
+            </Button>
+            <Button variant="destructive" disabled={stoppingRun} onClick={() => void stopSelectedRun()}>
+              {stoppingRun ? "Stopping..." : "Stop run"}
             </Button>
           </DialogFooter>
         </DialogContent>

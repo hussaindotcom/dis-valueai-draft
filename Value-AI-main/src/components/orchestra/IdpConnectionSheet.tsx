@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { ConnectionNode, IdpField } from "@/lib/idp-connections";
 import { testIdpConnection, saveIdpIntegration, getIdpConnection } from "@/lib/idp-api";
@@ -18,10 +19,18 @@ type IdpConnectionSheetProps = {
   title: string;
   description?: string;
   root: ConnectionNode;
-  onSaved?: (detail?: string) => void;
+  onSaved?: (detail?: string, values?: Record<string, string>) => void;
 };
 
-function SecretInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function SecretInput({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+}) {
   const [visible, setVisible] = useState(false);
   return (
     <div className="relative">
@@ -29,7 +38,7 @@ function SecretInput({ value, onChange }: { value: string; onChange: (v: string)
         type={visible ? "text" : "password"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"
+        placeholder={placeholder}
         className="pr-9"
         autoComplete="off"
       />
@@ -106,7 +115,7 @@ export function IdpConnectionSheet({
     if (!open) return;
     let cancelled = false;
     setHydrating(true);
-    setValues({});
+    setValues(entryId.startsWith("agent_based.") ? { request_format: "direct" } : {});
     setPath(defaultPath(root));
     setFile(null);
     setExistingFileName(undefined);
@@ -116,7 +125,13 @@ export function IdpConnectionSheet({
       if (cancelled) return;
       if (detail) {
         setPath(detail.path);
-        setValues(detail.fields);
+        setValues(entryId.startsWith("agent_based")
+          ? {
+              ...detail.fields,
+              request_format: detail.fields["request_format"] || "message",
+              display_name: detail.fields["display_name"] || detail.display_name || "A2A Agent",
+            }
+          : detail.fields);
         setConfiguredSecretFields(new Set(detail.configured_secret_fields));
         setExistingFileName(detail.file_name ?? undefined);
       }
@@ -182,7 +197,7 @@ export function IdpConnectionSheet({
       } else {
         toast.success(result.message ?? `${title} connection saved`);
       }
-      onSaved?.(leaf?.label);
+      onSaved?.(leaf?.label, values);
       onOpenChange(false);
     } else {
       toast.error(result.message ?? `Couldn't save the ${title} connection`);
@@ -192,6 +207,18 @@ export function IdpConnectionSheet({
   const isConnected = connectionState === "connected";
 
   function renderField(field: IdpField) {
+    if (field.kind === "select") {
+      return (
+        <Select value={values[field.key] ?? ""} onValueChange={(value) => setValue(field.key, value)}>
+          <SelectTrigger><SelectValue placeholder="Select a format" /></SelectTrigger>
+          <SelectContent>
+            {(field.options ?? []).map((option) => (
+              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      );
+    }
     if (field.kind === "file") {
       return (
         <div>
@@ -228,6 +255,11 @@ export function IdpConnectionSheet({
           <SecretInput
             value={values[field.key] ?? ""}
             onChange={(v) => setValue(field.key, v)}
+            placeholder={
+              configuredSecretFields.has(field.key)
+                ? "Saved credential — leave blank to keep it"
+                : "Enter a new credential"
+            }
           />
           {configuredSecretFields.has(field.key) && !values[field.key] ? (
             <p className="mt-1 text-[11px] text-muted-foreground">

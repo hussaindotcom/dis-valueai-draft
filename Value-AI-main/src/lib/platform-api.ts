@@ -46,6 +46,15 @@ export type GoldenPath = {
     golden_path?: string;
     golden_path_version?: string;
     nodes: GoldenPathNode[];
+    edges?: Array<{
+      id: string;
+      source: string;
+      target: string;
+      sourceHandle?: string;
+      targetHandle?: string;
+      waypoint?: { x: number; y: number };
+      waypoints?: Array<{ x: number; y: number }>;
+    }>;
   };
 };
 
@@ -55,6 +64,12 @@ export type GoldenPathNode = {
   label: string;
   executor: string;
   depends_on: string[];
+  input_bindings?: Array<{
+    edgeId: string;
+    sourceNode: string;
+    sourcePath: string;
+    targetPath: string;
+  }>;
   agent?: string;
   action?: string;
   connection_id?: string;
@@ -69,6 +84,7 @@ export type GoldenPathNode = {
   input_keys?: string[];
   output_keys?: string[];
   position?: { x: number; y: number };
+  layout_pinned?: boolean;
 };
 
 export type PlatformWorkflow = {
@@ -108,6 +124,8 @@ export type NodeRun = {
   input: Record<string, unknown>;
   logs: string;
   error: string | null;
+  error_details: Record<string, unknown> | null;
+  artifacts: Array<Record<string, unknown>>;
   started_at: string | null;
   finished_at: string | null;
 };
@@ -116,7 +134,8 @@ export type PlatformRun = {
   id: string;
   workflow_version_id: string;
   status: string;
-  execution_mode: "simulated" | "hybrid";
+  execution_mode: "simulated" | "hybrid" | "backstage";
+  correlation_id: string;
   inputs: Record<string, unknown>;
   created_by: string;
   created_at: string;
@@ -124,6 +143,13 @@ export type PlatformRun = {
   finished_at: string | null;
   workflow_definition?: GoldenPath["workflow_definition"];
   node_runs: NodeRun[];
+  events: Array<{
+    id: string;
+    sequence: number;
+    event_type: string;
+    payload: Record<string, unknown>;
+    created_at: string;
+  }>;
 };
 
 export type PlatformApproval = {
@@ -232,6 +258,172 @@ export type DiscoveredCapabilityCatalog = {
   items: DiscoveredCapability[];
 };
 
+export type EffectiveCapability = {
+  capabilityId: string;
+  version: string;
+  digest: string;
+  title: string;
+  description: string;
+  adapter: string;
+  plane:
+    "developer" | "integration" | "resource" | "security" | "observability" | "release-management";
+  capabilityLevel?: string | null;
+  domain?: string | null;
+  supportedEnvironments?: string[];
+  operationType: "read" | "write" | "delete";
+  riskLevel: "low" | "medium" | "high" | "critical";
+  inputSchema: Record<string, unknown>;
+  outputSchema: Record<string, unknown>;
+  uiHints: { icon?: string; keywords?: string[]; [key: string]: unknown };
+  approvalRequired: boolean;
+  availability: "available" | "degraded" | "unavailable" | "unknown";
+  lifecycle: "active" | "deprecated" | "retired";
+};
+
+export type EffectiveCapabilityCatalog = {
+  environment: "development" | "uat" | "production";
+  items: EffectiveCapability[];
+};
+
+export type CapabilityCandidate = {
+  candidateId: string;
+  capabilityId: string;
+  version: string;
+  adapter: string;
+  plane: string;
+  capabilityLevel?: string | null;
+  domain?: string | null;
+  riskLevel: string;
+  validationStatus: string;
+  state: string;
+  digest: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CapabilityCandidateDetail = CapabilityCandidate & {
+  discoveryRunId: string;
+  contract: Record<string, unknown>;
+  provenance: Record<string, string | null>;
+  validationResults: Array<{
+    gate: string;
+    passed: boolean;
+    error: { code: string; path: string; message: string } | null;
+    ruleVersion: string;
+    timestamp: string;
+  }>;
+  previousRevision: { id: string; digest: string; contract: Record<string, unknown> } | null;
+  approvalHistory: Array<{
+    decision: string;
+    approver: string;
+    comment: string | null;
+    digest: string;
+    timestamp: string;
+  }>;
+};
+
+export type CapabilityOutboxEvent = {
+  eventId: string;
+  capabilityRef: { id?: string; version?: string; digest?: string };
+  status: "pending" | "processing" | "delivered" | "failed";
+  attemptCount: number;
+  lastError: string | null;
+  nextAttemptAt: string | null;
+  processedAt: string | null;
+  createdAt: string;
+};
+
+export type CapabilityOutboxStatus = {
+  published?: number;
+  events: CapabilityOutboxEvent[];
+};
+
+export type CapabilityDiscoveryRun = {
+  runId: string;
+  adapterId: string;
+  sourceType: string;
+  sourceRevision: string;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  manifestDigest: string | null;
+  providerConnectionId: string;
+  counts: {
+    discovered?: number;
+    valid?: number;
+    invalid?: number;
+    total?: number;
+    created?: number;
+    unchanged?: number;
+    unresolvedCount?: number;
+    interpretationCount?: number;
+    evidenceCount?: number;
+    evidence?: Array<{ source: string; digest: string }>;
+    unresolved?: Array<{ id?: string; name?: string; reason: string }>;
+    interpretation?: {
+      promptVersion: string;
+      model: string;
+      providerSummary: string;
+      insights: Array<{
+        sourceKey: string;
+        sourceDigest: string;
+        nodeLabel: string;
+        purpose: string;
+        inputsSummary: string;
+        outputsSummary: string;
+        dependencies: string[];
+        suggestedPlane: string;
+        suggestedLevel: string;
+        confidence: string;
+        taxonomyMatchesSource: boolean;
+      }>;
+      usage?: { inputTokens?: number; outputTokens?: number };
+    } | null;
+  };
+  errorSummary: string | null;
+  validationErrorCount?: number;
+  validationErrors?: string[];
+};
+
+export type CapabilityDiscoveryRunPage = {
+  items: CapabilityDiscoveryRun[];
+  pagination: { limit: number; offset: number; nextOffset: number | null };
+};
+
+function platformErrorMessage(body: unknown, status: number) {
+  const fallback = `Platform API request failed (${status}).`;
+  if (!body || typeof body !== "object") return fallback;
+
+  const payload = body as Record<string, unknown>;
+  const detail = payload.detail ?? payload;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail.flatMap((issue) => {
+      if (!issue || typeof issue !== "object") return [];
+      const item = issue as Record<string, unknown>;
+      const message = item.msg ?? item.message;
+      const location = Array.isArray(item.loc) ? item.loc.join(".") : undefined;
+      return typeof message === "string" ? [`${location ? `${location}: ` : ""}${message}`] : [];
+    });
+    return messages.length ? messages.join(" ") : fallback;
+  }
+  if (!detail || typeof detail !== "object") return fallback;
+
+  const record = detail as Record<string, unknown>;
+  if (typeof record.message === "string") return record.message;
+  const errors = Array.isArray(record.errors) ? record.errors : [];
+  const messages = errors.flatMap((issue) => {
+    if (!issue || typeof issue !== "object") return [];
+    const item = issue as Record<string, unknown>;
+    const message = item.message ?? item.msg;
+    if (typeof message !== "string") return [];
+    const node = typeof item.nodeId === "string" ? `Node ${item.nodeId}: ` : "";
+    const code = typeof item.code === "string" ? `${item.code} — ` : "";
+    return [`${node}${code}${message}`];
+  });
+  return messages.length ? messages.join(" ") : fallback;
+}
+
 async function request<T>(path: string, init?: RequestInit, baseUrl = platformApiUrl): Promise<T> {
   await keycloak.updateToken(30);
 
@@ -248,15 +440,7 @@ async function request<T>(path: string, init?: RequestInit, baseUrl = platformAp
     let detail = `Platform API request failed (${response.status}).`;
 
     try {
-      const body = (await response.json()) as {
-        detail?: string | { message?: string };
-      };
-
-      if (typeof body.detail === "string") {
-        detail = body.detail;
-      } else if (body.detail?.message) {
-        detail = body.detail.message;
-      }
+      detail = platformErrorMessage(await response.json(), response.status);
     } catch {
       // Keep the status-based message for non-JSON errors.
     }
@@ -271,7 +455,41 @@ async function request<T>(path: string, init?: RequestInit, baseUrl = platformAp
   return (await response.json()) as T;
 }
 
+export type ValidationMatch = {
+  candidateId: string;
+  capabilityId: string;
+  title: string;
+  description: string;
+  provider: string;
+  version: string;
+  digest: string;
+  riskLevel: string;
+};
+export type ValidationConversation = {
+  id: string;
+  status: string;
+  mode: string;
+  messages: Array<{ role: "user" | "assistant"; text: string }>;
+  matches: ValidationMatch[];
+  report: Record<string, unknown> | null;
+  selection?: ValidationMatch;
+};
+
 export const platformApi = {
+  searchValidationCapabilities: (prompt: string) =>
+    request<ValidationConversation>("/validation-assistant/sessions", {
+      method: "POST",
+      body: JSON.stringify({ prompt }),
+    }),
+  listValidationConversations: () =>
+    request<{ items: ValidationConversation[] }>("/validation-assistant/sessions"),
+  getValidationConversation: (id: string) =>
+    request<ValidationConversation>(`/validation-assistant/sessions/${encodeURIComponent(id)}`),
+  confirmValidationCapability: (id: string, candidateId: string, expectedDigest: string) =>
+    request<ValidationConversation>(
+      `/validation-assistant/sessions/${encodeURIComponent(id)}/confirm`,
+      { method: "POST", body: JSON.stringify({ candidateId, expectedDigest }) },
+    ),
   getCurrentUser: () => request<AuthenticatedUser>("/auth/me", undefined, authApiUrl),
   listGoldenPaths: () => request<GoldenPath[]>("/golden-paths"),
   getGoldenPath: (slug: string) => request<GoldenPath>(`/golden-paths/${encodeURIComponent(slug)}`),
@@ -322,11 +540,61 @@ export const platformApi = {
       body: JSON.stringify({ inputs, created_by: "platform.user" }),
     }),
   listRuns: () => request<PlatformRun[]>("/runs"),
+  cancelRun: (runId: string) =>
+    request<PlatformRun>(`/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" }),
   deleteRun: (runId: string) =>
     request<void>(`/runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
   listComponents: () => request<SoftwareComponent[]>("/components"),
   getCatalog: () => request<PlatformCatalog>("/catalog"),
   listCapabilities: () => request<DiscoveredCapabilityCatalog>("/capabilities"),
+  listEffectiveCapabilities: (environment?: "development" | "uat" | "production") =>
+    request<EffectiveCapabilityCatalog>(
+      environment
+        ? `/capabilities/effective?environment=${environment}`
+        : "/capabilities/effective",
+    ),
+  listCapabilityCandidates: () =>
+    request<{ items: CapabilityCandidate[] }>("/capability-candidates"),
+  listCapabilityDiscoveryRuns: (limit = 10, offset = 0) =>
+    request<CapabilityDiscoveryRunPage>(
+      `/capability-discovery/runs?limit=${limit}&offset=${offset}`,
+    ),
+  getCapabilityDiscoveryRun: (runId: string) =>
+    request<CapabilityDiscoveryRun>(`/capability-discovery/runs/${encodeURIComponent(runId)}`),
+  getCapabilityAgentInventory: (runId: string) =>
+    request<Record<string, unknown>>(
+      `/capability-discovery/runs/${encodeURIComponent(runId)}/agent-inventory`,
+    ),
+  getCapabilityCandidate: (candidateId: string) =>
+    request<CapabilityCandidateDetail>(`/capability-candidates/${encodeURIComponent(candidateId)}`),
+  importValueOpsFixture: () =>
+    request<Record<string, unknown>>("/capability-discovery/import/valueops", { method: "POST" }),
+  validateCapabilityCandidate: (candidateId: string) =>
+    request<CapabilityCandidate>(
+      `/capability-candidates/${encodeURIComponent(candidateId)}/validate`,
+      { method: "POST" },
+    ),
+  decideCapabilityCandidate: (
+    candidateId: string,
+    decision: "approve" | "reject",
+    expectedDigest: string,
+    comment: string,
+  ) =>
+    request<CapabilityCandidate>(
+      `/capability-candidates/${encodeURIComponent(candidateId)}/${decision}`,
+      {
+        method: "POST",
+        body: JSON.stringify({ expectedDigest, comment: comment || null }),
+      },
+    ),
+  processCapabilityOutbox: () =>
+    request<CapabilityOutboxStatus>("/catalog/outbox/process", { method: "POST" }),
+  getCapabilityOutbox: (limit = 100) =>
+    request<CapabilityOutboxStatus>(`/catalog/outbox?limit=${limit}`),
+  retryCapabilityOutbox: (eventId: string) =>
+    request<CapabilityOutboxEvent>(`/catalog/outbox/${encodeURIComponent(eventId)}/retry`, {
+      method: "POST",
+    }),
   getComponent: (componentId: string) =>
     request<SoftwareComponent>(`/components/${encodeURIComponent(componentId)}`),
   listApprovals: (status?: PlatformApproval["status"]) =>

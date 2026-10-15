@@ -93,6 +93,8 @@ kind: Route
 metadata:
   name: valueai-frontend
   namespace: ai-vo-dev
+  annotations:
+    haproxy.router.openshift.io/timeout: 120s
   labels:
     app.kubernetes.io/name: valueai-frontend
     app.kubernetes.io/part-of: valueai

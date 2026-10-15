@@ -37,6 +37,7 @@ export type IdpApiResult = {
 
 export type SavedIntegration = {
   entry_id: string;
+  display_name: string;
   path: string[];
   file_name: string | null;
   connected_at: string;
@@ -75,7 +76,7 @@ export type IdpDiscoveryStatus = {
     id: string;
     trigger: string;
     status: string;
-    counts: Record<string, number>;
+    counts: Record<string, unknown>;
     validation_errors: string[];
   } | null;
 };
