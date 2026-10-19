@@ -129,8 +129,13 @@ export type WorkflowNodeData = {
 
 export type WorkflowNode = Node<WorkflowNodeData, "configuredWorkflowNode">;
 export type WorkflowPoint = { x: number; y: number };
+export type WorkflowBezierControlPoints = [WorkflowPoint, WorkflowPoint];
 export type WorkflowEdge = Edge<
-  { waypoint?: WorkflowPoint; waypoints?: WorkflowPoint[] },
+  {
+    waypoint?: WorkflowPoint;
+    waypoints?: WorkflowPoint[];
+    bezierControlPoints?: WorkflowBezierControlPoints;
+  },
   "editable"
 >;
 
@@ -166,6 +171,7 @@ export type SerializedWorkflowEdge = {
   targetHandle?: string;
   waypoint?: { x: number; y: number };
   waypoints?: WorkflowPoint[];
+  bezierControlPoints?: WorkflowBezierControlPoints;
 };
 
 export type WorkflowPayload = {

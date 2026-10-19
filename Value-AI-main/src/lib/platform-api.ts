@@ -54,6 +54,7 @@ export type GoldenPath = {
       targetHandle?: string;
       waypoint?: { x: number; y: number };
       waypoints?: Array<{ x: number; y: number }>;
+      bezierControlPoints?: [{ x: number; y: number }, { x: number; y: number }];
     }>;
   };
 };

@@ -231,6 +231,9 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
                         data: {
                           ...(edge.waypoint ? { waypoint: edge.waypoint } : {}),
                           ...(edge.waypoints ? { waypoints: edge.waypoints } : {}),
+                          ...(edge.bezierControlPoints
+                            ? { bezierControlPoints: edge.bezierControlPoints }
+                            : {}),
                         },
                       },
                     ]
@@ -301,6 +304,9 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
                 data: {
                   ...(edge.waypoint ? { waypoint: edge.waypoint } : {}),
                   ...(edge.waypoints ? { waypoints: edge.waypoints } : {}),
+                  ...(edge.bezierControlPoints
+                    ? { bezierControlPoints: edge.bezierControlPoints }
+                    : {}),
                 },
               },
             ]
@@ -737,6 +743,20 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
             ...(edge.data?.waypoint
               ? { waypoint: { x: edge.data.waypoint.x + 48, y: edge.data.waypoint.y + 48 } }
               : {}),
+            ...(edge.data?.bezierControlPoints
+              ? {
+                  bezierControlPoints: [
+                    {
+                      x: edge.data.bezierControlPoints[0].x + 48,
+                      y: edge.data.bezierControlPoints[0].y + 48,
+                    },
+                    {
+                      x: edge.data.bezierControlPoints[1].x + 48,
+                      y: edge.data.bezierControlPoints[1].y + 48,
+                    },
+                  ],
+                }
+              : {}),
           },
         } satisfies WorkflowEdge,
       ];
@@ -1055,8 +1075,8 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
 
           {edges.length ? (
             <p className="pointer-events-none absolute left-4 top-4 z-10 rounded-lg bg-white/85 px-3 py-1.5 text-[11px] text-slate-600 shadow-sm">
-              Select a connection to add a bend or drag a segment. Double-click a segment to remove
-              its bends.
+              Select a connection to add a bend or drag a segment. Drag blue handles to reshape a
+              curve. Double-click a segment to remove its bends.
             </p>
           ) : null}
 
