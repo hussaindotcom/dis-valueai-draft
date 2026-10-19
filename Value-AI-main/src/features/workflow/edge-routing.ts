@@ -149,6 +149,23 @@ export function legacyWaypointRoute(
 
 export function routePath(points: WorkflowPoint[]): string {
   if (!points.length) return "";
+  if (points.length === 2) {
+    const start = points[0]!;
+    const end = points[1]!;
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) return `M ${start.x} ${start.y}`;
+    const bend = Math.min(36, length / 4);
+    const normalX = -dy / length;
+    const normalY = dx / length;
+    return [
+      `M ${start.x} ${start.y}`,
+      `C ${start.x + dx / 3 + normalX * bend} ${start.y + dy / 3 + normalY * bend}`,
+      `${end.x - dx / 3 + normalX * bend} ${end.y - dy / 3 + normalY * bend}`,
+      `${end.x} ${end.y}`,
+    ].join(" ");
+  }
   let path = `M ${points[0]!.x} ${points[0]!.y}`;
   for (let index = 1; index < points.length; index++) {
     const current = points[index]!;
@@ -160,7 +177,7 @@ export function routePath(points: WorkflowPoint[]): string {
     const previous = points[index - 1]!;
     const incoming = Math.hypot(current.x - previous.x, current.y - previous.y);
     const outgoing = Math.hypot(next.x - current.x, next.y - current.y);
-    const radius = Math.min(9, incoming / 2, outgoing / 2);
+    const radius = Math.min(28, incoming / 2, outgoing / 2);
     const before = {
       x: current.x + ((previous.x - current.x) / incoming) * radius,
       y: current.y + ((previous.y - current.y) / incoming) * radius,
