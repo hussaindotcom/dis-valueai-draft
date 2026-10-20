@@ -10,7 +10,7 @@ type ServerEntry = {
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 //const DEFAULT_BACKEND_URL = "http://valueai-backend:8000";
-const DEFAULT_BACKEND_URL = "http://127.0.0.1:8000";//
+const DEFAULT_BACKEND_URL = "http://127.0.0.1:8000"; //
 
 function isBackendRequest(pathname: string): boolean {
   return (
@@ -18,6 +18,17 @@ function isBackendRequest(pathname: string): boolean {
     pathname.startsWith("/api/") ||
     pathname === "/health" ||
     pathname.startsWith("/health/")
+  );
+}
+
+function runtimeConfigResponse(): Response {
+  return Response.json(
+    {
+      keycloakUrl: process.env["VITE_KEYCLOAK_URL"] ?? "",
+      keycloakRealm: process.env["VITE_KEYCLOAK_REALM"] ?? "",
+      keycloakClientId: process.env["VITE_KEYCLOAK_CLIENT_ID"] ?? "",
+    },
+    { headers: { "cache-control": "no-store" } },
   );
 }
 
@@ -96,7 +107,11 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      if (isBackendRequest(new URL(request.url).pathname)) {
+      const pathname = new URL(request.url).pathname;
+      if (pathname === "/runtime-config.json" && request.method === "GET") {
+        return runtimeConfigResponse();
+      }
+      if (isBackendRequest(pathname)) {
         return await proxyToBackend(request);
       }
       const handler = await getServerEntry();

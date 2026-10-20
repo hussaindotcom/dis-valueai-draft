@@ -8,7 +8,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import keycloak from "../auth/keycloak";
+import { initializeKeycloak } from "../auth/keycloak";
 
 import appCss from "../styles.css?url";
 import { OrchestraLogo } from "../components/orchestra/OrchestraLogo";
@@ -152,12 +152,7 @@ function RootComponent() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    keycloak
-      .init({
-        onLoad: "login-required",
-        pkceMethod: "S256",
-        checkLoginIframe: false,
-      })
+    initializeKeycloak()
       .then(() => {
         setAuthReady(true);
       })

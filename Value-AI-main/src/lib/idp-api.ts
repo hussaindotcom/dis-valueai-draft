@@ -1,4 +1,4 @@
-import keycloak from "@/auth/keycloak";
+import { getKeycloak } from "@/auth/keycloak";
 
 // API client for the Integration Hub's connect flow, matching the backend
 // implemented in app/integration_hub.py.
@@ -50,6 +50,7 @@ export type SavedIntegrationDetail = SavedIntegration & {
 };
 
 async function authorizedFetch(input: RequestInfo | URL, init: RequestInit = {}) {
+  const keycloak = getKeycloak();
   await keycloak.updateToken(30);
   const headers = new Headers(init.headers);
   if (keycloak.token) headers.set("Authorization", `Bearer ${keycloak.token}`);

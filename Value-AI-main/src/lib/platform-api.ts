@@ -1,4 +1,4 @@
-import keycloak from "@/auth/keycloak";
+import { getKeycloak } from "@/auth/keycloak";
 const configuredUrl = import.meta.env["VITE_PLATFORM_API_URL"] as string | undefined;
 export const platformApiUrl = (configuredUrl || "/api/v1").replace(/\/$/, "");
 const authApiUrl = platformApiUrl.replace(/\/v1$/, "");
@@ -425,6 +425,7 @@ function platformErrorMessage(body: unknown, status: number) {
 }
 
 async function request<T>(path: string, init?: RequestInit, baseUrl = platformApiUrl): Promise<T> {
+  const keycloak = getKeycloak();
   await keycloak.updateToken(30);
 
   const response = await fetch(`${baseUrl}${path}`, {

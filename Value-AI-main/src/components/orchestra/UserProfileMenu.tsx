@@ -1,7 +1,7 @@
 import { LogOut } from "lucide-react";
 import { useState } from "react";
 
-import keycloak from "@/auth/keycloak";
+import { getKeycloak } from "@/auth/keycloak";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +25,7 @@ export function UserProfileMenu() {
   async function handleLogout() {
     setLoggingOut(true);
     try {
-      await keycloak.logout({ redirectUri: window.location.origin });
+      await getKeycloak().logout({ redirectUri: window.location.origin });
     } catch (error) {
       console.error("Keycloak logout failed:", error);
       setLoggingOut(false);
