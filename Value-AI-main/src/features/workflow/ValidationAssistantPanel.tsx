@@ -4,6 +4,28 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { platformApi, type ValidationConversation, type ValidationMatch } from "@/lib/platform-api";
 
+function resolveInputSchema(
+  raw: Record<string, unknown>,
+  root: NonNullable<ValidationConversation["inputRequest"]>["schema"],
+): Record<string, unknown> {
+  let schema = raw;
+  const seen = new Set<string>();
+  while (typeof schema.$ref === "string" && !seen.has(schema.$ref)) {
+    const ref = schema.$ref;
+    seen.add(ref);
+    const match = /^#\/(\$defs|definitions)\/(.+)$/.exec(ref);
+    if (!match) break;
+    const name = match[2]!.replaceAll("~1", "/").replaceAll("~0", "~");
+    const definition = match[1] === "$defs" ? root.$defs?.[name] : root.definitions?.[name];
+    if (!definition) break;
+    schema = {
+      ...definition,
+      ...Object.fromEntries(Object.entries(schema).filter(([key]) => key !== "$ref")),
+    };
+  }
+  return schema;
+}
+
 const active = new Set([
   "queued",
   "validating",
@@ -27,6 +49,7 @@ export function ValidationAssistantPanel({
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [testValues, setTestValues] = useState<Record<string, string>>({});
   const initialized = useRef(false);
   const completed = useRef(new Set<string>());
   const completionCallback = useRef(onComplete);
@@ -84,6 +107,45 @@ export function ValidationAssistantPanel({
       clearTimeout(timer);
     };
   }, [conversationId, conversationStatus]);
+
+  const inputRequestId = conversation?.inputRequest?.id;
+  useEffect(() => {
+    setTestValues({});
+  }, [inputRequestId]);
+
+  async function submitInputs() {
+    if (!conversation?.inputRequest) return;
+    setBusy(true);
+    setError("");
+    try {
+      const values: Record<string, unknown> = {};
+      for (const [name, rawSchema] of Object.entries(conversation.inputRequest.schema.properties)) {
+        const schema = resolveInputSchema(rawSchema, conversation.inputRequest.schema);
+        const raw = testValues[name] ?? "";
+        const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+        const type = types.find((value) => value !== "null");
+        if (Array.isArray(schema.enum)) values[name] = JSON.parse(raw);
+        else if (type === "integer" || type === "number") {
+          if (!raw.trim() || !Number.isFinite(Number(raw)))
+            throw new Error(`Enter a valid number for ${name}`);
+          values[name] = Number(raw);
+        } else if (type === "boolean" || type === "object" || type === "array") {
+          values[name] = JSON.parse(raw);
+        } else values[name] = raw;
+      }
+      const next = await platformApi.submitValidationInputs(
+        conversation.id,
+        conversation.inputRequest.id,
+        values,
+      );
+      setConversation(next);
+      setHistory((current) => [next, ...current.filter((item) => item.id !== next.id)]);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to submit test inputs");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function search() {
     if (!prompt.trim()) return;
@@ -221,6 +283,94 @@ export function ValidationAssistantPanel({
                 </div>
               ))}
             </div>
+          )}
+          {conversation?.status === "awaiting_inputs" && conversation.inputRequest && (
+            <form
+              aria-label="Missing test values"
+              className="space-y-3 rounded-xl border border-primary/30 bg-background p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submitInputs();
+              }}
+            >
+              <p className="text-sm font-medium">
+                Provide missing test values to resume this validation
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Values apply to this conversation only. Use saved connections for credentials.
+              </p>
+              {Object.entries(conversation.inputRequest.schema.properties).map(
+                ([name, rawSchema]) => {
+                  const schema = resolveInputSchema(rawSchema, conversation.inputRequest!.schema);
+                  const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+                  const type = types.find((value) => value !== "null");
+                  const options = Array.isArray(schema.enum)
+                    ? schema.enum
+                    : type === "boolean"
+                      ? [true, false]
+                      : null;
+                  return (
+                    <label key={name} className="block space-y-1 text-sm">
+                      <span>{typeof schema.title === "string" ? schema.title : name} *</span>
+                      {typeof schema.description === "string" && (
+                        <span className="block text-xs text-muted-foreground">
+                          {schema.description}
+                        </span>
+                      )}
+                      {options ? (
+                        <select
+                          required
+                          aria-label={name}
+                          disabled={busy}
+                          className="w-full rounded border border-border bg-background p-2"
+                          value={testValues[name] ?? ""}
+                          onChange={(event) =>
+                            setTestValues((current) => ({ ...current, [name]: event.target.value }))
+                          }
+                        >
+                          <option value="" disabled>
+                            Select a value
+                          </option>
+                          {options.map((value, index) => (
+                            <option key={index} value={JSON.stringify(value)}>
+                              {String(value)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : type === "object" || type === "array" ? (
+                        <Textarea
+                          required
+                          aria-label={name}
+                          disabled={busy}
+                          placeholder="Enter JSON"
+                          value={testValues[name] ?? ""}
+                          onChange={(event) =>
+                            setTestValues((current) => ({ ...current, [name]: event.target.value }))
+                          }
+                        />
+                      ) : (
+                        <input
+                          required
+                          aria-label={name}
+                          disabled={busy}
+                          maxLength={10000}
+                          type={type === "integer" || type === "number" ? "number" : "text"}
+                          step={type === "integer" ? "1" : "any"}
+                          className="w-full rounded border border-border bg-background p-2"
+                          value={testValues[name] ?? ""}
+                          onChange={(event) =>
+                            setTestValues((current) => ({ ...current, [name]: event.target.value }))
+                          }
+                        />
+                      )}
+                    </label>
+                  );
+                },
+              )}
+              <Button type="submit" disabled={busy}>
+                {busy ? "Submitting..." : "Submit and resume validation"}
+              </Button>
+            </form>
           )}
           {conversation?.report && (
             <details

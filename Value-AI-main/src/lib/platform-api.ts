@@ -473,6 +473,15 @@ export type ValidationConversation = {
   matches: ValidationMatch[];
   report: Record<string, unknown> | null;
   selection?: ValidationMatch;
+  inputRequest?: {
+    id: string;
+    schema: {
+      properties: Record<string, Record<string, unknown>>;
+      required: string[];
+      $defs?: Record<string, Record<string, unknown>>;
+      definitions?: Record<string, Record<string, unknown>>;
+    };
+  } | null;
 };
 
 export const platformApi = {
@@ -489,6 +498,11 @@ export const platformApi = {
     request<ValidationConversation>(
       `/validation-assistant/sessions/${encodeURIComponent(id)}/confirm`,
       { method: "POST", body: JSON.stringify({ candidateId, expectedDigest }) },
+    ),
+  submitValidationInputs: (id: string, requestId: string, values: Record<string, unknown>) =>
+    request<ValidationConversation>(
+      `/validation-assistant/sessions/${encodeURIComponent(id)}/inputs`,
+      { method: "POST", body: JSON.stringify({ requestId, values }) },
     ),
   getCurrentUser: () => request<AuthenticatedUser>("/auth/me", undefined, authApiUrl),
   listGoldenPaths: () => request<GoldenPath[]>("/golden-paths"),
