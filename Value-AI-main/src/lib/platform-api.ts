@@ -286,6 +286,7 @@ export type EffectiveCapabilityCatalog = {
 };
 
 export type CapabilityCandidate = {
+  operationType?: string;
   candidateId: string;
   capabilityId: string;
   version: string;

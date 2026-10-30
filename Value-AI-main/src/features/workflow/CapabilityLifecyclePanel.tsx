@@ -411,7 +411,7 @@ export function CapabilityLifecyclePanel() {
         domain: current?.domain || candidate.domain || "Platform",
         adapter: current?.adapter || candidate.adapter,
         riskLevel: candidate.riskLevel || current?.riskLevel || "unknown",
-        operationType: current?.operationType || "pending",
+        operationType: candidate.operationType || current?.operationType || "pending",
         status: hasPendingRevision ? "Update pending" : current?.status || state.label,
         statusTone: hasPendingRevision ? "warning" : current?.statusTone || state.tone,
         effective: current?.effective,
@@ -449,6 +449,9 @@ export function CapabilityLifecyclePanel() {
   const selectedInsight = selectedItem?.candidate
     ? insights.get(`${selectedItem.id}@${selectedItem.candidate.version}`)
     : undefined;
+  const selectedContract = selectedCandidate?.contract;
+  const selectedHints = (selectedContract?.uiHints ?? (!selectedItem?.candidate ? selectedItem?.effective?.uiHints : {}) ?? {}) as Record<string, unknown>;
+  const validationMetadata = selectedHints.validation;
   const latestRun = runs[0];
   const availableCount = catalogItems.filter((item) => item.statusTone === "success").length;
   const reviewCount = catalogItems.filter((item) =>
@@ -719,6 +722,7 @@ export function CapabilityLifecyclePanel() {
                   <TabsList className="h-auto max-w-full justify-start overflow-x-auto bg-muted/50">
                     <TabsTrigger value="overview">Overview</TabsTrigger>
                     <TabsTrigger value="contract">Executable contract</TabsTrigger>
+                    <TabsTrigger value="validation">Schemas &amp; tests</TabsTrigger>
                     <TabsTrigger value="provenance">Provenance</TabsTrigger>
                     <TabsTrigger value="history">History</TabsTrigger>
                   </TabsList>
@@ -791,6 +795,24 @@ export function CapabilityLifecyclePanel() {
                         }
                       }
                     />
+                  </TabsContent>
+
+                  <TabsContent value="validation" className="mt-4 space-y-4">
+                    <p className="text-sm text-muted-foreground">
+                      {!selectedCandidate && selectedItem?.candidate
+                        ? "Loading the selected capability contract..."
+                        : validationMetadata
+                          ? "Published validation metadata for this exact revision. Required resources and permissions still apply."
+                          : "No validation metadata was published for this revision. Update the source agent/provider and rediscover; existing schemas can still be used for AI planning."}
+                    </p>
+                    <DetailField label="Declared operation" value={String(selectedContract?.operationType ?? selectedItem?.operationType ?? "Unknown")} />
+                    <div className="space-y-2"><p className="text-sm font-semibold">Input schema</p>
+                      <JsonBlock value={selectedContract?.inputSchema ?? selectedItem?.effective?.inputSchema ?? null} /></div>
+                    <div className="space-y-2"><p className="text-sm font-semibold">Output schema</p>
+                      <p className="text-xs text-muted-foreground">Source schema status: {String(selectedHints.outputSchemaStatus ?? "not reported")}. A generic response wrapper does not prove business behavior.</p>
+                      <JsonBlock value={selectedContract?.outputSchema ?? selectedItem?.effective?.outputSchema ?? null} /></div>
+                    <div className="space-y-2"><p className="text-sm font-semibold">Tests, resource lookups and cleanup</p>
+                      <JsonBlock value={validationMetadata ?? null} /></div>
                   </TabsContent>
 
                   <TabsContent value="provenance" className="mt-4 space-y-3">
