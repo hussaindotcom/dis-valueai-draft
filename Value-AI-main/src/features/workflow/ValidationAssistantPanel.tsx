@@ -294,7 +294,9 @@ export function ValidationAssistantPanel({
               }}
             >
               <p className="text-sm font-medium">
-                Provide missing test values to resume this validation
+                {conversation.inputRequest.schema.properties.validationApproach
+                  ? "Choose how to validate this capability"
+                  : "Provide missing test values to resume this validation"}
               </p>
               <p className="text-xs text-muted-foreground">
                 Values apply to this conversation only. Use saved connections for credentials.
