@@ -269,6 +269,9 @@ export function serializeWorkflow(workflow: WorkflowDefinition): WorkflowPayload
         ...(edge.targetHandle ? { targetHandle: edge.targetHandle } : {}),
         ...(edge.data?.waypoint ? { waypoint: edge.data.waypoint } : {}),
         ...(edge.data?.waypoints ? { waypoints: edge.data.waypoints } : {}),
+        ...(edge.data?.bezierControlPoints
+          ? { bezierControlPoints: edge.data.bezierControlPoints }
+          : {}),
       })),
     },
   };

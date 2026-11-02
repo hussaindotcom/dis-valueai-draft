@@ -35,6 +35,71 @@ function blocked(a: WorkflowPoint, b: WorkflowPoint, rectangles: RoutingRect[]):
   });
 }
 
+export function defaultBezierControlPoints(
+  start: WorkflowPoint,
+  end: WorkflowPoint,
+): [WorkflowPoint, WorkflowPoint] {
+  const handle = Math.min((end.x - start.x) / 2, Math.max(40, Math.abs(end.y - start.y) / 2));
+  return [
+    { x: start.x + handle, y: start.y },
+    { x: end.x - handle, y: end.y },
+  ];
+}
+
+export function curveBlocked(
+  start: WorkflowPoint,
+  control1: WorkflowPoint,
+  control2: WorkflowPoint,
+  end: WorkflowPoint,
+  rectangles: RoutingRect[],
+): boolean {
+  const steps = 96;
+  let previous = start;
+  for (let step = 1; step <= steps; step++) {
+    const t = step / steps;
+    const inverse = 1 - t;
+    const current = {
+      x:
+        inverse ** 3 * start.x +
+        3 * inverse ** 2 * t * control1.x +
+        3 * inverse * t ** 2 * control2.x +
+        t ** 3 * end.x,
+      y:
+        inverse ** 3 * start.y +
+        3 * inverse ** 2 * t * control1.y +
+        3 * inverse * t ** 2 * control2.y +
+        t ** 3 * end.y,
+    };
+    const intersectsObstacle = rectangles.some((rect) => {
+      const left = rect.x - margin;
+      const right = rect.x + rect.width + margin;
+      const top = rect.y - margin;
+      const bottom = rect.y + rect.height + margin;
+      let enter = 0;
+      let leave = 1;
+      const axes = [
+        [previous.x, current.x - previous.x, left, right],
+        [previous.y, current.y - previous.y, top, bottom],
+      ] as const;
+      for (const [origin, delta, minimum, maximum] of axes) {
+        if (delta === 0) {
+          if (origin < minimum || origin > maximum) return false;
+          continue;
+        }
+        const first = (minimum - origin) / delta;
+        const second = (maximum - origin) / delta;
+        enter = Math.max(enter, Math.min(first, second));
+        leave = Math.min(leave, Math.max(first, second));
+        if (enter > leave) return false;
+      }
+      return true;
+    });
+    if (intersectsObstacle) return true;
+    previous = current;
+  }
+  return false;
+}
+
 /** Find a short orthogonal route around the other nodes, with a small cost for each turn. */
 export function routeWorkflowEdge(
   start: WorkflowPoint,
@@ -42,8 +107,11 @@ export function routeWorkflowEdge(
   obstacles: RoutingRect[],
   endpoints: RoutingRect[] = [],
 ): WorkflowPoint[] {
-  if (start.x < end.x && Math.abs(start.y - end.y) < 20 && !blocked(start, end, obstacles))
-    return [start, end];
+  if (start.x < end.x) {
+    if (start.y === end.y && !blocked(start, end, obstacles)) return [start, end];
+    const [control1, control2] = defaultBezierControlPoints(start, end);
+    if (!curveBlocked(start, control1, control2, end, obstacles)) return [start, end];
+  }
 
   const from = { x: start.x + stub, y: start.y };
   const to = { x: end.x - stub, y: end.y };
@@ -147,8 +215,20 @@ export function legacyWaypointRoute(
   ]);
 }
 
-export function routePath(points: WorkflowPoint[]): string {
+export function routePath(
+  points: WorkflowPoint[],
+  bezierControlPoints?: [WorkflowPoint, WorkflowPoint],
+): string {
   if (!points.length) return "";
+  if (points.length === 2) {
+    const start = points[0]!;
+    const end = points[1]!;
+    if (start.x >= end.x || start.y === end.y)
+      return `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
+    const [control1, control2] =
+      bezierControlPoints ?? defaultBezierControlPoints(start, end);
+    return `M ${start.x} ${start.y} C ${control1.x} ${control1.y}, ${control2.x} ${control2.y}, ${end.x} ${end.y}`;
+  }
   let path = `M ${points[0]!.x} ${points[0]!.y}`;
   for (let index = 1; index < points.length; index++) {
     const current = points[index]!;
@@ -160,7 +240,7 @@ export function routePath(points: WorkflowPoint[]): string {
     const previous = points[index - 1]!;
     const incoming = Math.hypot(current.x - previous.x, current.y - previous.y);
     const outgoing = Math.hypot(next.x - current.x, next.y - current.y);
-    const radius = Math.min(9, incoming / 2, outgoing / 2);
+    const radius = Math.min(28, incoming / 2, outgoing / 2);
     const before = {
       x: current.x + ((previous.x - current.x) / incoming) * radius,
       y: current.y + ((previous.y - current.y) / incoming) * radius,

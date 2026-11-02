@@ -3,6 +3,8 @@ import { Plus, RotateCcw } from "lucide-react";
 import { useMemo, useRef } from "react";
 
 import {
+  curveBlocked,
+  defaultBezierControlPoints,
   legacyWaypointRoute,
   routePath,
   routeThroughWaypoints,
@@ -27,6 +29,10 @@ export function EditableWorkflowEdge({
   const nodes = useNodes<WorkflowNode>();
   const { screenToFlowPosition, setEdges } = useReactFlow<WorkflowNode, WorkflowEdge>();
   const dragRoute = useRef<WorkflowPoint[] | null>(null);
+  const dragBezierControl = useRef<{
+    index: 0 | 1;
+    controls: [WorkflowPoint, WorkflowPoint];
+  } | null>(null);
   const start = useMemo(() => ({ x: sourceX, y: sourceY }), [sourceX, sourceY]);
   const end = useMemo(() => ({ x: targetX, y: targetY }), [targetX, targetY]);
   const rectangles = useMemo(
@@ -54,7 +60,10 @@ export function EditableWorkflowEdge({
             ),
     [data, end, rectangles, source, start, target],
   );
-  const path = routePath(points);
+  const bezierControlPoints = data?.bezierControlPoints ?? defaultBezierControlPoints(start, end);
+  const hasEditableBezier =
+    points.length === 2 && start.x < end.x && start.y !== end.y;
+  const path = routePath(points, hasEditableBezier ? bezierControlPoints : undefined);
   const segments = points.slice(0, -1).map((point, index) => ({
     index,
     a: point,
@@ -107,6 +116,66 @@ export function EditableWorkflowEdge({
       />
       {selected ? (
         <EdgeLabelRenderer>
+          {hasEditableBezier
+            ? bezierControlPoints.map((control, index) => (
+                <button
+                  key={`bezier-control-${index}`}
+                  type="button"
+                  className="nodrag nopan absolute z-20 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-blue-600 shadow-md hover:scale-125"
+                  style={{
+                    transform: `translate(-50%, -50%) translate(${control.x}px, ${control.y}px)`,
+                    pointerEvents: "all",
+                  }}
+                  title={`Drag Bezier control point ${index + 1}`}
+                  aria-label={`Drag Bezier control point ${index + 1}`}
+                  onPointerDown={(event) => {
+                    event.stopPropagation();
+                    dragBezierControl.current = {
+                      index: index === 0 ? 0 : 1,
+                      controls: [
+                        { ...bezierControlPoints[0] },
+                        { ...bezierControlPoints[1] },
+                      ],
+                    };
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onPointerMove={(event) => {
+                    const drag = dragBezierControl.current;
+                    if (!event.currentTarget.hasPointerCapture(event.pointerId) || !drag) return;
+                    const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+                    const controls: [WorkflowPoint, WorkflowPoint] = [
+                      { ...drag.controls[0] },
+                      { ...drag.controls[1] },
+                    ];
+                    controls[drag.index] = point;
+                    if (
+                      curveBlocked(
+                        start,
+                        controls[0],
+                        controls[1],
+                        end,
+                        rectangles.filter((rect) => rect.id !== source && rect.id !== target),
+                      )
+                    )
+                      return;
+                    drag.controls = controls;
+                    setEdges((edges) =>
+                      edges.map((edge) =>
+                        edge.id === id
+                          ? { ...edge, data: { ...edge.data, bezierControlPoints: controls } }
+                          : edge,
+                      ),
+                    );
+                  }}
+                  onPointerUp={() => {
+                    dragBezierControl.current = null;
+                  }}
+                  onPointerCancel={() => {
+                    dragBezierControl.current = null;
+                  }}
+                />
+              ))
+            : null}
           {segments
             .filter(
               (segment) =>
