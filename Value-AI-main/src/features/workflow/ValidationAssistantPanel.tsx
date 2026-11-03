@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Send, Sparkles, X } from "lucide-react";
+import { Loader2, Plus, Send, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { platformApi, type ValidationConversation, type ValidationMatch } from "@/lib/platform-api";
@@ -65,6 +65,7 @@ export function ValidationAssistantPanel({
   const [error, setError] = useState("");
   const [testValues, setTestValues] = useState<Record<string, string>>({});
   const initialized = useRef(false);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const completed = useRef(new Set<string>());
   const completionCallback = useRef(onComplete);
   completionCallback.current = onComplete;
@@ -176,6 +177,15 @@ export function ValidationAssistantPanel({
       setBusy(false);
     }
   }
+
+  function startNewSearch() {
+    setConversation(null);
+    setPrompt("");
+    setError("");
+    setTestValues({});
+    promptRef.current?.focus();
+  }
+
   async function confirm(match: ValidationMatch) {
     if (!conversation) return;
     setBusy(true);
@@ -206,9 +216,21 @@ export function ValidationAssistantPanel({
           <Sparkles className="size-4 text-primary" />
           <h2 className="font-semibold">Validate with AI</h2>
         </div>
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close validation chat">
-          <X className="size-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={startNewSearch}
+            aria-label="Start a new validation search"
+          >
+            <Plus className="mr-1 size-4" />
+            New search
+          </Button>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close validation chat">
+            <X className="size-4" />
+          </Button>
+        </div>
       </div>
       <div className="space-y-4 p-5">
         {import.meta.env.DEV && import.meta.env["VITE_LOCAL_VALIDATION_DEMO"] === "true" && (
@@ -222,7 +244,7 @@ export function ValidationAssistantPanel({
           that capability. A pass is approved and published to the workflow builder&apos;s Add Node
           catalog with the explicit MOCK_VALIDATED label; no real provider is contacted.
         </p>
-        {history.length > 1 && (
+        {history.length > 1 && conversation && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             Conversation
             <select
@@ -488,6 +510,7 @@ export function ValidationAssistantPanel({
           }}
         >
           <Textarea
+            ref={promptRef}
             aria-label="Capability validation request"
             placeholder="Which capability would you like to validate?"
             maxLength={2000}
