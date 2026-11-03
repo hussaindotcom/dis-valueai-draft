@@ -1,25 +1,66 @@
 image: docker:20.10.16
 
 pipelines:
-  branches:
-    keycloak-runtime-fetch:
-      - step:
-          name: Build and Push Docker Image
-          services:
-            - docker
-          script:
-            # Docker Hub credentials must be secured Bitbucket repository variables.
-            - test -n "$DOCKER_USER" && test -n "$DOCKER_PASS"
-            - echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+  default:
+    - step:
+        name: Build and Push Docker Image
+        services:
+          - docker
+        script:
+          # Docker Hub credentials must be secured Bitbucket repository variables.
+          - test -n "$DOCKER_USER" && test -n "$DOCKER_PASS"
+          - echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
 
-            # Build the Value AI frontend with an immutable build-number tag.
-            - VERSION="$BITBUCKET_BUILD_NUMBER"
-            - IMAGE_NAME="docker.io/$DOCKER_USER/valueai-frontend"
-            - docker build --pull -f Value-AI-main/Dockerfile -t "$IMAGE_NAME:$VERSION" -t "$IMAGE_NAME:latest" Value-AI-main
+          # Build the Value AI frontend with an immutable build-number tag.
+          - VERSION="$BITBUCKET_BUILD_NUMBER"
+          - IMAGE_NAME="docker.io/$DOCKER_USER/valueai-frontend"
+          - docker build --pull -f Value-AI-main/Dockerfile -t "$IMAGE_NAME:$VERSION" -t "$IMAGE_NAME:latest" Value-AI-main
 
-            # Publish the immutable version and the current feature image.
-            - docker push "$IMAGE_NAME:$VERSION"
-            - docker push "$IMAGE_NAME:latest"
+          # Publish the immutable version and the current feature image.
+          - docker push "$IMAGE_NAME:$VERSION"
+          - docker push "$IMAGE_NAME:latest"
+
+    - step:
+        name: Update GitOps Helm Values
+        script:
+          - test -n "$DOCKER_USER" && test -n "$GITOPS_REPO_TOKEN"
+          - apk add --no-cache curl
+          - |
+            curl \
+              --fail \
+              --silent \
+              --show-error \
+              --location \
+              -o /usr/local/bin/yq \
+              https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64
+          - chmod +x /usr/local/bin/yq
+          - export DEPLOY_IMAGE="docker.io/$DOCKER_USER/valueai-frontend:$BITBUCKET_BUILD_NUMBER"
+          - printf 'machine api.bitbucket.org login x-token-auth password %s\n' "$GITOPS_REPO_TOKEN" > "$HOME/.netrc"
+          - chmod 600 "$HOME/.netrc"
+          - GITOPS_VALUES="$(mktemp)"
+          - trap 'rm -f "$HOME/.netrc" "$GITOPS_VALUES"' EXIT
+          - GITOPS_API="https://api.bitbucket.org/2.0/repositories/${BITBUCKET_WORKSPACE}/orchestra-helm"
+          - |
+            curl \
+              --fail \
+              --silent \
+              --show-error \
+              --location \
+              --header "Authorization: Bearer $GITOPS_REPO_TOKEN" \
+              "$GITOPS_API/src/main/values.yaml" \
+              --output "$GITOPS_VALUES"
+          - yq -e '.valueaiFrontend.image' "$GITOPS_VALUES" > /dev/null
+          - yq -i '.valueaiFrontend.image = strenv(DEPLOY_IMAGE)' "$GITOPS_VALUES"
+          - | 
+            curl \
+              --fail \
+              --silent \
+              --show-error \
+              --header "Authorization: Bearer $GITOPS_REPO_TOKEN" \
+              --request POST \
+              --form "branch=main" \
+              --form "message=Update valueai frontend image to ${DEPLOY_IMAGE}" \
+              --form "values.yaml=@${GITOPS_VALUES};filename=values.yaml" "$GITOPS_API/src"
 
 definitions:
   services:
