@@ -296,6 +296,7 @@ export type CapabilityCandidate = {
   domain?: string | null;
   riskLevel: string;
   validationStatus: string;
+  validationMode?: "MOCK_VALIDATED" | "SCHEMA_ONLY" | null;
   state: string;
   digest: string;
   createdAt: string;
@@ -473,6 +474,19 @@ export type ValidationConversation = {
   messages: Array<{ role: "user" | "assistant"; text: string }>;
   matches: ValidationMatch[];
   report: Record<string, unknown> | null;
+  batch?: {
+    discoveryRunId: string;
+    validationMode: "MOCK_VALIDATED";
+    results: Array<{
+      candidateId: string;
+      capabilityId: string;
+      operationType: string | null;
+      status: "QUEUED" | "RUNNING" | "PASS" | "FAIL" | "SKIPPED" | "BLOCKED";
+      checks?: Array<{ scenario: string; status: string; check: string }>;
+      publicationStatus?: string;
+      reason?: string;
+    }>;
+  };
   selection?: ValidationMatch;
   inputRequest?: {
     id: string;

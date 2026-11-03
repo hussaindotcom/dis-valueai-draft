@@ -87,7 +87,7 @@ export function ValidationAssistantPanel({
         if (cancelled) return;
         setConversation(next);
         setError("");
-        if (next.status === "published" && !completed.current.has(next.id)) {
+        if (["published", "completed"].includes(next.status) && !completed.current.has(next.id)) {
           completed.current.add(next.id);
           completionCallback.current();
         }
@@ -204,8 +204,9 @@ export function ValidationAssistantPanel({
           </p>
         )}
         <p className="text-sm text-muted-foreground">
-          Describe a discovered capability. Confirm the exact match before testing and publication
-          begin.
+          Describe a discovered capability. Confirm any match to run a sequential mock-only test
+          batch for every capability in that discovery run. Passing results may be published with
+          the explicit MOCK_VALIDATED label; no real provider is contacted.
         </p>
         {history.length > 1 && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -278,11 +279,55 @@ export function ValidationAssistantPanel({
                     className="mt-3"
                     onClick={() => void confirm(match)}
                   >
-                    Confirm validation and publication
+                    Mock-test all capabilities in this discovery run
                   </Button>
                 </div>
               ))}
             </div>
+          )}
+          {conversation?.batch && (
+            <section
+              aria-label="Mock validation batch progress"
+              className="rounded-xl border border-primary/25 bg-background p-3"
+            >
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold">MOCK_VALIDATED batch</p>
+                <p className="text-xs text-muted-foreground">
+                  {
+                    conversation.batch.results.filter(
+                      (item) => item.status !== "QUEUED" && item.status !== "RUNNING",
+                    ).length
+                  }
+                  /{conversation.batch.results.length} complete
+                </p>
+              </div>
+              <ul className="space-y-2">
+                {conversation.batch.results.map((item) => (
+                  <li
+                    key={item.candidateId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-2 text-xs"
+                  >
+                    <span className="min-w-0 flex-1 break-all">
+                      {item.capabilityId}{" "}
+                      <span className="text-muted-foreground">
+                        ({item.operationType ?? "unknown"})
+                      </span>
+                    </span>
+                    <span className="font-semibold">{item.status}</span>
+                    {item.publicationStatus && (
+                      <span className="text-muted-foreground">
+                        publish: {item.publicationStatus}
+                      </span>
+                    )}
+                    {item.reason && <span className="w-full text-destructive">{item.reason}</span>}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                Mock results verify schemas and simulated flows only—not live provider behavior,
+                permissions, or availability.
+              </p>
+            </section>
           )}
           {conversation?.status === "awaiting_inputs" && conversation.inputRequest && (
             <form

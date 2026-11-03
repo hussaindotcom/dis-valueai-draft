@@ -450,8 +450,20 @@ export function CapabilityLifecyclePanel() {
     ? insights.get(`${selectedItem.id}@${selectedItem.candidate.version}`)
     : undefined;
   const selectedContract = selectedCandidate?.contract;
-  const selectedHints = (selectedContract?.uiHints ?? (!selectedItem?.candidate ? selectedItem?.effective?.uiHints : {}) ?? {}) as Record<string, unknown>;
-  const validationMetadata = selectedHints.validation;
+  const selectedHints = (selectedContract?.["uiHints"] ??
+    (!selectedItem?.candidate ? selectedItem?.effective?.uiHints : {}) ??
+    {}) as Record<string, unknown>;
+  const validationMetadata = selectedHints["validation"];
+  const testDataRequirements = selectedHints["testDataRequirements"];
+  const validationEvidence = selectedHints["validationEvidence"];
+  const mockValidated =
+    selectedCandidate?.validationMode === "MOCK_VALIDATED" ||
+    (validationEvidence !== null &&
+      typeof validationEvidence === "object" &&
+      !Array.isArray(validationEvidence) &&
+      Object.entries(validationEvidence).some(
+        ([key, value]) => key === "status" && value === "MOCK_VALIDATED",
+      ));
   const latestRun = runs[0];
   const availableCount = catalogItems.filter((item) => item.statusTone === "success").length;
   const reviewCount = catalogItems.filter((item) =>
@@ -713,6 +725,10 @@ export function CapabilityLifecyclePanel() {
                       </Pill>
                       <Pill>{selectedItem.domain}</Pill>
                       <Pill>{selectedItem.adapter}</Pill>
+                      {mockValidated && <Pill variant="warning">MOCK_VALIDATED</Pill>}
+                      {selectedCandidate?.validationMode === "SCHEMA_ONLY" && (
+                        <Pill variant="neutral">SCHEMA_ONLY</Pill>
+                      )}
                     </div>
                   </div>
                   <Pill variant={selectedItem.statusTone}>{selectedItem.status}</Pill>
@@ -803,16 +819,50 @@ export function CapabilityLifecyclePanel() {
                         ? "Loading the selected capability contract..."
                         : validationMetadata
                           ? "Published validation metadata for this exact revision. Required resources and permissions still apply."
-                          : "No validation metadata was published for this revision. Update the source agent/provider and rediscover; existing schemas can still be used for AI planning."}
+                          : "No authored validation metadata was published for this revision. The checklist below shows what its owner must add before execution validation."}
                     </p>
-                    <DetailField label="Declared operation" value={String(selectedContract?.operationType ?? selectedItem?.operationType ?? "Unknown")} />
-                    <div className="space-y-2"><p className="text-sm font-semibold">Input schema</p>
-                      <JsonBlock value={selectedContract?.inputSchema ?? selectedItem?.effective?.inputSchema ?? null} /></div>
-                    <div className="space-y-2"><p className="text-sm font-semibold">Output schema</p>
-                      <p className="text-xs text-muted-foreground">Source schema status: {String(selectedHints.outputSchemaStatus ?? "not reported")}. A generic response wrapper does not prove business behavior.</p>
-                      <JsonBlock value={selectedContract?.outputSchema ?? selectedItem?.effective?.outputSchema ?? null} /></div>
-                    <div className="space-y-2"><p className="text-sm font-semibold">Tests, resource lookups and cleanup</p>
-                      <JsonBlock value={validationMetadata ?? null} /></div>
+                    <DetailField
+                      label="Declared operation"
+                      value={String(
+                        selectedContract?.["operationType"] ??
+                          selectedItem?.operationType ??
+                          "Unknown",
+                      )}
+                    />
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold">Input schema</p>
+                      <JsonBlock
+                        value={
+                          selectedContract?.["inputSchema"] ??
+                          selectedItem?.effective?.inputSchema ??
+                          null
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold">Output schema</p>
+                      <p className="text-xs text-muted-foreground">
+                        Source schema status:{" "}
+                        {String(selectedHints["outputSchemaStatus"] ?? "not reported")}. A generic
+                        response wrapper does not prove business behavior.
+                      </p>
+                      <JsonBlock
+                        value={
+                          selectedContract?.["outputSchema"] ??
+                          selectedItem?.effective?.outputSchema ??
+                          null
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold">Tests, resource lookups and cleanup</p>
+                      <JsonBlock
+                        value={{
+                          agentValidation: validationMetadata ?? null,
+                          testDataRequirements: testDataRequirements ?? null,
+                        }}
+                      />
+                    </div>
                   </TabsContent>
 
                   <TabsContent value="provenance" className="mt-4 space-y-3">
@@ -848,6 +898,12 @@ export function CapabilityLifecyclePanel() {
 
                 {selectedCandidate ? (
                   <div className="mt-5 space-y-3 border-t border-border pt-4">
+                    {mockValidated && (
+                      <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs">
+                        MOCK_VALIDATED means schemas and simulated operation flows passed. No live
+                        provider behavior, credentials, permissions, or availability were tested.
+                      </p>
+                    )}
                     <div>
                       <p className="text-sm font-semibold">Review this revision</p>
                       <p className="text-xs text-muted-foreground">
@@ -898,7 +954,7 @@ export function CapabilityLifecyclePanel() {
                           )
                         }
                       >
-                        Validate
+                        Schema checks only
                       </Button>
                       <Button
                         disabled={busy || selectedCandidate.state !== "PENDING_APPROVAL"}
