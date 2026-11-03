@@ -356,6 +356,16 @@ export function ValidationAssistantPanel({
                       </span>
                     )}
                     {item.reason && <span className="w-full text-destructive">{item.reason}</span>}
+                    {item.testInput && (
+                      <details className="w-full rounded bg-muted/40 p-2">
+                        <summary className="cursor-pointer font-semibold">
+                          Synthetic test input (sensitive values redacted)
+                        </summary>
+                        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words">
+                          {JSON.stringify(item.testInput, null, 2)}
+                        </pre>
+                      </details>
+                    )}
                     {item.checks?.length ? (
                       <div className="w-full rounded bg-muted/40 p-2">
                         <p className="mb-1 font-semibold">Validation criteria</p>
@@ -381,6 +391,11 @@ export function ValidationAssistantPanel({
                         </ul>
                       </div>
                     ) : null}
+                    {item.operationTestsExecuted === false && (
+                      <p className="w-full text-muted-foreground">
+                        Mock operation scenarios did not run because schema validation was blocked.
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>

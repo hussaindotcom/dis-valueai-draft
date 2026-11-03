@@ -488,6 +488,8 @@ export type ValidationConversation = {
         check: string;
         details?: string;
       }>;
+      testInput?: Record<string, unknown>;
+      operationTestsExecuted?: boolean;
       publicationStatus?: string;
       reason?: string;
     }>;
