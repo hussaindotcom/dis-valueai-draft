@@ -482,7 +482,12 @@ export type ValidationConversation = {
       capabilityId: string;
       operationType: string | null;
       status: "QUEUED" | "RUNNING" | "PASS" | "FAIL" | "SKIPPED" | "BLOCKED";
-      checks?: Array<{ scenario: string; status: string; check: string }>;
+      checks?: Array<{
+        scenario: string;
+        status: string;
+        check: string;
+        details?: string;
+      }>;
       publicationStatus?: string;
       reason?: string;
     }>;

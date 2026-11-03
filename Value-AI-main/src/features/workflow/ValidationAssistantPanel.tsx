@@ -35,6 +35,20 @@ const active = new Set([
   "publication_failed",
 ]);
 
+function validationCheckLabel(check: string, scenario: string) {
+  const labels: Record<string, string> = {
+    IDENTITY_DEFINITION_VALIDATION: "Capability identity, version, owner, and executor metadata",
+    SEMANTIC_VALIDATION: "Operation scopes, environment policy, timeout, and workflow schemas",
+    CONTRACT_VALIDATION: "Input and output JSON Schema definitions",
+    POLICY_OWNERSHIP_VALIDATION: "Ownership and publication policy",
+    synthetic_input: "Generated synthetic inputs satisfy the input schema",
+    output_schema: "Simulated success output satisfies the output schema",
+    error_classification: `Simulated ${scenario.replaceAll("_", " ")} error is classified correctly`,
+    fixture_absent: "Synthetic write/delete fixture cleanup or restore",
+  };
+  return labels[check] ?? check.replaceAll("_", " ");
+}
+
 export function ValidationAssistantPanel({
   open,
   onClose,
@@ -204,9 +218,9 @@ export function ValidationAssistantPanel({
           </p>
         )}
         <p className="text-sm text-muted-foreground">
-          Describe a discovered capability. Confirm any match to run a sequential mock-only test
-          batch for every capability in that discovery run. Passing results may be published with
-          the explicit MOCK_VALIDATED label; no real provider is contacted.
+          Describe the capability you want to test. Confirm its matching result to validate only
+          that capability. A pass is approved and published to the workflow builder&apos;s Add Node
+          catalog with the explicit MOCK_VALIDATED label; no real provider is contacted.
         </p>
         {history.length > 1 && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -279,7 +293,7 @@ export function ValidationAssistantPanel({
                     className="mt-3"
                     onClick={() => void confirm(match)}
                   >
-                    Mock-test all capabilities in this discovery run
+                    Confirm and Validate
                   </Button>
                 </div>
               ))}
@@ -320,6 +334,31 @@ export function ValidationAssistantPanel({
                       </span>
                     )}
                     {item.reason && <span className="w-full text-destructive">{item.reason}</span>}
+                    {item.checks?.length ? (
+                      <div className="w-full rounded bg-muted/40 p-2">
+                        <p className="mb-1 font-semibold">Validation criteria</p>
+                        <ul className="space-y-1">
+                          {item.checks.map((check, index) => (
+                            <li
+                              key={`${check.check}-${check.scenario}-${index}`}
+                              className="flex items-start gap-2"
+                            >
+                              <span
+                                className={
+                                  check.status === "PASS" ? "text-emerald-700" : "text-destructive"
+                                }
+                              >
+                                {check.status}
+                              </span>
+                              <span>
+                                {validationCheckLabel(check.check, check.scenario)}
+                                {check.details ? ` — ${check.details}` : ""}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

@@ -160,26 +160,33 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
 
   useEffect(() => {
     let cancelled = false;
+    let requestId = 0;
     async function loadCapabilityCatalog() {
+      const currentRequestId = ++requestId;
       try {
         const discovered = await platformApi.listEffectiveCapabilities();
-        if (cancelled) return;
+        if (cancelled || currentRequestId !== requestId) return;
         setCatalogSource(mergeDiscoveredCapabilities(workflowCatalog, discovered.items));
         setCatalogError(undefined);
       } catch (error) {
-        if (cancelled) return;
+        if (cancelled || currentRequestId !== requestId) return;
         setCatalogError(
           error instanceof Error
             ? `Effective capabilities are unavailable: ${error.message}`
             : "Effective capabilities are unavailable.",
         );
       } finally {
-        if (!cancelled) setCatalogLoading(false);
+        if (!cancelled && currentRequestId === requestId) setCatalogLoading(false);
       }
     }
+    const refreshCatalog = () => {
+      if (document.visibilityState === "visible") void loadCapabilityCatalog();
+    };
     void loadCapabilityCatalog();
+    window.addEventListener("focus", refreshCatalog);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", refreshCatalog);
     };
   }, []);
 
