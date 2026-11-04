@@ -467,13 +467,59 @@ export type ValidationMatch = {
   digest: string;
   riskLevel: string;
 };
+export type ValidationEvidenceCheck = {
+  scenario: string;
+  status: string;
+  check: string;
+  details?: string;
+};
+export type ValidationEvidenceCase = {
+  scenario: string;
+  status: string;
+  input?: unknown;
+  expected: string;
+  actual: unknown;
+  output?: unknown;
+};
+export type ValidationCapabilityEvidence = {
+  candidateId: string;
+  capabilityId: string;
+  operationType: string | null;
+  status: "QUEUED" | "RUNNING" | "PASS" | "FAIL" | "SKIPPED" | "BLOCKED";
+  executionModel?: string;
+  checks?: ValidationEvidenceCheck[];
+  schemas?: {
+    input: Record<string, unknown> | null;
+    output: Record<string, unknown> | null;
+    dialect: string;
+    formatChecks: string;
+  };
+  testInput?: Record<string, unknown>;
+  testOutput?: unknown;
+  testCases?: ValidationEvidenceCase[];
+  cleanupEvidence?: Record<string, unknown> | null;
+  operationTestsExecuted?: boolean;
+  publicationStatus?: string;
+  reason?: string;
+};
+export type ValidationEvidenceReport = {
+  validationMode: string;
+  scope: string;
+  counts: Record<string, number>;
+  capabilities: ValidationCapabilityEvidence[];
+  limitations: string[];
+};
+export type ValidationConversationSummary = Pick<
+  ValidationConversation,
+  "id" | "status" | "mode" | "messages"
+>;
 export type ValidationConversation = {
   id: string;
   status: string;
   mode: string;
   messages: Array<{ role: "user" | "assistant"; text: string }>;
   matches: ValidationMatch[];
-  report: Record<string, unknown> | null;
+  report: ValidationEvidenceReport | null;
   batch?: {
     discoveryRunId: string;
     validationMode: "MOCK_VALIDATED";
@@ -482,13 +528,13 @@ export type ValidationConversation = {
       capabilityId: string;
       operationType: string | null;
       status: "QUEUED" | "RUNNING" | "PASS" | "FAIL" | "SKIPPED" | "BLOCKED";
-      checks?: Array<{
-        scenario: string;
-        status: string;
-        check: string;
-        details?: string;
-      }>;
+      executionModel?: string;
+      checks?: ValidationEvidenceCheck[];
+      schemas?: ValidationCapabilityEvidence["schemas"];
       testInput?: Record<string, unknown>;
+      testOutput?: unknown;
+      testCases?: ValidationEvidenceCase[];
+      cleanupEvidence?: Record<string, unknown> | null;
       operationTestsExecuted?: boolean;
       publicationStatus?: string;
       reason?: string;
@@ -513,7 +559,7 @@ export const platformApi = {
       body: JSON.stringify({ prompt }),
     }),
   listValidationConversations: () =>
-    request<{ items: ValidationConversation[] }>("/validation-assistant/sessions"),
+    request<{ items: ValidationConversationSummary[] }>("/validation-assistant/sessions"),
   getValidationConversation: (id: string) =>
     request<ValidationConversation>(`/validation-assistant/sessions/${encodeURIComponent(id)}`),
   confirmValidationCapability: (id: string, candidateId: string, expectedDigest: string) =>

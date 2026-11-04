@@ -28,14 +28,16 @@ test("catalog inline chat validates, publishes and preserves evidence", async ({
       "http://127.0.0.1:8010/api/v1/validation-assistant/sessions",
     );
     const state = await response.json();
-    const previous = state.items.find(
-      (item: { status: string; report: unknown }) => item.status === "published" && item.report,
-    );
+    const previous = state.items.find((item: { status: string }) => item.status === "published");
     expect(previous).toBeTruthy();
     await chat.getByRole("combobox", { name: "Validation conversation" }).selectOption(previous.id);
   }
   await chat.getByText("View test evidence", { exact: true }).click();
   await expect(chat.locator("details")).toHaveAttribute("open", "");
+  await expect(chat.getByText("Input JSON Schema", { exact: false })).toBeVisible();
+  await expect(chat.getByText("Output JSON Schema", { exact: false })).toBeVisible();
+  await expect(chat.getByText("What each simulated test did")).toBeVisible();
+  await expect(chat.getByText(/How it ran:/)).toBeVisible();
   await page.waitForTimeout(3500);
   await expect(chat.locator("details")).toHaveAttribute("open", "");
   await page.screenshot({ path: "test-results/validation-chat.png", fullPage: true });

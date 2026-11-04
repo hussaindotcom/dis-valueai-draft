@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Plus, Send, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { platformApi, type ValidationConversation, type ValidationMatch } from "@/lib/platform-api";
+import {
+  platformApi,
+  type ValidationConversation,
+  type ValidationConversationSummary,
+  type ValidationMatch,
+} from "@/lib/platform-api";
 
 function resolveInputSchema(
   raw: Record<string, unknown>,
@@ -49,6 +54,42 @@ function validationCheckLabel(check: string, scenario: string) {
   return labels[check] ?? check.replaceAll("_", " ");
 }
 
+function validationCheckCriteria(check: string): string {
+  const criteria: Record<string, string> = {
+    IDENTITY_DEFINITION_VALIDATION:
+      "Capability ID matches its adapter; version, plane, owner, tool, and connection reference are valid.",
+    SEMANTIC_VALIDATION:
+      "Operation scopes, production approval policy, supported environments, timeout range, and closed workflow port schemas meet policy.",
+    CONTRACT_VALIDATION:
+      "Input and output definitions are valid JSON Schemas and meet the capability contract.",
+    POLICY_OWNERSHIP_VALIDATION:
+      "Capability owner matches adapter owner; high-risk approval and lifecycle policy are satisfied.",
+    synthetic_input: "Generated synthetic request validates against the displayed input schema.",
+    output_schema: "The simulated success response validates against the displayed output schema.",
+    error_classification:
+      "The simulator's returned error category matches the expected category for this scenario.",
+    fixture_absent:
+      "The simulated disposable fixture is restored or removed; no live resource is touched.",
+  };
+  return criteria[check] ?? "The validation rule passed.";
+}
+
+function formatEvidenceValue(value: unknown): string {
+  if (typeof value === "string") return value;
+  return JSON.stringify(value, null, 2) ?? String(value);
+}
+
+function summarizeConversation(
+  conversation: ValidationConversation,
+): ValidationConversationSummary {
+  return {
+    id: conversation.id,
+    status: conversation.status,
+    mode: conversation.mode,
+    messages: conversation.messages.slice(0, 1),
+  };
+}
+
 export function ValidationAssistantPanel({
   open,
   onClose,
@@ -59,7 +100,7 @@ export function ValidationAssistantPanel({
   onComplete: () => void;
 }) {
   const [conversation, setConversation] = useState<ValidationConversation | null>(null);
-  const [history, setHistory] = useState<ValidationConversation[]>([]);
+  const [history, setHistory] = useState<ValidationConversationSummary[]>([]);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -73,18 +114,22 @@ export function ValidationAssistantPanel({
   useEffect(() => {
     if (!open || initialized.current) return;
     let cancelled = false;
-    void platformApi
-      .listValidationConversations()
-      .then(({ items }) => {
+    async function loadHistory() {
+      try {
+        const { items } = await platformApi.listValidationConversations();
         if (cancelled) return;
         initialized.current = true;
         setHistory(items);
-        if (items[0]) setConversation(items[0]);
-      })
-      .catch((reason) => {
+        if (items[0]) {
+          const latest = await platformApi.getValidationConversation(items[0].id);
+          if (!cancelled) setConversation(latest);
+        }
+      } catch (reason) {
         if (!cancelled)
           setError(reason instanceof Error ? reason.message : "Unable to load conversations");
-      });
+      }
+    }
+    void loadHistory();
     return () => {
       cancelled = true;
     };
@@ -154,7 +199,10 @@ export function ValidationAssistantPanel({
         values,
       );
       setConversation(next);
-      setHistory((current) => [next, ...current.filter((item) => item.id !== next.id)]);
+      setHistory((current) => [
+        summarizeConversation(next),
+        ...current.filter((item) => item.id !== next.id),
+      ]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to submit test inputs");
     } finally {
@@ -164,15 +212,48 @@ export function ValidationAssistantPanel({
 
   async function search() {
     if (!prompt.trim()) return;
+    const previousConversationIds = new Set(history.map((item) => item.id));
     setBusy(true);
     setError("");
     try {
       const next = await platformApi.searchValidationCapabilities(prompt.trim());
       setConversation(next);
-      setHistory((current) => [next, ...current.filter((item) => item.id !== next.id)]);
+      setHistory((current) => [
+        summarizeConversation(next),
+        ...current.filter((item) => item.id !== next.id),
+      ]);
       setPrompt("");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Search failed");
+      if (reason instanceof TypeError) {
+        try {
+          const { items } = await platformApi.listValidationConversations();
+          setHistory(items);
+          const saved = items.find(
+            (item) =>
+              !previousConversationIds.has(item.id) &&
+              item.messages.some(
+                (message) => message.role === "user" && message.text === prompt.trim(),
+              ),
+          );
+          if (saved) {
+            const recovered = await platformApi.getValidationConversation(saved.id);
+            setConversation(recovered);
+            setPrompt("");
+            return;
+          }
+          setError(
+            "Search connection failed. No saved result was found; your prompt is still here.",
+          );
+        } catch (recoveryError) {
+          const recoveryMessage =
+            recoveryError instanceof Error ? recoveryError.message : "history lookup failed";
+          setError(
+            `Search failed (${reason.message}); could not check saved searches (${recoveryMessage}).`,
+          );
+        }
+      } else {
+        setError(reason instanceof Error ? reason.message : "Search failed");
+      }
     } finally {
       setBusy(false);
     }
@@ -254,7 +335,6 @@ export function ValidationAssistantPanel({
               onChange={(event) => {
                 const item = history.find((h) => h.id === event.target.value);
                 if (item) {
-                  setConversation(item);
                   void platformApi
                     .getValidationConversation(item.id)
                     .then(setConversation)
@@ -501,9 +581,178 @@ export function ValidationAssistantPanel({
               className="rounded-xl border border-border bg-background p-3"
             >
               <summary className="cursor-pointer text-sm text-primary">View test evidence</summary>
-              <pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-words text-xs">
-                {JSON.stringify(conversation.report, null, 2)}
-              </pre>
+              <div className="mt-3 space-y-3 text-xs">
+                <p className="text-muted-foreground">
+                  {conversation.report.validationMode} / {conversation.report.scope}. All reported
+                  input and output values are synthetic; sensitive values are redacted. No provider
+                  endpoint or credential was used.
+                </p>
+                {conversation.report.capabilities.map((evidence) => (
+                  <section
+                    key={evidence.candidateId}
+                    className="space-y-3 rounded-lg border border-border p-3"
+                  >
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <strong className="break-all">{evidence.capabilityId}</strong>
+                      <strong>{evidence.status}</strong>
+                      <span>
+                        Operation: {evidence.operationType ?? "unknown"} / Publish:{" "}
+                        {evidence.publicationStatus ?? "not published"}
+                      </span>
+                    </div>
+                    {evidence.executionModel && (
+                      <p className="text-muted-foreground">How it ran: {evidence.executionModel}</p>
+                    )}
+                    {evidence.reason && (
+                      <p className="text-destructive">Result: {evidence.reason}</p>
+                    )}
+                    {evidence.schemas && (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {(
+                          [
+                            ["Input JSON Schema", evidence.schemas.input],
+                            ["Output JSON Schema", evidence.schemas.output],
+                          ] as const
+                        ).map(([title, schema]) => (
+                          <details key={title} className="min-w-0 rounded bg-muted/40 p-2">
+                            <summary className="cursor-pointer font-semibold">
+                              {title} ({evidence.schemas!.dialect}; format checks{" "}
+                              {evidence.schemas!.formatChecks.toLowerCase()})
+                            </summary>
+                            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words">
+                              {formatEvidenceValue(schema)}
+                            </pre>
+                          </details>
+                        ))}
+                      </div>
+                    )}
+                    {evidence.testInput && (
+                      <details className="rounded bg-muted/40 p-2">
+                        <summary className="cursor-pointer font-semibold">
+                          Generated synthetic input (sensitive values redacted)
+                        </summary>
+                        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words">
+                          {formatEvidenceValue(evidence.testInput)}
+                        </pre>
+                      </details>
+                    )}
+                    {evidence.testOutput !== undefined && (
+                      <details className="rounded bg-muted/40 p-2">
+                        <summary className="cursor-pointer font-semibold">
+                          Simulated successful output (sensitive values redacted)
+                        </summary>
+                        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words">
+                          {formatEvidenceValue(evidence.testOutput)}
+                        </pre>
+                      </details>
+                    )}
+                    {evidence.checks?.length ? (
+                      <div className="rounded bg-muted/40 p-2">
+                        <p className="mb-2 font-semibold">Validation criteria and results</p>
+                        <ul className="space-y-2">
+                          {evidence.checks.map((check, index) => (
+                            <li
+                              key={`${check.check}-${check.scenario}-${index}`}
+                              className="flex items-start gap-2"
+                            >
+                              <span
+                                className={
+                                  check.status === "PASS" ? "text-emerald-700" : "text-destructive"
+                                }
+                              >
+                                {check.status}
+                              </span>
+                              <span>
+                                <strong>{validationCheckLabel(check.check, check.scenario)}</strong>
+                                <span className="block text-muted-foreground">
+                                  Criterion: {validationCheckCriteria(check.check)}
+                                </span>
+                                <span className="block text-muted-foreground">
+                                  Scenario: {check.scenario.replaceAll("_", " ")}
+                                  {check.details ? ` — ${check.details}` : ""}
+                                </span>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                    {evidence.testCases?.length ? (
+                      <div className="space-y-2">
+                        <p className="font-semibold">What each simulated test did</p>
+                        {evidence.testCases.map((testCase) => (
+                          <details
+                            key={testCase.scenario}
+                            className="rounded border border-border p-2"
+                          >
+                            <summary className="cursor-pointer">
+                              <strong>{testCase.status}</strong>{" "}
+                              {testCase.scenario.replaceAll("_", " ")}
+                            </summary>
+                            <dl className="mt-2 grid gap-2">
+                              <div>
+                                <dt className="font-semibold">Expected</dt>
+                                <dd className="whitespace-pre-wrap break-words">
+                                  {testCase.expected}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="font-semibold">Observed</dt>
+                                <dd className="whitespace-pre-wrap break-words">
+                                  {formatEvidenceValue(testCase.actual)}
+                                </dd>
+                              </div>
+                              {testCase.input !== undefined && (
+                                <div>
+                                  <dt className="font-semibold">
+                                    Input used (sensitive values redacted)
+                                  </dt>
+                                  <dd>
+                                    <pre className="overflow-x-auto whitespace-pre-wrap break-words">
+                                      {formatEvidenceValue(testCase.input)}
+                                    </pre>
+                                  </dd>
+                                </div>
+                              )}
+                              {testCase.output !== undefined && (
+                                <div>
+                                  <dt className="font-semibold">Output returned</dt>
+                                  <dd>
+                                    <pre className="overflow-x-auto whitespace-pre-wrap break-words">
+                                      {formatEvidenceValue(testCase.output)}
+                                    </pre>
+                                  </dd>
+                                </div>
+                              )}
+                            </dl>
+                          </details>
+                        ))}
+                      </div>
+                    ) : null}
+                    {!evidence.operationTestsExecuted && (
+                      <p className="text-muted-foreground">
+                        Operation scenarios did not run because schema fixture validation was
+                        blocked.
+                      </p>
+                    )}
+                    {evidence.cleanupEvidence && (
+                      <details className="rounded bg-muted/40 p-2">
+                        <summary className="cursor-pointer font-semibold">
+                          In-memory {evidence.operationType} fixture cleanup evidence
+                        </summary>
+                        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words">
+                          {formatEvidenceValue(evidence.cleanupEvidence)}
+                        </pre>
+                      </details>
+                    )}
+                  </section>
+                ))}
+                <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                  {conversation.report.limitations.map((limitation) => (
+                    <li key={limitation}>{limitation}</li>
+                  ))}
+                </ul>
+              </div>
             </details>
           )}
         </div>
