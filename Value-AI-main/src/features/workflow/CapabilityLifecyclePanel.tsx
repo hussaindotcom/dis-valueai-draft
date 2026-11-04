@@ -871,6 +871,12 @@ export function CapabilityLifecyclePanel() {
                         selectedCandidate
                           ? {
                               provenance: selectedCandidate.provenance,
+                              agentExecutionMetadata: {
+                                operationType: selectedContract?.["operationType"],
+                                execution: selectedContract?.["execution"],
+                                security: selectedContract?.["security"],
+                                context: selectedHints,
+                              },
                               validation: selectedCandidate.validationResults,
                               interpretation: selectedInsight,
                             }
@@ -878,6 +884,12 @@ export function CapabilityLifecyclePanel() {
                               digest: selectedItem.effective?.digest,
                               availability: selectedItem.effective?.availability,
                               lifecycle: selectedItem.effective?.lifecycle,
+                              agentExecutionMetadata: {
+                                operationType: selectedItem.effective?.operationType,
+                                execution: selectedItem.effective?.execution,
+                                security: selectedItem.effective?.security,
+                                context: selectedItem.effective?.uiHints,
+                              },
                             }
                       }
                     />

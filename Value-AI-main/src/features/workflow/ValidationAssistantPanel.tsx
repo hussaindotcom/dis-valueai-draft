@@ -39,6 +39,8 @@ const active = new Set([
   "publishing",
   "publication_failed",
 ]);
+const SEARCH_RECOVERY_ATTEMPTS = 12;
+const SEARCH_RECOVERY_INTERVAL_MS = 5000;
 
 function validationCheckLabel(check: string, scenario: string) {
   const labels: Record<string, string> = {
@@ -225,24 +227,41 @@ export function ValidationAssistantPanel({
       setPrompt("");
     } catch (reason) {
       if (reason instanceof TypeError) {
+        setError("Search connection was interrupted. Checking for saved results...");
         try {
-          const { items } = await platformApi.listValidationConversations();
-          setHistory(items);
-          const saved = items.find(
-            (item) =>
-              !previousConversationIds.has(item.id) &&
-              item.messages.some(
-                (message) => message.role === "user" && message.text === prompt.trim(),
-              ),
-          );
-          if (saved) {
-            const recovered = await platformApi.getValidationConversation(saved.id);
-            setConversation(recovered);
-            setPrompt("");
-            return;
+          let historyLookupError: TypeError | null = null;
+          for (let attempt = 0; attempt < SEARCH_RECOVERY_ATTEMPTS; attempt += 1) {
+            if (attempt > 0) {
+              await new Promise((resolve) => setTimeout(resolve, SEARCH_RECOVERY_INTERVAL_MS));
+            }
+            let items: ValidationConversationSummary[];
+            try {
+              ({ items } = await platformApi.listValidationConversations());
+              historyLookupError = null;
+            } catch (lookupError) {
+              if (!(lookupError instanceof TypeError)) throw lookupError;
+              historyLookupError = lookupError;
+              continue;
+            }
+            setHistory(items);
+            const saved = items.find(
+              (item) =>
+                !previousConversationIds.has(item.id) &&
+                item.messages.some(
+                  (message) => message.role === "user" && message.text === prompt.trim(),
+                ),
+            );
+            if (saved) {
+              const recovered = await platformApi.getValidationConversation(saved.id);
+              setConversation(recovered);
+              setPrompt("");
+              return;
+            }
           }
           setError(
-            "Search connection failed. No saved result was found; your prompt is still here.",
+            historyLookupError
+              ? `Search failed (${reason.message}); could not reconnect to conversation history (${historyLookupError.message}).`
+              : "Search connection failed. No saved result appeared after 60 seconds; your prompt is still here.",
           );
         } catch (recoveryError) {
           const recoveryMessage =
@@ -322,8 +341,11 @@ export function ValidationAssistantPanel({
         )}
         <p className="text-sm text-muted-foreground">
           Describe the capability you want to test. Confirm its matching result to validate only
-          that capability. A pass is approved and published to the workflow builder&apos;s Add Node
-          catalog with the explicit MOCK_VALIDATED label; no real provider is contacted.
+          that capability. Live-discovered capabilities use their saved agent connection and
+          non-production test environment. Fixture-only capabilities run as MOCK_VALIDATED and do
+          not contact a provider. Writes and deletes require a disposable test resource and verified
+          cleanup. A passing run is approved and published to the workflow builder&apos;s Add Node
+          catalog.
         </p>
         {history.length > 1 && conversation && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -395,7 +417,7 @@ export function ValidationAssistantPanel({
                     className="mt-3"
                     onClick={() => void confirm(match)}
                   >
-                    Confirm and Validate
+                    Confirm validation and publication
                   </Button>
                 </div>
               ))}
@@ -582,12 +604,48 @@ export function ValidationAssistantPanel({
             >
               <summary className="cursor-pointer text-sm text-primary">View test evidence</summary>
               <div className="mt-3 space-y-3 text-xs">
-                <p className="text-muted-foreground">
-                  {conversation.report.validationMode} / {conversation.report.scope}. All reported
-                  input and output values are synthetic; sensitive values are redacted. No provider
-                  endpoint or credential was used.
-                </p>
-                {conversation.report.capabilities.map((evidence) => (
+                {conversation.report.executionMode === "LIVE_EXECUTED" ? (
+                  <section className="space-y-2 rounded-lg border border-border p-3">
+                    <p className="font-semibold">
+                      Live provider execution{" "}
+                      {conversation.report.executionTested ? "performed" : "not verified"}
+                    </p>
+                    <dl className="grid gap-1 text-muted-foreground sm:grid-cols-2">
+                      <div>Scope: {conversation.report.validationScope ?? "not reported"}</div>
+                      <div>Environment: {conversation.report.environment ?? "not reported"}</div>
+                      <div>
+                        Behavior assertions:{" "}
+                        {conversation.report.behaviorTested ? "observed" : "not verified"}
+                      </div>
+                      <div>Cleanup: {conversation.report.cleanup ?? "not reported"}</div>
+                    </dl>
+                    {conversation.report.inputPreviews?.length ? (
+                      <details className="rounded bg-muted/40 p-2">
+                        <summary className="cursor-pointer font-semibold">
+                          Test input previews (sensitive values redacted)
+                        </summary>
+                        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words">
+                          {formatEvidenceValue(conversation.report.inputPreviews)}
+                        </pre>
+                      </details>
+                    ) : null}
+                    {conversation.report.steps?.length ? (
+                      <details className="rounded bg-muted/40 p-2">
+                        <summary className="cursor-pointer font-semibold">Execution steps</summary>
+                        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words">
+                          {formatEvidenceValue(conversation.report.steps)}
+                        </pre>
+                      </details>
+                    ) : null}
+                  </section>
+                ) : (
+                  <p className="text-muted-foreground">
+                    {conversation.report.validationMode ?? "MOCK_VALIDATED"} /{" "}
+                    {conversation.report.scope ?? "schema and simulated operation only"}. Synthetic
+                    values only; no provider endpoint or credential was used.
+                  </p>
+                )}
+                {conversation.report.capabilities?.map((evidence) => (
                   <section
                     key={evidence.candidateId}
                     className="space-y-3 rounded-lg border border-border p-3"
@@ -747,11 +805,17 @@ export function ValidationAssistantPanel({
                     )}
                   </section>
                 ))}
-                <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-                  {conversation.report.limitations.map((limitation) => (
-                    <li key={limitation}>{limitation}</li>
-                  ))}
-                </ul>
+                {Array.isArray(conversation.report.limitations) ? (
+                  <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                    {conversation.report.limitations.map((limitation) => (
+                      <li key={limitation}>{limitation}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  conversation.report.limitations && (
+                    <p className="text-muted-foreground">{conversation.report.limitations}</p>
+                  )
+                )}
               </div>
             </details>
           )}

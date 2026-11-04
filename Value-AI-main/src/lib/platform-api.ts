@@ -274,6 +274,8 @@ export type EffectiveCapability = {
   riskLevel: "low" | "medium" | "high" | "critical";
   inputSchema: Record<string, unknown>;
   outputSchema: Record<string, unknown>;
+  execution?: Record<string, unknown>;
+  security?: Record<string, unknown>;
   uiHints: { icon?: string; keywords?: string[]; [key: string]: unknown };
   approvalRequired: boolean;
   availability: "available" | "degraded" | "unavailable" | "unknown";
@@ -503,11 +505,20 @@ export type ValidationCapabilityEvidence = {
   reason?: string;
 };
 export type ValidationEvidenceReport = {
-  validationMode: string;
-  scope: string;
-  counts: Record<string, number>;
-  capabilities: ValidationCapabilityEvidence[];
-  limitations: string[];
+  validationMode?: string;
+  scope?: string;
+  counts?: Record<string, number>;
+  capabilities?: ValidationCapabilityEvidence[];
+  limitations?: string[] | string;
+  executionMode?: string;
+  validationScope?: string;
+  executionTested?: boolean;
+  behaviorTested?: boolean;
+  environment?: string;
+  scenario?: string;
+  steps?: Array<Record<string, unknown>>;
+  inputPreviews?: unknown[];
+  cleanup?: string;
 };
 export type ValidationConversationSummary = Pick<
   ValidationConversation,
