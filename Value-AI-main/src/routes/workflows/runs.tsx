@@ -1,5 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, CheckCircle2, CircleDashed, Clock3, RefreshCw, Search, Square, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  CircleDashed,
+  Clock3,
+  RefreshCw,
+  Search,
+  Square,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
@@ -22,6 +31,8 @@ import {
   type PlatformRun,
 } from "@/lib/platform-api";
 import { cn } from "@/lib/utils";
+import { hasPermission } from "@/auth/authorization";
+import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 
 type RunsSearch = { runId?: string };
 type RunFilter = "active" | "all" | "succeeded" | "failed";
@@ -107,6 +118,8 @@ function runStepSummary(run: PlatformRun) {
 }
 
 function RunsPage() {
+  const { data: user } = useAuthenticatedUser();
+  const canManageRuns = hasPermission(user, "runs:manage");
   const { runId: linkedRunId } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [runs, setRuns] = useState<PlatformRun[]>([]);
@@ -227,7 +240,9 @@ function RunsPage() {
     setStoppingRun(true);
     try {
       const stopped = await platformApi.cancelRun(selectedRun.id);
-      const warning = [...stopped.events].reverse().find((event) => event.event_type === "run.cancelled")?.payload["warning"];
+      const warning = [...stopped.events]
+        .reverse()
+        .find((event) => event.event_type === "run.cancelled")?.payload["warning"];
       setStopWarning(typeof warning === "string" ? warning : null);
       setStopDialogOpen(false);
       setFilter("all");
@@ -310,7 +325,9 @@ function RunsPage() {
               ) : null}
               {filteredRuns.map((run) => {
                 const isSelected = run.id === selectedRun?.id;
-                const succeeded = run.node_runs.filter((node) => node.status === "succeeded").length;
+                const succeeded = run.node_runs.filter(
+                  (node) => node.status === "succeeded",
+                ).length;
                 return (
                   <button
                     key={run.id}
@@ -332,19 +349,29 @@ function RunsPage() {
                       ) : (
                         <Clock3 className="size-4 shrink-0 text-muted-foreground" />
                       )}
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{runName(run)}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                        {runName(run)}
+                      </span>
                       <Pill variant={tone(run.status)}>{runStatusLabel(run.status)}</Pill>
                     </div>
-                    <p className="mt-2 truncate text-xs text-foreground" title={runStepSummary(run)}>
+                    <p
+                      className="mt-2 truncate text-xs text-foreground"
+                      title={runStepSummary(run)}
+                    >
                       {runStepSummary(run)}
                     </p>
                     <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                       <span title={new Date(run.created_at).toLocaleString()}>
                         {new Date(run.created_at).toLocaleString(undefined, {
-                          month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
                         })}
                       </span>
-                      <span>{succeeded} of {run.node_runs.length} completed</span>
+                      <span>
+                        {succeeded} of {run.node_runs.length} completed
+                      </span>
                     </div>
                   </button>
                 );
@@ -372,7 +399,7 @@ function RunsPage() {
                         <p>{new Date(selectedRun.created_at).toLocaleString()}</p>
                         <p className="mt-1">elapsed {elapsed(selectedRun)}</p>
                       </div>
-                      {isActive(selectedRun.status) ? (
+                      {canManageRuns && isActive(selectedRun.status) ? (
                         <Button
                           size="sm"
                           variant="outline"
@@ -382,21 +409,23 @@ function RunsPage() {
                           <Square className="size-3" /> Stop run
                         </Button>
                       ) : null}
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="size-8 text-destructive hover:text-destructive"
-                        aria-label="Delete run"
-                        title={
-                          isActive(selectedRun.status)
-                            ? "Stop this run before deleting it"
-                            : "Delete run"
-                        }
-                        disabled={isActive(selectedRun.status)}
-                        onClick={() => setDeleteDialogOpen(true)}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
+                      {canManageRuns ? (
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="size-8 text-destructive hover:text-destructive"
+                          aria-label="Delete run"
+                          title={
+                            isActive(selectedRun.status)
+                              ? "Stop this run before deleting it"
+                              : "Delete run"
+                          }
+                          disabled={isActive(selectedRun.status)}
+                          onClick={() => setDeleteDialogOpen(true)}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
                   <div className="mt-4 grid gap-2 sm:grid-cols-3">
@@ -487,15 +516,24 @@ function RunsPage() {
           <DialogHeader>
             <DialogTitle>Stop this run?</DialogTitle>
             <DialogDescription>
-              Orchestra will stop scheduling steps and request cancellation of the current task.
-              An external operation that has already started may still finish. You can delete the run afterward.
+              Orchestra will stop scheduling steps and request cancellation of the current task. An
+              external operation that has already started may still finish. You can delete the run
+              afterward.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="mt-6">
-            <Button variant="outline" disabled={stoppingRun} onClick={() => setStopDialogOpen(false)}>
+            <Button
+              variant="outline"
+              disabled={stoppingRun}
+              onClick={() => setStopDialogOpen(false)}
+            >
               Keep running
             </Button>
-            <Button variant="destructive" disabled={stoppingRun} onClick={() => void stopSelectedRun()}>
+            <Button
+              variant="destructive"
+              disabled={stoppingRun}
+              onClick={() => void stopSelectedRun()}
+            >
               {stoppingRun ? "Stopping..." : "Stop run"}
             </Button>
           </DialogFooter>

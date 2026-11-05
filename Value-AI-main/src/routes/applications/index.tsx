@@ -18,8 +18,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { platformApi, type SoftwareComponent } from "@/lib/platform-api";
+import { hasPermission } from "@/auth/authorization";
+import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 
 export const Route = createFileRoute("/applications/")({
   head: () => ({
@@ -33,7 +41,8 @@ export const Route = createFileRoute("/applications/")({
       { property: "og:title", content: "Applications — Orchestra" },
       {
         property: "og:description",
-        content: "Create applications from intent and track environments, policy and cost per service.",
+        content:
+          "Create applications from intent and track environments, policy and cost per service.",
       },
     ],
   }),
@@ -44,6 +53,8 @@ const wizardSteps = ["Identity", "Repository", "Environment", "Resources", "Revi
 const resourceOptions = ["PostgreSQL", "Redis", "S3 bucket", "SQS queue", "OpenSearch", "DynamoDB"];
 
 function ApplicationsPage() {
+  const { data: user } = useAuthenticatedUser();
+  const canCreateApplication = hasPermission(user, "application:create");
   const [query, setQuery] = useState("");
   const [step, setStep] = useState(0);
   const [open, setOpen] = useState(false);
@@ -90,218 +101,221 @@ function ApplicationsPage() {
       title="Applications"
       breadcrumb={["valuemomentum", "applications"]}
       actions={
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" variant="outline" className="gap-1.5">
-              <Plus className="size-4" /> Create application
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl bg-surface">
-            <DialogHeader>
-              <DialogTitle>Create application</DialogTitle>
-              <DialogDescription>
-                Describe the intent. Orchestra selects modules, generates the workflow and enforces policy.
-              </DialogDescription>
-            </DialogHeader>
-
-            <ol className="flex flex-wrap items-center gap-2">
-              {wizardSteps.map((s, i) => (
-                <li key={s} className="flex items-center gap-2">
-                  <button
-                    onClick={() => setStep(i)}
-                    className={
-                      i <= step
-                        ? "mono flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] text-primary"
-                        : "mono flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground"
-                    }
-                  >
-                    {i < step ? <Check className="size-3" /> : <span>{i + 1}</span>}
-                    {s}
-                  </button>
-                </li>
-              ))}
-            </ol>
-
-            <div className="min-h-52 space-y-4 rounded-lg border border-border bg-background/50 p-4">
-              {step === 0 && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="app-name">Application name</Label>
-                    <Input
-                      id="app-name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="payments-api"
-                      className="mono bg-surface"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Runtime</Label>
-                    <Select defaultValue="node22">
-                      <SelectTrigger className="bg-surface">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="node22">Node.js 22</SelectItem>
-                        <SelectItem value="py312">Python 3.12</SelectItem>
-                        <SelectItem value="go123">Go 1.23</SelectItem>
-                        <SelectItem value="java21">Java 21</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="app-desc">Intent</Label>
-                    <Textarea
-                      id="app-desc"
-                      placeholder="Payments API serving card and wallet charges, internal traffic only."
-                      className="bg-surface"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {step === 1 && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label>Git provider</Label>
-                    <Select defaultValue="github">
-                      <SelectTrigger className="bg-surface">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="github">GitHub</SelectItem>
-                        <SelectItem value="gitlab">GitLab</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="repo">Repository</Label>
-                    <Input
-                      id="repo"
-                      defaultValue={`valuemomentum/${name || "payments-api"}`}
-                      className="mono bg-surface"
-                    />
-                  </div>
-                  <p className="mono sm:col-span-2 text-[11px] text-muted-foreground">
-                    Orchestra will create the repo, seed CI, register a webhook and pin Terraform modules by
-                    Git tag.
-                  </p>
-                </div>
-              )}
-
-              {step === 2 && (
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label>Environment</Label>
-                    <Select defaultValue="prod">
-                      <SelectTrigger className="bg-surface">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="dev">dev</SelectItem>
-                        <SelectItem value="staging">staging</SelectItem>
-                        <SelectItem value="prod">prod</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Region</Label>
-                    <Select defaultValue="ap-southeast-1">
-                      <SelectTrigger className="bg-surface">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="ap-southeast-1">ap-southeast-1</SelectItem>
-                        <SelectItem value="us-east-1">us-east-1</SelectItem>
-                        <SelectItem value="eu-west-1">eu-west-1</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Exposure</Label>
-                    <Select defaultValue="internal">
-                      <SelectTrigger className="bg-surface">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="internal">Internal ALB</SelectItem>
-                        <SelectItem value="external">Public ALB + WAF</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              )}
-
-              {step === 3 && (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {resourceOptions.map((r) => (
-                    <label
-                      key={r}
-                      className="flex items-center gap-2.5 rounded-md border border-border bg-surface p-2.5 text-sm"
-                    >
-                      <Checkbox checked={picked.includes(r)} onCheckedChange={() => toggle(r)} />
-                      {r}
-                    </label>
-                  ))}
-                </div>
-              )}
-
-              {step === 4 && (
-                <div className="space-y-2">
-                  <Pill variant="info">
-                    <Sparkle className="size-3" /> AI generated architecture
-                  </Pill>
-                  <ul className="space-y-1">
-                    {[
-                      "aws.vpc production · 3 AZ private subnets",
-                      "aws.eks production · managed nodegroup, IRSA",
-                      ...picked.map((p) => `${p} · encrypted, backed up, secret rotated`),
-                      "aws.alb internal · TLS 1.2+",
-                      "aws.cloudwatch · dashboards and alarms",
-                    ].map((l) => (
-                      <li key={l} className="mono flex gap-2 text-[11px] text-muted-foreground">
-                        <span className="text-primary">›</span>
-                        {l}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mono text-[11px] text-muted-foreground">
-                    estimated cost $4,820/month · 18 policies · approval required before apply
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-between gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={step === 0}
-                onClick={() => setStep((s) => Math.max(0, s - 1))}
-              >
-                Back
+        canCreateApplication ? (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" variant="outline" className="gap-1.5">
+                <Plus className="size-4" /> Create application
               </Button>
-              {step < wizardSteps.length - 1 ? (
-                <Button size="sm" onClick={() => setStep((s) => s + 1)}>
-                  Continue
-                </Button>
-              ) : (
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl bg-surface">
+              <DialogHeader>
+                <DialogTitle>Create application</DialogTitle>
+                <DialogDescription>
+                  Describe the intent. Orchestra selects modules, generates the workflow and
+                  enforces policy.
+                </DialogDescription>
+              </DialogHeader>
+
+              <ol className="flex flex-wrap items-center gap-2">
+                {wizardSteps.map((s, i) => (
+                  <li key={s} className="flex items-center gap-2">
+                    <button
+                      onClick={() => setStep(i)}
+                      className={
+                        i <= step
+                          ? "mono flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] text-primary"
+                          : "mono flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground"
+                      }
+                    >
+                      {i < step ? <Check className="size-3" /> : <span>{i + 1}</span>}
+                      {s}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="min-h-52 space-y-4 rounded-lg border border-border bg-background/50 p-4">
+                {step === 0 && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="app-name">Application name</Label>
+                      <Input
+                        id="app-name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="payments-api"
+                        className="mono bg-surface"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Runtime</Label>
+                      <Select defaultValue="node22">
+                        <SelectTrigger className="bg-surface">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="node22">Node.js 22</SelectItem>
+                          <SelectItem value="py312">Python 3.12</SelectItem>
+                          <SelectItem value="go123">Go 1.23</SelectItem>
+                          <SelectItem value="java21">Java 21</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="app-desc">Intent</Label>
+                      <Textarea
+                        id="app-desc"
+                        placeholder="Payments API serving card and wallet charges, internal traffic only."
+                        className="bg-surface"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {step === 1 && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>Git provider</Label>
+                      <Select defaultValue="github">
+                        <SelectTrigger className="bg-surface">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="github">GitHub</SelectItem>
+                          <SelectItem value="gitlab">GitLab</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="repo">Repository</Label>
+                      <Input
+                        id="repo"
+                        defaultValue={`valuemomentum/${name || "payments-api"}`}
+                        className="mono bg-surface"
+                      />
+                    </div>
+                    <p className="mono sm:col-span-2 text-[11px] text-muted-foreground">
+                      Orchestra will create the repo, seed CI, register a webhook and pin Terraform
+                      modules by Git tag.
+                    </p>
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <Label>Environment</Label>
+                      <Select defaultValue="prod">
+                        <SelectTrigger className="bg-surface">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="dev">dev</SelectItem>
+                          <SelectItem value="staging">staging</SelectItem>
+                          <SelectItem value="prod">prod</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Region</Label>
+                      <Select defaultValue="ap-southeast-1">
+                        <SelectTrigger className="bg-surface">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ap-southeast-1">ap-southeast-1</SelectItem>
+                          <SelectItem value="us-east-1">us-east-1</SelectItem>
+                          <SelectItem value="eu-west-1">eu-west-1</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Exposure</Label>
+                      <Select defaultValue="internal">
+                        <SelectTrigger className="bg-surface">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="internal">Internal ALB</SelectItem>
+                          <SelectItem value="external">Public ALB + WAF</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {resourceOptions.map((r) => (
+                      <label
+                        key={r}
+                        className="flex items-center gap-2.5 rounded-md border border-border bg-surface p-2.5 text-sm"
+                      >
+                        <Checkbox checked={picked.includes(r)} onCheckedChange={() => toggle(r)} />
+                        {r}
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                {step === 4 && (
+                  <div className="space-y-2">
+                    <Pill variant="info">
+                      <Sparkle className="size-3" /> AI generated architecture
+                    </Pill>
+                    <ul className="space-y-1">
+                      {[
+                        "aws.vpc production · 3 AZ private subnets",
+                        "aws.eks production · managed nodegroup, IRSA",
+                        ...picked.map((p) => `${p} · encrypted, backed up, secret rotated`),
+                        "aws.alb internal · TLS 1.2+",
+                        "aws.cloudwatch · dashboards and alarms",
+                      ].map((l) => (
+                        <li key={l} className="mono flex gap-2 text-[11px] text-muted-foreground">
+                          <span className="text-primary">›</span>
+                          {l}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mono text-[11px] text-muted-foreground">
+                      estimated cost $4,820/month · 18 policies · approval required before apply
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-between gap-2">
                 <Button
+                  variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    setOpen(false);
-                    setStep(0);
-                    toast.success("Workflow generated", {
-                      description: "payments-deploy created · awaiting approval before apply",
-                    });
-                  }}
+                  disabled={step === 0}
+                  onClick={() => setStep((s) => Math.max(0, s - 1))}
                 >
-                  Generate workflow
+                  Back
                 </Button>
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
+                {step < wizardSteps.length - 1 ? (
+                  <Button size="sm" onClick={() => setStep((s) => s + 1)}>
+                    Continue
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setOpen(false);
+                      setStep(0);
+                      toast.success("Workflow generated", {
+                        description: "payments-deploy created · awaiting approval before apply",
+                      });
+                    }}
+                  >
+                    Generate workflow
+                  </Button>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
+        ) : null
       }
     >
       <div className="space-y-4">
@@ -355,9 +369,7 @@ function ApplicationsPage() {
                 </div>
                 <Pill variant="success">{component.status}</Pill>
               </div>
-              <p className="mono mt-2 truncate text-xs text-primary">
-                {component.repository_url}
-              </p>
+              <p className="mono mt-2 truncate text-xs text-primary">{component.repository_url}</p>
 
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <Pill variant="info">{component.scm_provider}</Pill>

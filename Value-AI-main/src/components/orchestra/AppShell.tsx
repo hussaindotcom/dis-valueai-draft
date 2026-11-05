@@ -25,40 +25,83 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { organization } from "@/lib/orchestra-data";
+import { hasAnyPermission } from "@/auth/authorization";
+import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 import { OrchestraLogo } from "./OrchestraLogo";
 import { UserProfileMenu } from "./UserProfileMenu";
 
 const nav: {
   section: string;
-  items: { label: string; to: string; icon: typeof Rocket; badge?: string }[];
+  items: {
+    label: string;
+    to: string;
+    icon: typeof Rocket;
+    permissions: string[];
+    badge?: string;
+  }[];
 }[] = [
   {
     section: "Operate",
     items: [
-      { label: "Dashboard", to: "/", icon: LayoutDashboard },
-      { label: "Applications", to: "/applications", icon: Rocket },
-      { label: "Observability", to: "/observability", icon: Activity },
+      { label: "Dashboard", to: "/", icon: LayoutDashboard, permissions: ["dashboard:view"] },
+      {
+        label: "Applications",
+        to: "/applications",
+        icon: Rocket,
+        permissions: ["application:view"],
+      },
+      {
+        label: "Observability",
+        to: "/observability",
+        icon: Activity,
+        permissions: ["observability:view"],
+      },
     ],
   },
   {
     section: "Orchestrate",
     items: [
-      { label: "My Workflows", to: "/workflows/my-workflows", icon: FolderKanban },
-      { label: "Workflow canvas", to: "/workflows", icon: CircuitBoard },
-      { label: "Golden paths", to: "/workflows/templates", icon: Workflow },
-      { label: "Runs", to: "/workflows/runs", icon: ScrollText },
-      { label: "Approvals", to: "/approvals", icon: ShieldCheck },
+      {
+        label: "My Workflows",
+        to: "/workflows/my-workflows",
+        icon: FolderKanban,
+        permissions: ["workflow:saved:view"],
+      },
+      {
+        label: "Workflow canvas",
+        to: "/workflows",
+        icon: CircuitBoard,
+        permissions: ["workflow:canvas:view"],
+      },
+      {
+        label: "Golden paths",
+        to: "/workflows/templates",
+        icon: Workflow,
+        permissions: ["golden_path:view"],
+      },
+      {
+        label: "Runs",
+        to: "/workflows/runs",
+        icon: ScrollText,
+        permissions: ["runs:view", "golden_path_runs:view"],
+      },
+      { label: "Approvals", to: "/approvals", icon: ShieldCheck, permissions: ["approvals:view"] },
     ],
   },
   {
     section: "Govern",
     items: [
-      { label: "Catalog", to: "/catalog", icon: Library },
-      { label: "Git & releases", to: "/git", icon: GitBranch },
-      { label: "Security & policy", to: "/security", icon: Boxes },
-      { label: "Audit log", to: "/audit", icon: ScrollText },
-      { label: "Integration Hub", to: "/integrations", icon: Plug },
-      { label: "Settings", to: "/settings", icon: Settings },
+      { label: "Catalog", to: "/catalog", icon: Library, permissions: ["catalog:view"] },
+      { label: "Git & releases", to: "/git", icon: GitBranch, permissions: ["git:view"] },
+      { label: "Security & policy", to: "/security", icon: Boxes, permissions: ["security:view"] },
+      { label: "Audit log", to: "/audit", icon: ScrollText, permissions: ["audit:view"] },
+      {
+        label: "Integration Hub",
+        to: "/integrations",
+        icon: Plug,
+        permissions: ["integration:view"],
+      },
+      { label: "Settings", to: "/settings", icon: Settings, permissions: ["guardrails:view"] },
     ],
   },
 ];
@@ -70,6 +113,31 @@ type NavPillPosition = {
   height: number;
   visible: boolean;
 };
+
+function pagePermissions(pathname: string): string[] {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  if (path === "/") return ["dashboard:view"];
+  if (path === "/applications" || path.startsWith("/applications/")) {
+    return ["application:view"];
+  }
+  if (path === "/observability") return ["observability:view"];
+  if (path === "/workflows" || path.startsWith("/workflows/custom/")) {
+    return ["workflow:canvas:view"];
+  }
+  if (path === "/workflows/my-workflows") return ["workflow:saved:view"];
+  if (path === "/workflows/templates" || path.startsWith("/workflows/golden-paths/")) {
+    return ["golden_path:view"];
+  }
+  if (path === "/workflows/runs") return ["runs:view", "golden_path_runs:view"];
+  if (path === "/approvals") return ["approvals:view"];
+  if (path === "/catalog") return ["catalog:view"];
+  if (path === "/git") return ["git:view"];
+  if (path === "/security") return ["security:view"];
+  if (path === "/audit") return ["audit:view"];
+  if (path === "/integrations") return ["integration:view"];
+  if (path === "/settings") return ["guardrails:view"];
+  return ["__admin_only__"];
+}
 
 let retainedNavPill: NavPillPosition = {
   top: 0,
@@ -97,6 +165,16 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { data: user, isLoading: userLoading, isError: userError } = useAuthenticatedUser();
+  const visibleNav = nav
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => hasAnyPermission(user, ...item.permissions)),
+    }))
+    .filter((group) => group.items.length > 0);
+  const requiredPagePermissions = pagePermissions(pathname);
+  const pageAllowed =
+    requiredPagePermissions.length === 0 || hasAnyPermission(user, ...requiredPagePermissions);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const navContainerRef = useRef<HTMLDivElement>(null);
   const [navPill, setNavPill] = useState<NavPillPosition>(() => ({ ...retainedNavPill }));
@@ -198,7 +276,7 @@ export function AppShell({
                         opacity: navPill.visible ? 1 : 0,
                       }}
                     />
-                    {nav.map((group) => (
+                    {visibleNav.map((group) => (
                       <div key={group.section} className="relative z-10 mb-4">
                         <p className="px-3 pb-1.5 mono text-[10px] font-bold uppercase tracking-[0.18em] text-sidebar-foreground/65">
                           {group.section}
@@ -278,7 +356,7 @@ export function AppShell({
           <span className="h-6 w-px shrink-0 bg-sidebar-border" aria-hidden="true" />
           <ScrollArea className="w-full">
             <div className="flex gap-2 pb-1">
-              {nav
+              {visibleNav
                 .flatMap((g) => g.items)
                 .map((item) => (
                   <Link
@@ -304,7 +382,22 @@ export function AppShell({
             mainClassName,
           )}
         >
-          {children}
+          {userLoading ? (
+            <div className="panel p-5 text-sm text-muted-foreground">Loading permissions...</div>
+          ) : userError ? (
+            <div className="panel p-5 text-sm text-destructive">
+              Unable to load your permissions. Refresh or contact an administrator.
+            </div>
+          ) : pageAllowed ? (
+            children
+          ) : (
+            <div className="panel mx-auto max-w-xl p-6 text-center">
+              <h2 className="font-semibold">Access denied</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Your role does not grant access to this page.
+              </p>
+            </div>
+          )}
         </main>
 
         {!hideFooter ? (

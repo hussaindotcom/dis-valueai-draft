@@ -15,11 +15,12 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UserProfileMenu } from "@/components/orchestra/UserProfileMenu";
+import { hasPermission } from "@/auth/authorization";
+import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -48,6 +49,15 @@ export function WorkflowHeader({
   workflowName: string;
   version: string;
 }) {
+  const { data: user } = useAuthenticatedUser();
+  const canEdit = hasPermission(user, "workflow:edit");
+  const canPublish = hasPermission(user, "workflow:publish");
+  const canRun = hasPermission(user, "workflow:run");
+  const canCreate = hasPermission(user, "workflow:create");
+  const canDelete = hasPermission(user, "workflow:delete");
+  const canDuplicate = hasPermission(user, "workflow:duplicate");
+  const canExport = hasPermission(user, "workflow:export");
+  const canValidate = hasPermission(user, "workflow:validate");
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(workflowName);
 
@@ -114,14 +124,16 @@ export function WorkflowHeader({
           ) : (
             <>
               <h1 className="truncate text-base font-semibold text-foreground">{workflowName}</h1>
-              <button
-                type="button"
-                onClick={() => setEditingName(true)}
-                aria-label="Rename workflow"
-                className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                <Pencil className="size-3.5" />
-              </button>
+              {canEdit ? (
+                <button
+                  type="button"
+                  onClick={() => setEditingName(true)}
+                  aria-label="Rename workflow"
+                  className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <Pencil className="size-3.5" />
+                </button>
+              ) : null}
             </>
           )}
           <span className="mono rounded-full border border-border bg-muted px-2 py-0.5 text-[9px] text-muted-foreground">
@@ -138,77 +150,91 @@ export function WorkflowHeader({
         >
           Editor
         </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onNew}
-          className="h-8 gap-1.5 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
-        >
-          <FilePlus2 className="size-3.5" /> New
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onPublish}
-          className="h-8 gap-1.5 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
-        >
-          <Send className="size-3.5" /> Publish
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onDelete}
-          className="h-8 gap-1.5 border border-destructive/30 bg-white/25 px-3 text-destructive shadow-none hover:!bg-white/25 hover:!text-destructive"
-        >
-          <Trash2 className="size-3.5" /> Delete
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="More workflow actions"
-              className="size-8 border border-white/60 bg-white/25 text-muted-foreground shadow-none hover:!bg-white/25 hover:!text-muted-foreground"
-            >
-              <Ellipsis className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            className="border-border bg-popover text-popover-foreground"
+        {canCreate ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onNew}
+            className="h-8 gap-1.5 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
           >
-            <DropdownMenuItem onClick={onDuplicate}>Duplicate workflow</DropdownMenuItem>
-            <DropdownMenuItem onClick={onExport}>Export JSON</DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-border" />
-            <DropdownMenuItem onClick={onDelete} className="text-destructive">
-              Delete workflow
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            <FilePlus2 className="size-3.5" /> New
+          </Button>
+        ) : null}
+        {canPublish ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onPublish}
+            className="h-8 gap-1.5 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
+          >
+            <Send className="size-3.5" /> Publish
+          </Button>
+        ) : null}
+        {canDelete ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onDelete}
+            className="h-8 gap-1.5 border border-destructive/30 bg-white/25 px-3 text-destructive shadow-none hover:!bg-white/25 hover:!text-destructive"
+          >
+            <Trash2 className="size-3.5" /> Delete
+          </Button>
+        ) : null}
+        {canDuplicate || canExport ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="More workflow actions"
+                className="size-8 border border-white/60 bg-white/25 text-muted-foreground shadow-none hover:!bg-white/25 hover:!text-muted-foreground"
+              >
+                <Ellipsis className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="border-border bg-popover text-popover-foreground"
+            >
+              {canDuplicate ? (
+                <DropdownMenuItem onClick={onDuplicate}>Duplicate workflow</DropdownMenuItem>
+              ) : null}
+              {canExport ? (
+                <DropdownMenuItem onClick={onExport}>Export JSON</DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
         <span className="mx-0.5 hidden h-6 w-px bg-border xl:block" />
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onSave}
-          className="h-8 gap-1.5 text-foreground/75 hover:!bg-transparent hover:!text-foreground/75"
-        >
-          <Save className="size-3.5" /> Save
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onValidate}
-          className="h-8 gap-1.5 border-white/60 bg-white/15 text-foreground/75 shadow-none hover:!bg-white/15 hover:!text-foreground/75"
-        >
-          <CheckCircle2 className="size-3.5" /> Validate
-        </Button>
-        <Button
-          size="sm"
-          onClick={onRun}
-          className="h-8 gap-1.5 bg-primary text-primary-foreground shadow-none hover:!bg-primary hover:!text-primary-foreground"
-        >
-          <Play className="size-3.5" /> Run
-        </Button>
+        {canEdit ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onSave}
+            className="h-8 gap-1.5 text-foreground/75 hover:!bg-transparent hover:!text-foreground/75"
+          >
+            <Save className="size-3.5" /> Save
+          </Button>
+        ) : null}
+        {canValidate ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onValidate}
+            className="h-8 gap-1.5 border-white/60 bg-white/15 text-foreground/75 shadow-none hover:!bg-white/15 hover:!text-foreground/75"
+          >
+            <CheckCircle2 className="size-3.5" /> Validate
+          </Button>
+        ) : null}
+        {canRun ? (
+          <Button
+            size="sm"
+            onClick={onRun}
+            className="h-8 gap-1.5 bg-primary text-primary-foreground shadow-none hover:!bg-primary hover:!text-primary-foreground"
+          >
+            <Play className="size-3.5" /> Run
+          </Button>
+        ) : null}
         <UserProfileMenu />
       </div>
     </header>

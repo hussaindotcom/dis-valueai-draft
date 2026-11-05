@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { platformApi, platformApiUrl, type PlatformWorkflowDraft } from "@/lib/platform-api";
+import { hasPermission } from "@/auth/authorization";
+import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 
 export const Route = createFileRoute("/workflows/my-workflows")({
   head: () => ({
@@ -52,6 +54,9 @@ function workflowDescription(draft: PlatformWorkflowDraft) {
 }
 
 function MyWorkflowsPage() {
+  const { data: user } = useAuthenticatedUser();
+  const canPublish = hasPermission(user, "workflow:publish");
+  const canDelete = hasPermission(user, "workflow:delete");
   const [workflows, setWorkflows] = useState<OwnedWorkflow[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -285,27 +290,31 @@ function MyWorkflowsPage() {
                     <FilePenLine className="size-3.5" /> Open editor
                   </Link>
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  disabled={publishingId === workflow.id}
-                  onClick={() => void publishWorkflow(draft)}
-                >
-                  <Send className="size-3.5" />
-                  {publishingId === workflow.id
-                    ? "Publishing..."
-                    : `Publish v${draft.latestVersion + 1}`}
-                </Button>
-                <Button
-                  size="icon"
-                  variant="outline"
-                  className="text-destructive hover:text-destructive"
-                  aria-label={`Delete ${workflow.name}`}
-                  onClick={() => setWorkflowToDelete(draft)}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
+                {canPublish ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    disabled={publishingId === workflow.id}
+                    onClick={() => void publishWorkflow(draft)}
+                  >
+                    <Send className="size-3.5" />
+                    {publishingId === workflow.id
+                      ? "Publishing..."
+                      : `Publish v${draft.latestVersion + 1}`}
+                  </Button>
+                ) : null}
+                {canDelete ? (
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="text-destructive hover:text-destructive"
+                    aria-label={`Delete ${workflow.name}`}
+                    onClick={() => setWorkflowToDelete(draft)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                ) : null}
               </div>
             </article>
           );

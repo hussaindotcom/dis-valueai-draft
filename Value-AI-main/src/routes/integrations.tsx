@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
+import { hasPermission } from "@/auth/authorization";
+import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 import { Metric, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { IdpConnectionSheet } from "@/components/orchestra/IdpConnectionSheet";
 import {
@@ -159,11 +161,15 @@ function SavedIntegrationRow({
   onManage,
   onDisconnect,
   onDiscover,
+  canManage,
+  canDisconnect,
 }: {
   entry: ConnectedEntry;
   onManage: () => void;
   onDisconnect: () => Promise<void>;
   onDiscover?: () => Promise<void>;
+  canManage: boolean;
+  canDisconnect: boolean;
 }) {
   const resolved = findEntry(entry.id);
   const [disconnecting, setDisconnecting] = useState(false);
@@ -217,14 +223,8 @@ function SavedIntegrationRow({
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <Pill
-          variant={
-            supportsDiscovery(entry.id) ? providerTone : "success"
-          }
-        >
-          {supportsDiscovery(entry.id)
-            ? (entry.providerState ?? "pending")
-            : "Connected"}
+        <Pill variant={supportsDiscovery(entry.id) ? providerTone : "success"}>
+          {supportsDiscovery(entry.id) ? (entry.providerState ?? "pending") : "Connected"}
         </Pill>
         {onDiscover ? (
           <button
@@ -241,49 +241,54 @@ function SavedIntegrationRow({
             Discover
           </button>
         ) : null}
-        <button
-          type="button"
-          onClick={onManage}
-          className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted/50"
-        >
-          Manage
-        </button>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <button
-              type="button"
-              disabled={disconnecting}
-              className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
-            >
-              {disconnecting ? (
-                <span className="flex items-center gap-1">
-                  <Loader2 className="size-3 animate-spin" /> Disconnecting...
-                </span>
-              ) : (
-                "Disconnect"
-              )}
-            </button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Disconnect {entry.name}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This removes the saved connection and its stored credentials from the backend.
-                You'll need to reconnect and re-enter credentials to use it again.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleConfirmDisconnect}>Disconnect</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {canManage ? (
+          <button
+            type="button"
+            onClick={onManage}
+            className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted/50"
+          >
+            Manage
+          </button>
+        ) : null}
+        {canDisconnect ? (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <button
+                type="button"
+                disabled={disconnecting}
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+              >
+                {disconnecting ? (
+                  <span className="flex items-center gap-1">
+                    <Loader2 className="size-3 animate-spin" /> Disconnecting...
+                  </span>
+                ) : (
+                  "Disconnect"
+                )}
+              </button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Disconnect {entry.name}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This removes the saved connection and its stored credentials from the backend.
+                  You'll need to reconnect and re-enter credentials to use it again.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleConfirmDisconnect}>Disconnect</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : null}
       </div>
     </div>
   );
 }
 
-type ActiveSheet = { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption; entryId?: string };
+type ActiveSheet =
+  { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption; entryId?: string };
 
 function entryRoot(resolved: NonNullable<ReturnType<typeof findEntry>>) {
   if (resolved.kind === "known") return resolved.idp.root;
@@ -296,6 +301,11 @@ function entryRoot(resolved: NonNullable<ReturnType<typeof findEntry>>) {
 }
 
 function IntegrationHubPage() {
+  const { data: user } = useAuthenticatedUser();
+  const canAdd = hasPermission(user, "integration:add");
+  const canManage = hasPermission(user, "integration:manage");
+  const canDisconnect = hasPermission(user, "integration:disconnect");
+  const canDiscover = hasPermission(user, "integration:discover");
   const [connectedEntries, setConnectedEntries] = useState<Record<string, ConnectedEntry>>({});
   const [loadingSaved, setLoadingSaved] = useState(true);
   const [activeSheet, setActiveSheet] = useState<ActiveSheet | null>(null);
@@ -310,7 +320,9 @@ function IntegrationHubPage() {
       for (const item of saved) {
         const resolved = findEntry(item.entry_id);
         if (!resolved) continue;
-        const name = item.display_name || (resolved.kind === "known" ? resolved.idp.name : resolved.option.name);
+        const name =
+          item.display_name ||
+          (resolved.kind === "known" ? resolved.idp.name : resolved.option.name);
         const detail = resolveLeafLabel(entryRoot(resolved), item.path);
         const discovery = supportsDiscovery(item.entry_id)
           ? await getIdpDiscoveryStatus(item.entry_id)
@@ -395,7 +407,8 @@ function IntegrationHubPage() {
 
   function openFromSavedRow(id: string) {
     const resolved = findEntry(id);
-    if (resolved) setActiveSheet(resolved.kind === "custom" ? { ...resolved, entryId: id } : resolved);
+    if (resolved)
+      setActiveSheet(resolved.kind === "custom" ? { ...resolved, entryId: id } : resolved);
   }
 
   async function handleDisconnect(id: string, name: string) {
@@ -434,13 +447,15 @@ function IntegrationHubPage() {
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowConnectionOptions(true)}
-          className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm"
-        >
-          Add integration
-        </button>
+        {canAdd ? (
+          <button
+            type="button"
+            onClick={() => setShowConnectionOptions(true)}
+            className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm"
+          >
+            Add integration
+          </button>
+        ) : null}
       </div>
 
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -478,7 +493,9 @@ function IntegrationHubPage() {
               entry={entry}
               onManage={() => openFromSavedRow(entry.id)}
               onDisconnect={() => handleDisconnect(entry.id, entry.name)}
-              {...(supportsDiscovery(entry.id)
+              canManage={canManage}
+              canDisconnect={canDisconnect}
+              {...(supportsDiscovery(entry.id) && canDiscover
                 ? { onDiscover: () => handleDiscover(entry.id, entry.name) }
                 : {})}
             />
@@ -486,8 +503,7 @@ function IntegrationHubPage() {
         </div>
       ) : (
         <div className="panel mb-8 p-6 text-sm text-muted-foreground">
-          No integrations connected yet. Click{" "}
-          <span className="font-medium text-foreground">Add integration</span> to connect one.
+          No integrations connected yet.
         </div>
       )}
 
@@ -517,11 +533,20 @@ function IntegrationHubPage() {
               <CustomIdpCard
                 key={option.id}
                 option={option}
-                connected={option.id === "agent_based" ? agentCount > 0 : Boolean(connectedEntries[option.id])}
-                onConfigure={() => setActiveSheet({
-                  kind: "custom", option,
-                  ...(option.id === "agent_based" ? { entryId: `agent_based.${crypto.randomUUID()}` } : {}),
-                })}
+                connected={
+                  option.id === "agent_based"
+                    ? agentCount > 0
+                    : Boolean(connectedEntries[option.id])
+                }
+                onConfigure={() =>
+                  setActiveSheet({
+                    kind: "custom",
+                    option,
+                    ...(option.id === "agent_based"
+                      ? { entryId: `agent_based.${crypto.randomUUID()}` }
+                      : {}),
+                  })
+                }
               />
             ))}
           </div>
@@ -558,8 +583,11 @@ function IntegrationHubPage() {
             fields: activeSheet.option.fields,
           }}
           onSaved={(detail, values) =>
-            markConnected(activeSheet.entryId ?? activeSheet.option.id,
-              values?.["display_name"] || activeSheet.option.name, detail)
+            markConnected(
+              activeSheet.entryId ?? activeSheet.option.id,
+              values?.["display_name"] || activeSheet.option.name,
+              detail,
+            )
           }
         />
       )}

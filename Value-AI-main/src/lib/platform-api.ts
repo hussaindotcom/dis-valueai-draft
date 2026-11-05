@@ -14,6 +14,7 @@ export type AuthenticatedUser = {
   given_name?: string | null;
   family_name?: string | null;
   roles?: string[];
+  permissions?: string[];
 };
 
 export type InputProperty = {

@@ -14,6 +14,8 @@ import {
   type PlatformRun,
   type PlatformWorkflowDraft,
 } from "@/lib/platform-api";
+import { hasPermission } from "@/auth/authorization";
+import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 
 export const Route = createFileRoute("/workflows/templates")({
   head: () => ({
@@ -105,6 +107,9 @@ function DeploymentPreview({
 type PublishedWorkflow = PlatformWorkflowDraft & { latestVersion: number };
 
 function TemplatesPage() {
+  const { data: user } = useAuthenticatedUser();
+  const canUseGoldenPath = hasPermission(user, "golden_path:use");
+  const canRunDirectly = hasPermission(user, "workflow:run");
   const [paths, setPaths] = useState<GoldenPath[]>([]);
   const [customWorkflows, setCustomWorkflows] = useState<PublishedWorkflow[]>([]);
   const [selected, setSelected] = useState<GoldenPath | null>(null);
@@ -137,23 +142,16 @@ function TemplatesPage() {
       const drafts = await Promise.all(
         custom.map(async (workflow) => {
           const versions = await platformApi.listWorkflowVersions(workflow.id);
-          try {
-            return {
-              ...(await platformApi.getWorkflowDraft(workflow.id)),
-              latestVersion: versions[0]?.version ?? 0,
-            } satisfies PublishedWorkflow;
-          } catch {
-            return {
-              workflow,
-              definition: {
-                summary: String(
-                  workflow.configuration["description"] ?? "Reusable Orchestra workflow.",
-                ),
-                nodes: [],
-              },
-              latestVersion: versions[0]?.version ?? 0,
-            } satisfies PublishedWorkflow;
-          }
+          return {
+            workflow,
+            definition: versions[0]?.definition ?? {
+              summary: String(
+                workflow.configuration["description"] ?? "Reusable Orchestra workflow.",
+              ),
+              nodes: [],
+            },
+            latestVersion: versions[0]?.version ?? 0,
+          } satisfies PublishedWorkflow;
         }),
       );
       setPaths(goldenPaths);
@@ -185,12 +183,21 @@ function TemplatesPage() {
     setSubmitting(true);
     try {
       const workflow = await platformApi.instantiate(selected.slug, workflowName, configuration);
-      await platformApi.publish(workflow.id);
-      const run = await platformApi.startRun(workflow.id);
-      setSubmittedRun(run);
-      toast.success("Golden-path run started", {
-        description: "Provider integrations and platform policy steps are visible in run history.",
-      });
+      if (canRunDirectly) {
+        await platformApi.publish(workflow.id);
+        const run = await platformApi.startRun(workflow.id);
+        setSubmittedRun(run);
+        toast.success("Golden-path run started", {
+          description:
+            "Provider integrations and platform policy steps are visible in run history.",
+        });
+      } else {
+        toast.success("Golden-path workflow created", {
+          description:
+            "An administrator must publish and run it; approval requests are not enabled yet.",
+        });
+        window.location.assign(`/workflows/custom/${encodeURIComponent(workflow.id)}`);
+      }
     } catch (submitError) {
       toast.error("Unable to start golden path", {
         description: submitError instanceof Error ? submitError.message : "Unknown error",
@@ -290,9 +297,11 @@ function TemplatesPage() {
                   <Eye className="size-3.5" /> View
                 </Link>
               </Button>
-              <Button size="sm" className="gap-1.5" onClick={() => openPath(path)}>
-                <Play className="size-3.5" /> Use path
-              </Button>
+              {canUseGoldenPath ? (
+                <Button size="sm" className="gap-1.5" onClick={() => openPath(path)}>
+                  <Play className="size-3.5" /> Use path
+                </Button>
+              ) : null}
             </div>
           </article>
         ))}
@@ -335,20 +344,31 @@ function TemplatesPage() {
                     </p>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-2">
-                    <Button asChild size="sm" variant="outline" className="gap-1.5">
-                      <Link to="/workflows/custom/$workflowId" params={{ workflowId: workflow.id }}>
-                        <Eye className="size-3.5" /> View
-                      </Link>
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="gap-1.5"
-                      disabled={usingWorkflowId === workflow.id}
-                      onClick={() => openCustomWorkflow(draft)}
-                    >
-                      <Play className="size-3.5" />
-                      {usingWorkflowId === workflow.id ? "Starting…" : "Use path"}
-                    </Button>
+                    {hasPermission(user, "workflow:canvas:view") ? (
+                      <Button asChild size="sm" variant="outline" className="gap-1.5">
+                        <Link
+                          to="/workflows/custom/$workflowId"
+                          params={{ workflowId: workflow.id }}
+                        >
+                          <Eye className="size-3.5" /> View
+                        </Link>
+                      </Button>
+                    ) : (
+                      <span className="self-center text-xs text-muted-foreground">
+                        {draft.definition.nodes.map((node) => node.label).join(" · ")}
+                      </span>
+                    )}
+                    {canRunDirectly ? (
+                      <Button
+                        size="sm"
+                        className="gap-1.5"
+                        disabled={usingWorkflowId === workflow.id}
+                        onClick={() => openCustomWorkflow(draft)}
+                      >
+                        <Play className="size-3.5" />
+                        {usingWorkflowId === workflow.id ? "Starting…" : "Use path"}
+                      </Button>
+                    ) : null}
                   </div>
                 </article>
               );
@@ -470,15 +490,22 @@ function TemplatesPage() {
                         </label>
                       ))}
                     <div className="rounded-md border border-info/25 bg-info/5 p-3 text-xs text-muted-foreground">
-                      Starting the run generates the exact plan. No external change is applied until
-                      its approval step succeeds.
+                      {canRunDirectly
+                        ? "Starting the run generates the exact plan. No external change is applied until its approval step succeeds."
+                        : "This creates a workflow draft. An administrator must publish and run it; approval requests are not enabled yet."}
                     </div>
                   </div>
                   <DeploymentPreview path={selected} configuration={configuration} />
                 </div>
                 <Button className="mt-5 w-full gap-1.5" disabled={submitting}>
                   <Play className="size-3.5" />{" "}
-                  {submitting ? "Creating run…" : "Confirm and start run"}
+                  {submitting
+                    ? canRunDirectly
+                      ? "Creating run…"
+                      : "Creating workflow…"
+                    : canRunDirectly
+                      ? "Confirm and start run"
+                      : "Create workflow draft"}
                 </Button>
               </form>
             )}

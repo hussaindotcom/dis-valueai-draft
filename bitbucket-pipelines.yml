@@ -58,7 +58,7 @@ pipelines:
               --show-error \
               --header "Authorization: Bearer $GITOPS_REPO_TOKEN" \
               --request POST \
-              --form "branch=main" \
+              --form "branch=dev" \
               --form "message=Update valueai frontend image to ${DEPLOY_IMAGE}" \
               --form "values.yaml=@${GITOPS_VALUES};filename=values.yaml" "$GITOPS_API/src"
 
