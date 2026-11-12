@@ -120,6 +120,7 @@ function runStepSummary(run: PlatformRun) {
 function RunsPage() {
   const { data: user } = useAuthenticatedUser();
   const canManageRuns = hasPermission(user, "runs:manage");
+  const canStopRuns = canManageRuns || hasPermission(user, "runs:cancel");
   const canViewApprovals = hasPermission(user, "approvals:view");
   const { runId: linkedRunId } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -400,7 +401,7 @@ function RunsPage() {
                         <p>{new Date(selectedRun.created_at).toLocaleString()}</p>
                         <p className="mt-1">elapsed {elapsed(selectedRun)}</p>
                       </div>
-                      {canManageRuns && isActive(selectedRun.status) ? (
+                      {canStopRuns && isActive(selectedRun.status) ? (
                         <Button
                           size="sm"
                           variant="outline"

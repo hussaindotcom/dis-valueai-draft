@@ -503,10 +503,18 @@ export const platformApi = {
     }),
   deleteWorkflow: (workflowId: string) =>
     request<void>(`/workflows/${encodeURIComponent(workflowId)}`, { method: "DELETE" }),
-  startRun: (workflowId: string, inputs: Record<string, unknown> = {}) =>
+  startRun: (
+    workflowId: string,
+    inputs: Record<string, unknown> = {},
+    options: { useDraft?: boolean } = {},
+  ) =>
     request<PlatformRun>(`/workflows/${encodeURIComponent(workflowId)}/runs`, {
       method: "POST",
-      body: JSON.stringify({ inputs, created_by: "platform.user" }),
+      body: JSON.stringify({
+        inputs,
+        created_by: "platform.user",
+        use_draft: options.useDraft ?? false,
+      }),
     }),
   listRuns: () => request<PlatformRun[]>("/runs"),
   cancelRun: (runId: string) =>

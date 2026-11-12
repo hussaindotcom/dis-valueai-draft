@@ -127,8 +127,8 @@ export const workflowService = {
     return { mode: "local" as const };
   },
   async run(payload: WorkflowPayload): Promise<{ mode: "api"; run: PlatformRun }> {
-    const { workflowId } = await this.publish(payload, this.rememberedDescription() ?? "");
-    const run = await platformApi.startRun(workflowId);
+    const { workflowId } = await this.save(payload, this.rememberedDescription() ?? "");
+    const run = await platformApi.startRun(workflowId, {}, { useDraft: true });
     return { mode: "api", run };
   },
 };

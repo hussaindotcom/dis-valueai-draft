@@ -184,8 +184,7 @@ function TemplatesPage() {
     try {
       const workflow = await platformApi.instantiate(selected.slug, workflowName, configuration);
       if (canRunDirectly) {
-        await platformApi.publish(workflow.id);
-        const run = await platformApi.startRun(workflow.id);
+        const run = await platformApi.startRun(workflow.id, {}, { useDraft: true });
         setSubmittedRun(run);
         toast.success("Golden-path run started", {
           description:

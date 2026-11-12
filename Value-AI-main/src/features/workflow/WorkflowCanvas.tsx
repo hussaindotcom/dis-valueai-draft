@@ -903,8 +903,10 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
               workflowDescription,
               toPlatformDefinition(payload),
             );
-            await platformApi.publish(persistedWorkflowId);
-            return { mode: "api" as const, run: await platformApi.startRun(persistedWorkflowId) };
+            return {
+              mode: "api" as const,
+              run: await platformApi.startRun(persistedWorkflowId, {}, { useDraft: true }),
+            };
           })()
         : await workflowService.run(payload);
       toast.success("Workflow run submitted", {

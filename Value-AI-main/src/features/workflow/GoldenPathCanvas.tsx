@@ -619,9 +619,14 @@ function GoldenPathWorkspace({
     if (!workflow) return;
     setSaving(true);
     try {
-      await platformApi.updateWorkflowDraft(workflow.id, workflowName, summary, definition);
-      await platformApi.publish(workflow.id);
-      const submitted = await platformApi.startRun(workflow.id);
+      const saved = await platformApi.updateWorkflowDraft(
+        workflow.id,
+        workflowName,
+        summary,
+        definition,
+      );
+      setWorkflow(saved.workflow);
+      const submitted = await platformApi.startRun(workflow.id, {}, { useDraft: true });
       window.location.assign(`/workflows/runs?runId=${encodeURIComponent(submitted.id)}`);
     } catch (runError) {
       toast.error("Unable to run workflow", {
