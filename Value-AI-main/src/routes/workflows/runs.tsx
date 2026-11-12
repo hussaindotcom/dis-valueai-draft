@@ -120,6 +120,7 @@ function runStepSummary(run: PlatformRun) {
 function RunsPage() {
   const { data: user } = useAuthenticatedUser();
   const canManageRuns = hasPermission(user, "runs:manage");
+  const canViewApprovals = hasPermission(user, "approvals:view");
   const { runId: linkedRunId } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [runs, setRuns] = useState<PlatformRun[]>([]);
@@ -141,7 +142,7 @@ function RunsPage() {
       try {
         const [nextRuns, nextApprovals] = await Promise.all([
           platformApi.listRuns(),
-          platformApi.listApprovals(),
+          canViewApprovals ? platformApi.listApprovals() : Promise.resolve([]),
         ]);
         setRuns(nextRuns);
         setApprovals(nextApprovals);
@@ -157,7 +158,7 @@ function RunsPage() {
         setLoading(false);
       }
     },
-    [linkedRunId],
+    [canViewApprovals, linkedRunId],
   );
 
   useEffect(() => {
