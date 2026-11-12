@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { platformApi, type SoftwareComponent } from "@/lib/platform-api";
-import { hasPermission } from "@/auth/authorization";
+import { hasPermission, isViewerOnly } from "@/auth/authorization";
 import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 
 export const Route = createFileRoute("/applications/")({
@@ -54,7 +54,7 @@ const resourceOptions = ["PostgreSQL", "Redis", "S3 bucket", "SQS queue", "OpenS
 
 function ApplicationsPage() {
   const { data: user } = useAuthenticatedUser();
-  const canCreateApplication = hasPermission(user, "application:create");
+  const canCreateApplication = hasPermission(user, "application:create") && !isViewerOnly(user);
   const [query, setQuery] = useState("");
   const [step, setStep] = useState(0);
   const [open, setOpen] = useState(false);

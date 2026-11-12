@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { platformApi, platformApiUrl, type PlatformWorkflowDraft } from "@/lib/platform-api";
-import { hasPermission } from "@/auth/authorization";
+import { hasPermission, isViewerOnly } from "@/auth/authorization";
 import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 
 export const Route = createFileRoute("/workflows/my-workflows")({
@@ -55,6 +55,7 @@ function workflowDescription(draft: PlatformWorkflowDraft) {
 
 function MyWorkflowsPage() {
   const { data: user } = useAuthenticatedUser();
+  const canCreateWorkflow = hasPermission(user, "workflow:create") && !isViewerOnly(user);
   const canPublish = hasPermission(user, "workflow:publish");
   const canDelete = hasPermission(user, "workflow:delete");
   const [workflows, setWorkflows] = useState<OwnedWorkflow[]>([]);
@@ -166,11 +167,13 @@ function MyWorkflowsPage() {
         title="Your workflow workspace"
         description="Open, edit, save, and publish the workflows you created in Orchestra"
         action={
-          <Button asChild size="sm" className="gap-1.5">
-            <Link to="/workflows">
-              <Plus className="size-3.5" /> Create workflow
-            </Link>
-          </Button>
+          canCreateWorkflow ? (
+            <Button asChild size="sm" className="gap-1.5">
+              <Link to="/workflows">
+                <Plus className="size-3.5" /> Create workflow
+              </Link>
+            </Button>
+          ) : null
         }
       />
 

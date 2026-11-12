@@ -4,6 +4,11 @@ export function hasPermission(user: AuthenticatedUser | undefined, permission: s
   return Boolean(user?.permissions?.includes("*") || user?.permissions?.includes(permission));
 }
 
+export function isViewerOnly(user: AuthenticatedUser | undefined): boolean {
+  const roles = user?.roles ?? [];
+  return roles.includes("viewer") && !roles.includes("admin") && !roles.includes("dev");
+}
+
 export function hasAnyPermission(
   user: AuthenticatedUser | undefined,
   ...permissions: string[]
