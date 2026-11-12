@@ -26,6 +26,7 @@ import { AppShell } from "@/components/orchestra/AppShell";
 import { HealthPill, Metric, SectionTitle, StatusPill } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { hasPermission, isViewerOnly } from "@/auth/authorization";
 import {
   getAuthenticatedUserDisplayName,
   useAuthenticatedUser,
@@ -123,6 +124,10 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const { data: authenticatedUser, isLoading: userLoading } = useAuthenticatedUser();
+  const canCreateApplication =
+    hasPermission(authenticatedUser, "application:create") && !isViewerOnly(authenticatedUser);
+  const canOpenWorkflowCanvas =
+    hasPermission(authenticatedUser, "workflow:canvas:view") && !isViewerOnly(authenticatedUser);
   const authenticatedUserName = userLoading
     ? "…"
     : getAuthenticatedUserDisplayName(authenticatedUser);
@@ -185,9 +190,11 @@ function Dashboard() {
       title="Control plane overview"
       breadcrumb={["valuemomentum", "dashboard"]}
       actions={
-        <Button asChild size="sm" variant="outline">
-          <Link to="/applications">New application</Link>
-        </Button>
+        canCreateApplication ? (
+          <Button asChild size="sm" variant="outline">
+            <Link to="/applications">New application</Link>
+          </Button>
+        ) : null
       }
     >
       <div className="space-y-6">
@@ -210,9 +217,11 @@ function Dashboard() {
                 Git release.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button asChild size="sm">
-                  <Link to="/workflows">Open workflow canvas</Link>
-                </Button>
+                {canOpenWorkflowCanvas ? (
+                  <Button asChild size="sm">
+                    <Link to="/workflows">Open workflow canvas</Link>
+                  </Button>
+                ) : null}
               </div>
             </div>
           </div>
