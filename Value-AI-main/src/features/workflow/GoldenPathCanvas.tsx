@@ -39,6 +39,8 @@ import { AppShell } from "@/components/orchestra/AppShell";
 import { Pill } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { hasPermission } from "@/auth/authorization";
+import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 import {
   type GoldenPath,
   type GoldenPathNode,
@@ -440,6 +442,8 @@ function GoldenPathWorkspace({
   goldenPathSlug?: string;
   workflowId?: string;
 }) {
+  const { data: user } = useAuthenticatedUser();
+  const canDuplicate = hasPermission(user, "workflow:duplicate");
   const locked = Boolean(goldenPathSlug);
   const [goldenPath, setGoldenPath] = useState<GoldenPath | null>(null);
   const [workflow, setWorkflow] = useState<PlatformWorkflow | null>(null);
@@ -697,14 +701,16 @@ function GoldenPathWorkspace({
               <Pill variant="info">
                 <Lock className="mr-1 size-3" /> Locked
               </Pill>
-              <Button
-                size="sm"
-                className="gap-1.5"
-                disabled={duplicating}
-                onClick={() => void duplicate()}
-              >
-                <Copy className="size-3.5" /> {duplicating ? "Duplicating…" : "Duplicate"}
-              </Button>
+              {canDuplicate ? (
+                <Button
+                  size="sm"
+                  className="gap-1.5"
+                  disabled={duplicating}
+                  onClick={() => void duplicate()}
+                >
+                  <Copy className="size-3.5" /> {duplicating ? "Duplicating…" : "Duplicate"}
+                </Button>
+              ) : null}
             </>
           ) : (
             <>
