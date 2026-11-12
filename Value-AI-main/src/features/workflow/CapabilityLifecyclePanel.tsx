@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { hasPermission } from "@/auth/authorization";
 import { Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 import {
   platformApi,
   type CapabilityCandidate,
@@ -184,6 +186,10 @@ function DetailField({ label, value }: { label: string; value: ReactNode }) {
 }
 
 export function CapabilityLifecyclePanel() {
+  const { data: user } = useAuthenticatedUser();
+  const canViewCandidates = hasPermission(user, "security:view");
+  const canReviewCapabilities = hasPermission(user, "capability:review");
+  const canProcessOutbox = hasPermission(user, "catalog:outbox:process");
   const [candidates, setCandidates] = useState<CapabilityCandidate[]>([]);
   const [runs, setRuns] = useState<CapabilityDiscoveryRun[]>([]);
   const [runDetail, setRunDetail] = useState<CapabilityDiscoveryRun | null>(null);
@@ -204,61 +210,78 @@ export function CapabilityLifecyclePanel() {
   const currentOutbox = useMemo(() => latestPublicationEvents(outbox), [outbox]);
   const historicalOutboxCount = outbox.length - currentOutbox.length;
 
-  const load = useCallback(async (selectedId?: string) => {
-    const [candidateResult, developmentResult, uatResult, productionResult, outboxResult, runResult] =
-      await Promise.allSettled([
-        platformApi.listCapabilityCandidates(),
+  const load = useCallback(
+    async (selectedId?: string) => {
+      const candidateRequest = canViewCandidates
+        ? platformApi.listCapabilityCandidates()
+        : Promise.resolve({ items: [] as CapabilityCandidate[] });
+      const publicationRequest = canReviewCapabilities
+        ? platformApi.getCapabilityOutbox()
+        : Promise.resolve({ events: [] as CapabilityOutboxEvent[] });
+      const [
+        candidateResult,
+        developmentResult,
+        uatResult,
+        productionResult,
+        outboxResult,
+        runResult,
+      ] = await Promise.allSettled([
+        candidateRequest,
         platformApi.listEffectiveCapabilities("development"),
         platformApi.listEffectiveCapabilities("uat"),
         platformApi.listEffectiveCapabilities("production"),
-        platformApi.getCapabilityOutbox(),
+        publicationRequest,
         platformApi.listCapabilityDiscoveryRuns(),
       ]);
-    const failures: string[] = [];
-    const message = (label: string, reason: unknown) =>
-      `${label}: ${reason instanceof Error ? reason.message : "request failed"}`;
+      const failures: string[] = [];
+      const message = (label: string, reason: unknown) =>
+        `${label}: ${reason instanceof Error ? reason.message : "request failed"}`;
 
-    if (candidateResult.status === "fulfilled") setCandidates(candidateResult.value.items);
-    else failures.push(message("Candidates", candidateResult.reason));
+      if (candidateResult.status === "fulfilled") setCandidates(candidateResult.value.items);
+      else failures.push(message("Candidates", candidateResult.reason));
 
-    const effectiveItems: EffectiveCapability[] = [];
-    for (const [label, result] of [
-      ["Development capabilities", developmentResult],
-      ["UAT capabilities", uatResult],
-      ["Production capabilities", productionResult],
-    ] as const) {
-      if (result.status === "fulfilled") effectiveItems.push(...result.value.items);
-      else failures.push(message(label, result.reason));
-    }
-    setEffective([
-      ...new Map(
-        effectiveItems.map((item) => [`${item.capabilityId}:${item.digest}`, item]),
-      ).values(),
-    ]);
-
-    if (outboxResult.status === "fulfilled") setOutbox(outboxResult.value.events);
-    else failures.push(message("Publication status", outboxResult.reason));
-    if (runResult.status === "fulfilled") setRuns(runResult.value.items);
-    else failures.push(message("Discovery runs", runResult.reason));
-
-    if (selectedId) {
-      try {
-        const detail = await platformApi.getCapabilityCandidate(selectedId);
-        setSelected(detail);
-        setSelectedCapabilityId(detail.capabilityId);
-        try {
-          setRunDetail(await platformApi.getCapabilityDiscoveryRun(detail.discoveryRunId));
-        } catch (reason) {
-          failures.push(message("Discovery evidence", reason));
-        }
-      } catch (reason) {
-        failures.push(message("Selected capability", reason));
+      const effectiveItems: EffectiveCapability[] = [];
+      for (const [label, result] of [
+        ["Development capabilities", developmentResult],
+        ["UAT capabilities", uatResult],
+        ["Production capabilities", productionResult],
+      ] as const) {
+        if (result.status === "fulfilled") effectiveItems.push(...result.value.items);
+        else failures.push(message(label, result.reason));
       }
-    }
-    setError(
-      failures.length ? `Some catalog data could not be loaded. ${failures.join(" ")}` : undefined,
-    );
-  }, []);
+      setEffective([
+        ...new Map(
+          effectiveItems.map((item) => [`${item.capabilityId}:${item.digest}`, item]),
+        ).values(),
+      ]);
+
+      if (outboxResult.status === "fulfilled") setOutbox(outboxResult.value.events);
+      else failures.push(message("Publication status", outboxResult.reason));
+      if (runResult.status === "fulfilled") setRuns(runResult.value.items);
+      else failures.push(message("Discovery runs", runResult.reason));
+
+      if (selectedId) {
+        try {
+          const detail = await platformApi.getCapabilityCandidate(selectedId);
+          setSelected(detail);
+          setSelectedCapabilityId(detail.capabilityId);
+          try {
+            setRunDetail(await platformApi.getCapabilityDiscoveryRun(detail.discoveryRunId));
+          } catch (reason) {
+            failures.push(message("Discovery evidence", reason));
+          }
+        } catch (reason) {
+          failures.push(message("Selected capability", reason));
+        }
+      }
+      setError(
+        failures.length
+          ? `Some catalog data could not be loaded. ${failures.join(" ")}`
+          : undefined,
+      );
+    },
+    [canReviewCapabilities, canViewCandidates],
+  );
 
   useEffect(() => {
     void load();
@@ -370,7 +393,9 @@ export function CapabilityLifecyclePanel() {
         riskLevel: capability.riskLevel,
         operationType: capability.operationType,
         status:
-          capability.availability === "available" ? "Available" : titleCase(capability.availability),
+          capability.availability === "available"
+            ? "Available"
+            : titleCase(capability.availability),
         statusTone: capability.availability === "available" ? "success" : "warning",
         effective: { ...capability, supportedEnvironments: [...environments] },
         candidate: existing?.candidate,
@@ -388,7 +413,9 @@ export function CapabilityLifecyclePanel() {
       if (current?.candidate) continue;
       const insight = insights.get(`${candidate.capabilityId}@${candidate.version}`);
       const state = candidateStatus(candidate);
-      const hasPendingRevision = Boolean(current?.effective && current.effective.digest !== candidate.digest);
+      const hasPendingRevision = Boolean(
+        current?.effective && current.effective.digest !== candidate.digest,
+      );
       byId.set(candidate.capabilityId, {
         id: candidate.capabilityId,
         title: current?.title || insight?.nodeLabel || capabilityName(candidate.capabilityId),
@@ -682,7 +709,9 @@ export function CapabilityLifecyclePanel() {
                       {selectedItem.id}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <Pill>{selectedItem.candidate?.version ?? selectedItem.effective?.version}</Pill>
+                      <Pill>
+                        {selectedItem.candidate?.version ?? selectedItem.effective?.version}
+                      </Pill>
                       <Pill>{selectedItem.domain}</Pill>
                       <Pill>{selectedItem.adapter}</Pill>
                     </div>
@@ -719,7 +748,10 @@ export function CapabilityLifecyclePanel() {
                           "See output schema"
                         }
                       />
-                      <DetailField label="Operation" value={titleCase(selectedItem.operationType)} />
+                      <DetailField
+                        label="Operation"
+                        value={titleCase(selectedItem.operationType)}
+                      />
                       <DetailField label="Risk" value={titleCase(selectedItem.riskLevel)} />
                       <DetailField
                         label="Digest"
@@ -801,11 +833,15 @@ export function CapabilityLifecyclePanel() {
                     <div>
                       <p className="text-sm font-semibold">Review this revision</p>
                       <p className="text-xs text-muted-foreground">
-                        Decisions apply to this exact digest: {shortDigest(selectedCandidate.digest)}
+                        Decisions apply to this exact digest:{" "}
+                        {shortDigest(selectedCandidate.digest)}
                       </p>
                     </div>
                     {selectedCandidate.validationStatus === "FAILED" && (
-                      <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                      <div
+                        role="alert"
+                        className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm"
+                      >
                         <p className="font-semibold text-destructive">
                           Validation failed. Fix these checks before approval:
                         </p>
@@ -836,7 +872,9 @@ export function CapabilityLifecyclePanel() {
                         onClick={() =>
                           void act(
                             () =>
-                              platformApi.validateCapabilityCandidate(selectedCandidate.candidateId),
+                              platformApi.validateCapabilityCandidate(
+                                selectedCandidate.candidateId,
+                              ),
                             "Validation passed",
                             true,
                           )
@@ -1029,14 +1067,16 @@ export function CapabilityLifecyclePanel() {
                     Import fixture
                   </Button>
                 ) : null}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void processOutbox()}
-                >
-                  Process outbox
-                </Button>
+                {canProcessOutbox ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void processOutbox()}
+                  >
+                    Process outbox
+                  </Button>
+                ) : null}
               </div>
               {currentOutbox.map((event) => (
                 <div key={event.eventId} className="rounded-xl border border-border p-3 text-xs">
