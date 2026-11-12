@@ -47,7 +47,7 @@ pipelines:
               --show-error \
               --location \
               --header "Authorization: Bearer $GITOPS_REPO_TOKEN" \
-              "$GITOPS_API/src/main/values.yaml" \
+              "$GITOPS_API/src/dev/values.yaml" \
               --output "$GITOPS_VALUES"
           - yq -e '.valueaiFrontend.image' "$GITOPS_VALUES" > /dev/null
           - yq -i '.valueaiFrontend.image = strenv(DEPLOY_IMAGE)' "$GITOPS_VALUES"
