@@ -450,13 +450,61 @@ function IntegrationHubPage() {
         {canAdd ? (
           <button
             type="button"
-            onClick={() => setShowConnectionOptions(true)}
+            aria-expanded={showConnectionOptions}
+            aria-controls="integration-connection-options"
+            onClick={() => setShowConnectionOptions((visible) => !visible)}
             className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm"
           >
-            Add integration
+            {showConnectionOptions ? "Hide options" : "Add integration"}
           </button>
         ) : null}
       </div>
+
+      {showConnectionOptions && (
+        <div id="integration-connection-options" className="mb-8">
+          <SectionTitle
+            title="Supported IDPs"
+            description="Pre-built connection paths for well-known internal developer platforms"
+          />
+          <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {knownIdps.map((idp) => (
+              <KnownIdpCard
+                key={idp.id}
+                idp={idp}
+                connected={Boolean(connectedEntries[idp.id])}
+                onConfigure={() => setActiveSheet({ kind: "known", idp })}
+              />
+            ))}
+          </div>
+
+          <SectionTitle
+            title="Custom IDP"
+            description="Connect a platform of your own, either through an agent or a direct API key"
+          />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {customIdpOptions.map((option) => (
+              <CustomIdpCard
+                key={option.id}
+                option={option}
+                connected={
+                  option.id === "agent_based"
+                    ? agentCount > 0
+                    : Boolean(connectedEntries[option.id])
+                }
+                onConfigure={() =>
+                  setActiveSheet({
+                    kind: "custom",
+                    option,
+                    ...(option.id === "agent_based"
+                      ? { entryId: `agent_based.${crypto.randomUUID()}` }
+                      : {}),
+                  })
+                }
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="Total integrations" value={String(totalEntries)} />
@@ -505,52 +553,6 @@ function IntegrationHubPage() {
         <div className="panel mb-8 p-6 text-sm text-muted-foreground">
           No integrations connected yet.
         </div>
-      )}
-
-      {showConnectionOptions && (
-        <>
-          <SectionTitle
-            title="Supported IDPs"
-            description="Pre-built connection paths for well-known internal developer platforms"
-          />
-          <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {knownIdps.map((idp) => (
-              <KnownIdpCard
-                key={idp.id}
-                idp={idp}
-                connected={Boolean(connectedEntries[idp.id])}
-                onConfigure={() => setActiveSheet({ kind: "known", idp })}
-              />
-            ))}
-          </div>
-
-          <SectionTitle
-            title="Custom IDP"
-            description="Connect a platform of your own, either through an agent or a direct API key"
-          />
-          <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {customIdpOptions.map((option) => (
-              <CustomIdpCard
-                key={option.id}
-                option={option}
-                connected={
-                  option.id === "agent_based"
-                    ? agentCount > 0
-                    : Boolean(connectedEntries[option.id])
-                }
-                onConfigure={() =>
-                  setActiveSheet({
-                    kind: "custom",
-                    option,
-                    ...(option.id === "agent_based"
-                      ? { entryId: `agent_based.${crypto.randomUUID()}` }
-                      : {}),
-                  })
-                }
-              />
-            ))}
-          </div>
-        </>
       )}
 
       {activeSheet?.kind === "known" && (

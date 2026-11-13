@@ -343,7 +343,7 @@ function TemplatesPage() {
                     </p>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-2">
-                    {hasPermission(user, "workflow:canvas:view") ? (
+                    {hasPermission(user, "workflow:published:view") ? (
                       <Button asChild size="sm" variant="outline" className="gap-1.5">
                         <Link
                           to="/workflows/custom/$workflowId"

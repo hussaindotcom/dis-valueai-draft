@@ -126,8 +126,9 @@ function pagePermissions(pathname: string): string[] {
     return ["application:view"];
   }
   if (path === "/observability") return ["observability:view"];
-  if (path === "/workflows" || path.startsWith("/workflows/custom/")) {
-    return ["workflow:canvas:view"];
+  if (path === "/workflows") return ["workflow:canvas:view"];
+  if (path.startsWith("/workflows/custom/")) {
+    return ["workflow:canvas:view", "workflow:published:view"];
   }
   if (path === "/workflows/my-workflows") return ["workflow:saved:view"];
   if (path === "/workflows/templates" || path.startsWith("/workflows/golden-paths/")) {

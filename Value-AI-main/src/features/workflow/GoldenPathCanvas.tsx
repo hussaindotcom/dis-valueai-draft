@@ -444,7 +444,8 @@ function GoldenPathWorkspace({
 }) {
   const { data: user } = useAuthenticatedUser();
   const canDuplicate = hasPermission(user, "workflow:duplicate");
-  const locked = Boolean(goldenPathSlug);
+  const publishedReadOnly = Boolean(workflowId) && !hasPermission(user, "workflow:saved:view");
+  const locked = Boolean(goldenPathSlug) || publishedReadOnly;
   const [goldenPath, setGoldenPath] = useState<GoldenPath | null>(null);
   const [workflow, setWorkflow] = useState<PlatformWorkflow | null>(null);
   const [workflowName, setWorkflowName] = useState("Workflow");
@@ -497,21 +498,47 @@ function GoldenPathWorkspace({
           workflow: null,
           source: {},
         }))
-      : platformApi.getWorkflowDraft(workflowId!).then((draft) => ({
-          name: draft.workflow.name,
-          summary: draft.definition.summary,
-          definitions: draft.definition.nodes,
-          path: null,
-          workflow: draft.workflow,
-          source: {
-            ...(draft.definition.source_golden_path
-              ? { source_golden_path: draft.definition.source_golden_path }
-              : {}),
-            ...(draft.definition.source_golden_path_version
-              ? { source_golden_path_version: draft.definition.source_golden_path_version }
-              : {}),
-          },
-        }));
+      : publishedReadOnly
+        ? Promise.all([
+            platformApi.getWorkflow(workflowId!),
+            platformApi.listWorkflowVersions(workflowId!),
+          ]).then(([publishedWorkflow, versions]) => {
+            const publishedVersion = versions[0];
+            if (!publishedVersion) throw new Error("No published version is available.");
+            return {
+              name: publishedWorkflow.name,
+              summary: publishedVersion.definition.summary,
+              definitions: publishedVersion.definition.nodes,
+              path: null,
+              workflow: publishedWorkflow,
+              source: {
+                ...(publishedVersion.definition.source_golden_path
+                  ? { source_golden_path: publishedVersion.definition.source_golden_path }
+                  : {}),
+                ...(publishedVersion.definition.source_golden_path_version
+                  ? {
+                      source_golden_path_version:
+                        publishedVersion.definition.source_golden_path_version,
+                    }
+                  : {}),
+              },
+            };
+          })
+        : platformApi.getWorkflowDraft(workflowId!).then((draft) => ({
+            name: draft.workflow.name,
+            summary: draft.definition.summary,
+            definitions: draft.definition.nodes,
+            path: null,
+            workflow: draft.workflow,
+            source: {
+              ...(draft.definition.source_golden_path
+                ? { source_golden_path: draft.definition.source_golden_path }
+                : {}),
+              ...(draft.definition.source_golden_path_version
+                ? { source_golden_path_version: draft.definition.source_golden_path_version }
+                : {}),
+            },
+          }));
     void load
       .then((result) => {
         if (!active) return;
@@ -540,7 +567,16 @@ function GoldenPathWorkspace({
     return () => {
       active = false;
     };
-  }, [deleteNode, goldenPathSlug, locked, renameNode, setEdges, setNodes, workflowId]);
+  }, [
+    deleteNode,
+    goldenPathSlug,
+    locked,
+    publishedReadOnly,
+    renameNode,
+    setEdges,
+    setNodes,
+    workflowId,
+  ]);
 
   const definition = useMemo<GoldenPath["workflow_definition"]>(() => {
     const incoming = new Map(nodes.map((node) => [node.id, [] as string[]]));
@@ -710,7 +746,7 @@ function GoldenPathWorkspace({
           {locked ? (
             <>
               <Pill variant="info">
-                <Lock className="mr-1 size-3" /> Locked
+                <Lock className="mr-1 size-3" /> {goldenPathSlug ? "Locked" : "Published"}
               </Pill>
               {canDuplicate ? (
                 <Button
@@ -764,11 +800,13 @@ function GoldenPathWorkspace({
               <span className="mono text-[10px] text-muted-foreground">v{goldenPath.version}</span>
             ) : null}
           </div>
-          {locked ? (
+          {goldenPathSlug ? (
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
               {summary} This canonical definition is view-only. Duplicate it to create an editable
               copy.
             </p>
+          ) : locked ? (
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">{summary}</p>
           ) : (
             <div className="mt-2">
               <Input

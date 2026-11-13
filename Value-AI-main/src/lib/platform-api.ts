@@ -514,6 +514,8 @@ export const platformApi = {
     }),
   getWorkflowDraft: (workflowId: string) =>
     request<PlatformWorkflowDraft>(`/workflows/${encodeURIComponent(workflowId)}/draft`),
+  getWorkflow: (workflowId: string) =>
+    request<PlatformWorkflow>(`/workflows/${encodeURIComponent(workflowId)}`),
   listWorkflowVersions: (workflowId: string) =>
     request<PlatformWorkflowVersion[]>(`/workflows/${encodeURIComponent(workflowId)}/versions`),
   listWorkflows: () => request<PlatformWorkflow[]>("/workflows"),

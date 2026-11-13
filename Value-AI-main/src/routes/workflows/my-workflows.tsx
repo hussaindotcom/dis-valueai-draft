@@ -321,9 +321,7 @@ function MyWorkflowsPage() {
                     <Send className="size-3.5" />
                     {publishingId === workflow.id
                       ? "Publishing..."
-                      : hasPermission(user, "workflow:publish")
-                        ? `Publish v${draft.latestVersion + 1}`
-                        : "Publish"}
+                      : `Publish v${draft.latestVersion + 1}`}
                   </Button>
                 ) : null}
                 {pendingWorkflowIds.has(workflow.id) ? (
