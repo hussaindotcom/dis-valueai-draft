@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { platformApi, platformApiUrl, type PlatformWorkflowDraft } from "@/lib/platform-api";
-import { hasPermission, hasAnyPermission, isViewerOnly } from "@/auth/authorization";
+import { canRequestWorkflowPublish, hasPermission, isViewerOnly } from "@/auth/authorization";
 import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 
 export const Route = createFileRoute("/workflows/my-workflows")({
@@ -56,7 +56,7 @@ function workflowDescription(draft: PlatformWorkflowDraft) {
 function MyWorkflowsPage() {
   const { data: user } = useAuthenticatedUser();
   const canCreateWorkflow = hasPermission(user, "workflow:create") && !isViewerOnly(user);
-  const canPublish = hasAnyPermission(user, "workflow:publish", "workflow:publish:request");
+  const canPublish = hasPermission(user, "workflow:publish") || canRequestWorkflowPublish(user);
   const canDelete = hasPermission(user, "workflow:delete");
   const [workflows, setWorkflows] = useState<OwnedWorkflow[]>([]);
   const [search, setSearch] = useState("");
@@ -320,10 +320,10 @@ function MyWorkflowsPage() {
                   >
                     <Send className="size-3.5" />
                     {publishingId === workflow.id
-                      ? "Submitting..."
+                      ? "Publishing..."
                       : hasPermission(user, "workflow:publish")
                         ? `Publish v${draft.latestVersion + 1}`
-                        : "Request publish"}
+                        : "Publish"}
                   </Button>
                 ) : null}
                 {pendingWorkflowIds.has(workflow.id) ? (

@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UserProfileMenu } from "@/components/orchestra/UserProfileMenu";
-import { hasPermission } from "@/auth/authorization";
+import { canRequestWorkflowPublish, hasPermission } from "@/auth/authorization";
 import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 import {
   DropdownMenu,
@@ -52,7 +52,7 @@ export function WorkflowHeader({
   const { data: user } = useAuthenticatedUser();
   const canEdit = hasPermission(user, "workflow:edit");
   const canPublish = hasPermission(user, "workflow:publish");
-  const canRequestPublish = hasPermission(user, "workflow:publish:request");
+  const canRequestPublish = canRequestWorkflowPublish(user);
   const canRun = hasPermission(user, "workflow:run");
   const canCreate = hasPermission(user, "workflow:create");
   const canDelete = hasPermission(user, "workflow:delete");
@@ -169,7 +169,7 @@ export function WorkflowHeader({
             className="h-8 gap-1.5 border border-white/60 bg-white/25 px-3 text-foreground shadow-none hover:!bg-white/25 hover:!text-foreground"
           >
             <Send className="size-3.5" />
-            {canPublish ? "Publish" : "Request publish approval"}
+            Publish
           </Button>
         ) : null}
         {canDelete ? (

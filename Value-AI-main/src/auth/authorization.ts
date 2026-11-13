@@ -15,3 +15,7 @@ export function hasAnyPermission(
 ): boolean {
   return permissions.some((permission) => hasPermission(user, permission));
 }
+
+export function canRequestWorkflowPublish(user: AuthenticatedUser | undefined): boolean {
+  return hasPermission(user, "workflow:publish:request") || user?.roles?.includes("dev") === true;
+}
