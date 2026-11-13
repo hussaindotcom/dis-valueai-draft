@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { platformApi, platformApiUrl, type PlatformWorkflowDraft } from "@/lib/platform-api";
-import { hasPermission, isViewerOnly } from "@/auth/authorization";
+import { hasPermission, hasAnyPermission, isViewerOnly } from "@/auth/authorization";
 import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 
 export const Route = createFileRoute("/workflows/my-workflows")({
@@ -56,7 +56,7 @@ function workflowDescription(draft: PlatformWorkflowDraft) {
 function MyWorkflowsPage() {
   const { data: user } = useAuthenticatedUser();
   const canCreateWorkflow = hasPermission(user, "workflow:create") && !isViewerOnly(user);
-  const canPublish = hasPermission(user, "workflow:publish");
+  const canPublish = hasAnyPermission(user, "workflow:publish", "workflow:publish:request");
   const canDelete = hasPermission(user, "workflow:delete");
   const [workflows, setWorkflows] = useState<OwnedWorkflow[]>([]);
   const [search, setSearch] = useState("");
@@ -66,15 +66,24 @@ function MyWorkflowsPage() {
   const [workflowToDelete, setWorkflowToDelete] = useState<PlatformWorkflowDraft | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [pendingWorkflowIds, setPendingWorkflowIds] = useState<Set<string>>(new Set());
 
   const loadWorkflows = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const records = await platformApi.listWorkflows();
-      const owned = records.filter(
-        (workflow) => workflow.golden_path_id === null && workflow.created_by === "platform.user",
+      const [records, publishRequests] = await Promise.all([
+        platformApi.listWorkflows(),
+        canPublish ? platformApi.listWorkflowPublishRequests() : Promise.resolve([]),
+      ]);
+      setPendingWorkflowIds(
+        new Set(
+          publishRequests
+            .filter((request) => request.status === "pending")
+            .map((request) => request.workflow_id),
+        ),
       );
+      const owned = records.filter((workflow) => workflow.golden_path_id === null);
       const drafts = await Promise.all(
         owned.map(async (workflow) => {
           const versions = await platformApi.listWorkflowVersions(workflow.id);
@@ -108,7 +117,7 @@ function MyWorkflowsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canPublish]);
 
   useEffect(() => {
     void loadWorkflows();
@@ -147,10 +156,18 @@ function MyWorkflowsPage() {
   const publishWorkflow = async (draft: OwnedWorkflow) => {
     setPublishingId(draft.workflow.id);
     try {
-      const version = await platformApi.publish(draft.workflow.id);
-      toast.success(`${draft.workflow.name} v${version.version} published`, {
-        description: "The workflow is now reusable from Golden Paths.",
-      });
+      const result = await platformApi.publish(draft.workflow.id);
+      toast.success(
+        result.status === "published"
+          ? `${draft.workflow.name} v${result.version} published`
+          : `${draft.workflow.name} sent for approval`,
+        {
+          description:
+            result.status === "published"
+              ? "The workflow is now available under Published Workflows."
+              : "An administrator can review the request from Approvals.",
+        },
+      );
       await loadWorkflows();
     } catch (publishError) {
       toast.error("Unable to publish workflow", {
@@ -232,8 +249,8 @@ function MyWorkflowsPage() {
               {workflows.length ? "No workflows match these filters" : "No saved workflows yet"}
             </h2>
             <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-muted-foreground">
-              Save a workflow from the canvas to keep it here. Publish it when it is ready to become
-              a reusable Golden Path.
+              Save a workflow from the canvas to keep it here. Publish it when it is ready to appear
+              under Published Workflows.
             </p>
           </div>
         </div>
@@ -293,7 +310,7 @@ function MyWorkflowsPage() {
                     <FilePenLine className="size-3.5" /> Open editor
                   </Link>
                 </Button>
-                {canPublish ? (
+                {canPublish && !pendingWorkflowIds.has(workflow.id) ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -303,9 +320,14 @@ function MyWorkflowsPage() {
                   >
                     <Send className="size-3.5" />
                     {publishingId === workflow.id
-                      ? "Publishing..."
-                      : `Publish v${draft.latestVersion + 1}`}
+                      ? "Submitting..."
+                      : hasPermission(user, "workflow:publish")
+                        ? `Publish v${draft.latestVersion + 1}`
+                        : "Request publish"}
                   </Button>
+                ) : null}
+                {pendingWorkflowIds.has(workflow.id) ? (
+                  <Pill variant="warning">approval pending</Pill>
                 ) : null}
                 {canDelete ? (
                   <Button

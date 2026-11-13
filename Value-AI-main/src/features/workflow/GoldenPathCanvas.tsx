@@ -602,10 +602,16 @@ function GoldenPathWorkspace({
     setSaving(true);
     try {
       await platformApi.updateWorkflowDraft(workflow.id, workflowName, summary, definition);
-      await platformApi.publish(workflow.id);
-      toast.success("Custom workflow published", {
-        description: "It is now available as a reusable Golden Path.",
-      });
+      const result = await platformApi.publish(workflow.id);
+      toast.success(
+        result.status === "published" ? "Custom workflow published" : "Publish request submitted",
+        {
+          description:
+            result.status === "published"
+              ? "It is now available under Published Workflows."
+              : "An administrator can review the request from Approvals.",
+        },
+      );
     } catch (publishError) {
       toast.error("Unable to publish workflow", {
         description: publishError instanceof Error ? publishError.message : "Unknown error",

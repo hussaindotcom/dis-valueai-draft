@@ -85,7 +85,12 @@ const nav: {
         icon: ScrollText,
         permissions: ["runs:view", "golden_path_runs:view"],
       },
-      { label: "Approvals", to: "/approvals", icon: ShieldCheck, permissions: ["approvals:view"] },
+      {
+        label: "Approvals",
+        to: "/approvals",
+        icon: ShieldCheck,
+        permissions: ["approvals:view", "workflow:publish:request:view"],
+      },
     ],
   },
   {
@@ -129,7 +134,7 @@ function pagePermissions(pathname: string): string[] {
     return ["golden_path:view"];
   }
   if (path === "/workflows/runs") return ["runs:view", "golden_path_runs:view"];
-  if (path === "/approvals") return ["approvals:view"];
+  if (path === "/approvals") return ["approvals:view", "workflow:publish:request:view"];
   if (path === "/catalog") return ["catalog:view"];
   if (path === "/git") return ["git:view"];
   if (path === "/security") return ["security:view"];

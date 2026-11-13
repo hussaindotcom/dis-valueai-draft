@@ -134,10 +134,7 @@ function TemplatesPage() {
         platformApi.listWorkflows(),
       ]);
       const custom = workflows.filter(
-        (workflow) =>
-          workflow.golden_path_id === null &&
-          workflow.created_by === "platform.user" &&
-          workflow.status === "published",
+        (workflow) => workflow.golden_path_id === null && workflow.status === "published",
       );
       const drafts = await Promise.all(
         custom.map(async (workflow) => {
@@ -310,7 +307,7 @@ function TemplatesPage() {
         <section className="mt-8">
           <SectionTitle
             title="Published workflows"
-            description="User-created workflows promoted into reusable Golden Paths"
+            description="User-created workflows published for reuse, with their authors labeled."
             action={<Pill>{customWorkflows.length} reusable</Pill>}
           />
           <div className="grid gap-4 lg:grid-cols-3">
@@ -337,7 +334,10 @@ function TemplatesPage() {
                     <span className="mono text-[10px] text-muted-foreground">
                       v{draft.latestVersion} · {draft.definition.nodes.length} steps
                     </span>
-                    <Pill>{workflow.status}</Pill>
+                    <div className="flex items-center gap-1.5">
+                      <Pill variant="success">{workflow.status}</Pill>
+                      <Pill>{workflow.created_by}</Pill>
+                    </div>
                     <p className="hidden">
                       {workflow.status} · {new Date(workflow.updated_at).toLocaleString()}
                     </p>

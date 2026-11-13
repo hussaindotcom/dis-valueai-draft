@@ -113,9 +113,9 @@ export const workflowService = {
   },
   async publish(payload: WorkflowPayload, description = this.rememberedDescription() ?? "") {
     const { workflowId } = await this.save(payload, description);
-    await platformApi.publish(workflowId);
-    writeSavedWorkflow(payload, "published");
-    return { mode: "api" as const, workflowId };
+    const result = await platformApi.publish(workflowId);
+    writeSavedWorkflow(payload, result.status === "published" ? "published" : "draft");
+    return { mode: "api" as const, workflowId, ...result };
   },
   async delete(workflowId: string) {
     const backendWorkflowId = localStorage.getItem(backendWorkflowIdKey);

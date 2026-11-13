@@ -166,6 +166,33 @@ export type PlatformApproval = {
   note: string | null;
 };
 
+export type WorkflowPublishRequest = {
+  id: string;
+  workflow_id: string;
+  workflow_name: string;
+  requested_by: string;
+  status: "pending" | "approved" | "rejected";
+  definition: GoldenPath["workflow_definition"];
+  requested_at: string;
+  decided_at: string | null;
+  decided_by: string | null;
+  decision_note: string | null;
+  published_version: number | null;
+};
+
+export type WorkflowPublishResult =
+  | {
+      status: "published";
+      id: string;
+      workflow_id: string;
+      version: number;
+    }
+  | {
+      status: "pending";
+      request_id: string;
+      workflow_id: string;
+    };
+
 export type SoftwareComponent = {
   id: string;
   slug: string;
@@ -482,10 +509,9 @@ export const platformApi = {
       body: JSON.stringify({ name, configuration, created_by: "platform.user" }),
     }),
   publish: (workflowId: string) =>
-    request<{ id: string; version: number }>(
-      `/workflows/${encodeURIComponent(workflowId)}/publish`,
-      { method: "POST" },
-    ),
+    request<WorkflowPublishResult>(`/workflows/${encodeURIComponent(workflowId)}/publish`, {
+      method: "POST",
+    }),
   getWorkflowDraft: (workflowId: string) =>
     request<PlatformWorkflowDraft>(`/workflows/${encodeURIComponent(workflowId)}/draft`),
   listWorkflowVersions: (workflowId: string) =>
@@ -576,6 +602,17 @@ export const platformApi = {
     request<SoftwareComponent>(`/components/${encodeURIComponent(componentId)}`),
   listApprovals: (status?: PlatformApproval["status"]) =>
     request<PlatformApproval[]>(`/approvals${status ? `?approval_status=${status}` : ""}`),
+  listWorkflowPublishRequests: () =>
+    request<WorkflowPublishRequest[]>("/approvals/workflow-publishes"),
+  decideWorkflowPublishRequest: (
+    requestId: string,
+    decision: "approve" | "reject",
+    note?: string,
+  ) =>
+    request<WorkflowPublishRequest>(
+      `/approvals/workflow-publishes/${encodeURIComponent(requestId)}/${decision}`,
+      { method: "POST", body: JSON.stringify({ note: note ?? null }) },
+    ),
   decideApproval: (approvalId: string, decision: "approve" | "reject", note?: string) =>
     request<PlatformApproval>(`/approvals/${encodeURIComponent(approvalId)}/${decision}`, {
       method: "POST",

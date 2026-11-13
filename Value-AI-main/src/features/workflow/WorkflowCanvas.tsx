@@ -811,12 +811,17 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
       workflowService.rememberDescription(description);
       markAwsCredentialsConfigured();
       setPublishDialogOpen(false);
-      toast.success(`${payload.workflow.name} v${payload.workflow.version} published`, {
-        description:
-          result.mode === "api"
-            ? "Published as a reusable Golden Path."
-            : "Published locally as a reusable Golden Path.",
-      });
+      const publishPending = "status" in result && result.status === "pending";
+      toast.success(
+        publishPending
+          ? `${payload.workflow.name} sent for approval`
+          : `${payload.workflow.name} published`,
+        {
+          description: publishPending
+            ? "An administrator can review the request from Approvals."
+            : "Available under Published Workflows.",
+        },
+      );
     } catch (error) {
       toast.error("Unable to publish workflow", {
         description: error instanceof Error ? error.message : "Unknown error",
