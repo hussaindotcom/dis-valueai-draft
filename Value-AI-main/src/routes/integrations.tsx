@@ -217,14 +217,8 @@ function SavedIntegrationRow({
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <Pill
-          variant={
-            supportsDiscovery(entry.id) ? providerTone : "success"
-          }
-        >
-          {supportsDiscovery(entry.id)
-            ? (entry.providerState ?? "pending")
-            : "Connected"}
+        <Pill variant={supportsDiscovery(entry.id) ? providerTone : "success"}>
+          {supportsDiscovery(entry.id) ? (entry.providerState ?? "pending") : "Connected"}
         </Pill>
         {onDiscover ? (
           <button
@@ -283,7 +277,8 @@ function SavedIntegrationRow({
   );
 }
 
-type ActiveSheet = { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption; entryId?: string };
+type ActiveSheet =
+  { kind: "known"; idp: KnownIdp } | { kind: "custom"; option: CustomIdpOption; entryId?: string };
 
 function entryRoot(resolved: NonNullable<ReturnType<typeof findEntry>>) {
   if (resolved.kind === "known") return resolved.idp.root;
@@ -310,7 +305,9 @@ function IntegrationHubPage() {
       for (const item of saved) {
         const resolved = findEntry(item.entry_id);
         if (!resolved) continue;
-        const name = item.display_name || (resolved.kind === "known" ? resolved.idp.name : resolved.option.name);
+        const name =
+          item.display_name ||
+          (resolved.kind === "known" ? resolved.idp.name : resolved.option.name);
         const detail = resolveLeafLabel(entryRoot(resolved), item.path);
         const discovery = supportsDiscovery(item.entry_id)
           ? await getIdpDiscoveryStatus(item.entry_id)
@@ -395,7 +392,8 @@ function IntegrationHubPage() {
 
   function openFromSavedRow(id: string) {
     const resolved = findEntry(id);
-    if (resolved) setActiveSheet(resolved.kind === "custom" ? { ...resolved, entryId: id } : resolved);
+    if (resolved)
+      setActiveSheet(resolved.kind === "custom" ? { ...resolved, entryId: id } : resolved);
   }
 
   async function handleDisconnect(id: string, name: string) {
@@ -517,11 +515,20 @@ function IntegrationHubPage() {
               <CustomIdpCard
                 key={option.id}
                 option={option}
-                connected={option.id === "agent_based" ? agentCount > 0 : Boolean(connectedEntries[option.id])}
-                onConfigure={() => setActiveSheet({
-                  kind: "custom", option,
-                  ...(option.id === "agent_based" ? { entryId: `agent_based.${crypto.randomUUID()}` } : {}),
-                })}
+                connected={
+                  option.id === "agent_based"
+                    ? agentCount > 0
+                    : Boolean(connectedEntries[option.id])
+                }
+                onConfigure={() =>
+                  setActiveSheet({
+                    kind: "custom",
+                    option,
+                    ...(option.id === "agent_based"
+                      ? { entryId: `agent_based.${crypto.randomUUID()}` }
+                      : {}),
+                  })
+                }
               />
             ))}
           </div>
@@ -558,8 +565,11 @@ function IntegrationHubPage() {
             fields: activeSheet.option.fields,
           }}
           onSaved={(detail, values) =>
-            markConnected(activeSheet.entryId ?? activeSheet.option.id,
-              values?.["display_name"] || activeSheet.option.name, detail)
+            markConnected(
+              activeSheet.entryId ?? activeSheet.option.id,
+              values?.["display_name"] || activeSheet.option.name,
+              detail,
+            )
           }
         />
       )}

@@ -184,6 +184,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   }, []);
 
   useEffect(() => {
+    if (catalogLoading) return undefined;
     if (persistedWorkflowId) {
       let active = true;
       void Promise.all([
@@ -271,7 +272,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
       };
     }
     const saved = workflowService.listSaved().find((item) => item.workflow.id === newWorkflowId);
-    if (!saved) return;
+    if (!saved) return undefined;
     const restoredNodes = saved.workflow.nodes.flatMap((node) => {
       const provider = findProvider(node.providerId);
       if (!provider) return [];
@@ -309,7 +310,8 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     );
     nodeSequence.current = restoredNodes.length;
     if (restoredNodes.length) setPanelOpen(false);
-  }, [persistedWorkflowId, setEdges, setNodes]);
+    return undefined;
+  }, [catalogLoading, persistedWorkflowId, setEdges, setNodes]);
 
   // Capability revisions can disappear between saves. Never retain invisible
   // orphan edges after their pinned source or target node is no longer loadable.
@@ -1244,7 +1246,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
 export function WorkflowCanvas({ workflowId }: { workflowId?: string } = {}) {
   return (
     <ReactFlowProvider>
-      <WorkflowWorkspace workflowId={workflowId} />
+      <WorkflowWorkspace {...(workflowId ? { workflowId } : {})} />
     </ReactFlowProvider>
   );
 }

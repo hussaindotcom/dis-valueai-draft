@@ -10,9 +10,16 @@ export const Route = createFileRoute("/git")({
   head: () => ({
     meta: [
       { title: "Git & releases — Orchestra" },
-      { name: "description", content: "Semantic releases linked to commits, Terraform state snapshots, pull requests and one-click rollback." },
+      {
+        name: "description",
+        content:
+          "Semantic releases linked to commits, Terraform state snapshots, pull requests and one-click rollback.",
+      },
       { property: "og:title", content: "Git & releases — Orchestra" },
-      { property: "og:description", content: "Code and infrastructure versioned together, with rollback to any release." },
+      {
+        property: "og:description",
+        content: "Code and infrastructure versioned together, with rollback to any release.",
+      },
     ],
   }),
   component: GitPage,
@@ -23,16 +30,32 @@ function GitPage() {
     <AppShell title="Git & releases" breadcrumb={["govern", "git"]}>
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="panel p-4 xl:col-span-2">
-          <SectionTitle title="Releases" description="Every deploy creates a tag, a release record and a state snapshot" />
+          <SectionTitle
+            title="Releases"
+            description="Every deploy creates a tag, a release record and a state snapshot"
+          />
           <div className="space-y-2">
             {releases.map((r) => (
-              <div key={`${r.app}-${r.version}`} className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/40 p-3">
+              <div
+                key={`${r.app}-${r.version}`}
+                className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/40 p-3"
+              >
                 <span className="mono text-sm">{r.version}</span>
                 <Pill>{r.app}</Pill>
                 <Pill variant="info">{r.env}</Pill>
-                <span className="mono text-[11px] text-muted-foreground">{r.commit} · {r.branch} · {r.author}</span>
+                <span className="mono text-[11px] text-muted-foreground">
+                  {r.commit} · {r.branch} · {r.author}
+                </span>
                 <Pill
-                  variant={r.status === "deployed" ? "success" : r.status === "rolled_back" ? "danger" : r.status === "deploying" ? "info" : "neutral"}
+                  variant={
+                    r.status === "deployed"
+                      ? "success"
+                      : r.status === "rolled_back"
+                        ? "danger"
+                        : r.status === "deploying"
+                          ? "info"
+                          : "neutral"
+                  }
                   className="ml-auto"
                 >
                   {r.status}
@@ -41,7 +64,11 @@ function GitPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => toast(`Rollback plan generated for ${r.app} ${r.version}`, { description: "approval required before apply" })}
+                  onClick={() =>
+                    toast(`Rollback plan generated for ${r.app} ${r.version}`, {
+                      description: "approval required before apply",
+                    })
+                  }
                 >
                   Roll back
                 </Button>
@@ -52,7 +79,10 @@ function GitPage() {
 
         <div className="space-y-4">
           <div className="panel p-4">
-            <SectionTitle title="Pull requests" description="Infrastructure changes ship as reviewable PRs" />
+            <SectionTitle
+              title="Pull requests"
+              description="Infrastructure changes ship as reviewable PRs"
+            />
             <div className="space-y-2">
               {pullRequests.map((p) => (
                 <div key={p.id} className="rounded-md border border-border bg-background/40 p-2.5">
@@ -67,8 +97,12 @@ function GitPage() {
           <div className="panel p-4">
             <SectionTitle title="Webhooks" />
             <div className="space-y-1.5 mono text-[11px] text-muted-foreground">
-              <p>POST /api/v1/webhooks/github <span className="text-success">active</span></p>
-              <p>POST /api/v1/webhooks/gitlab <span className="text-success">active</span></p>
+              <p>
+                POST /api/v1/webhooks/github <span className="text-success">active</span>
+              </p>
+              <p>
+                POST /api/v1/webhooks/gitlab <span className="text-success">active</span>
+              </p>
               <p>events: push, pull_request, tag_create</p>
             </div>
           </div>

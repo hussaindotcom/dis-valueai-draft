@@ -1,5 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, CheckCircle2, CircleDashed, Clock3, RefreshCw, Search, Square, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  CircleDashed,
+  Clock3,
+  RefreshCw,
+  Search,
+  Square,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
@@ -20,6 +29,7 @@ import {
   platformApiUrl,
   type PlatformApproval,
   type PlatformRun,
+  type PlatformRunSummary,
 } from "@/lib/platform-api";
 import { cn } from "@/lib/utils";
 
@@ -49,14 +59,14 @@ function tone(status: string): "success" | "warning" | "danger" | "info" | "neut
   return "neutral";
 }
 
-function elapsed(run: PlatformRun): string {
+function elapsed(run: PlatformRun | PlatformRunSummary): string {
   if (!run.started_at) return "not started";
   const end = run.finished_at ? new Date(run.finished_at).getTime() : Date.now();
   const seconds = Math.max(0, Math.floor((end - new Date(run.started_at).getTime()) / 1000));
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
-function runName(run: PlatformRun) {
+function runName(run: PlatformRun | PlatformRunSummary) {
   return String(
     run.inputs["service_name"] ??
       run.inputs["database_name"] ??
@@ -98,7 +108,7 @@ function runStatusLabel(status: string) {
   return labels[status] ?? status.replaceAll("_", " ");
 }
 
-function runStepSummary(run: PlatformRun) {
+function runStepSummary(run: PlatformRun | PlatformRunSummary) {
   const failed = run.node_runs.find((node) => node.status === "failed");
   if (failed) return `Stopped at ${failed.label}`;
   if (run.node_runs.length === 0) return "No steps started yet";
@@ -109,8 +119,11 @@ function runStepSummary(run: PlatformRun) {
 function RunsPage() {
   const { runId: linkedRunId } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const [runs, setRuns] = useState<PlatformRun[]>([]);
+  const [runs, setRuns] = useState<PlatformRunSummary[]>([]);
+  const [selectedRun, setSelectedRun] = useState<PlatformRun>();
   const [approvals, setApprovals] = useState<PlatformApproval[]>([]);
+  const [runLimit, setRunLimit] = useState(50);
+  const [hasOlderRuns, setHasOlderRuns] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(linkedRunId ?? null);
   const [filter, setFilter] = useState<RunFilter>(linkedRunId ? "all" : "active");
   const [query, setQuery] = useState("");
@@ -126,15 +139,13 @@ function RunsPage() {
     async (showLoading = false) => {
       if (showLoading) setLoading(true);
       try {
-        const [nextRuns, nextApprovals] = await Promise.all([
-          platformApi.listRuns(),
-          platformApi.listApprovals(),
-        ]);
+        const page = await platformApi.listRuns(runLimit);
+        const nextRuns = page.items;
         setRuns(nextRuns);
-        setApprovals(nextApprovals);
+        setHasOlderRuns(page.pagination.nextOffset !== null);
         setSelectedRunId((current) => {
-          if (linkedRunId && nextRuns.some((run) => run.id === linkedRunId)) return linkedRunId;
-          if (current && nextRuns.some((run) => run.id === current)) return current;
+          if (linkedRunId) return linkedRunId;
+          if (current) return current;
           return nextRuns.find((run) => isActive(run.status))?.id ?? nextRuns[0]?.id ?? null;
         });
         setError(null);
@@ -144,19 +155,44 @@ function RunsPage() {
         setLoading(false);
       }
     },
-    [linkedRunId],
+    [linkedRunId, runLimit],
   );
 
   useEffect(() => {
     void loadRuns(true);
-    const timer = window.setInterval(() => void loadRuns(), 1000);
+    const timer = window.setInterval(() => void loadRuns(), 10_000);
     return () => window.clearInterval(timer);
   }, [loadRuns]);
 
-  const selectedRun = useMemo(
-    () => runs.find((run) => run.id === selectedRunId) ?? runs[0],
-    [runs, selectedRunId],
-  );
+  useEffect(() => {
+    if (!selectedRunId) {
+      setSelectedRun(undefined);
+      setApprovals([]);
+      return undefined;
+    }
+    let active = true;
+    const loadSelectedRun = async () => {
+      try {
+        const [detail, runApprovals] = await Promise.all([
+          platformApi.getRun(selectedRunId),
+          platformApi.listApprovals(undefined, selectedRunId),
+        ]);
+        if (!active) return;
+        setSelectedRun(detail);
+        setApprovals(runApprovals);
+      } catch (loadError) {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : "Unable to load run details.");
+        }
+      }
+    };
+    void loadSelectedRun();
+    const timer = window.setInterval(() => void loadSelectedRun(), 3_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [selectedRunId]);
   const filteredRuns = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return runs.filter((run) => {
@@ -174,6 +210,7 @@ function RunsPage() {
   const selectRun = useCallback(
     (runId: string) => {
       setStopWarning(null);
+      setSelectedRun(undefined);
       setSelectedRunId(runId);
       void navigate({ search: { runId }, replace: true });
     },
@@ -209,6 +246,7 @@ function RunsPage() {
       const nextRun = remaining[0] ?? null;
       setRuns(remaining);
       setApprovals((current) => current.filter((approval) => approval.run_id !== selectedRun.id));
+      setSelectedRun(undefined);
       setSelectedRunId(nextRun?.id ?? null);
       setDeleteDialogOpen(false);
       await navigate({
@@ -227,8 +265,11 @@ function RunsPage() {
     setStoppingRun(true);
     try {
       const stopped = await platformApi.cancelRun(selectedRun.id);
-      const warning = [...stopped.events].reverse().find((event) => event.event_type === "run.cancelled")?.payload["warning"];
+      const warning = [...stopped.events]
+        .reverse()
+        .find((event) => event.event_type === "run.cancelled")?.payload["warning"];
       setStopWarning(typeof warning === "string" ? warning : null);
+      setSelectedRun(stopped);
       setStopDialogOpen(false);
       setFilter("all");
       await loadRuns();
@@ -310,7 +351,9 @@ function RunsPage() {
               ) : null}
               {filteredRuns.map((run) => {
                 const isSelected = run.id === selectedRun?.id;
-                const succeeded = run.node_runs.filter((node) => node.status === "succeeded").length;
+                const succeeded = run.node_runs.filter(
+                  (node) => node.status === "succeeded",
+                ).length;
                 return (
                   <button
                     key={run.id}
@@ -332,23 +375,43 @@ function RunsPage() {
                       ) : (
                         <Clock3 className="size-4 shrink-0 text-muted-foreground" />
                       )}
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{runName(run)}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                        {runName(run)}
+                      </span>
                       <Pill variant={tone(run.status)}>{runStatusLabel(run.status)}</Pill>
                     </div>
-                    <p className="mt-2 truncate text-xs text-foreground" title={runStepSummary(run)}>
+                    <p
+                      className="mt-2 truncate text-xs text-foreground"
+                      title={runStepSummary(run)}
+                    >
                       {runStepSummary(run)}
                     </p>
                     <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                       <span title={new Date(run.created_at).toLocaleString()}>
                         {new Date(run.created_at).toLocaleString(undefined, {
-                          month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
                         })}
                       </span>
-                      <span>{succeeded} of {run.node_runs.length} completed</span>
+                      <span>
+                        {succeeded} of {run.node_runs.length} completed
+                      </span>
                     </div>
                   </button>
                 );
               })}
+              {hasOlderRuns && runLimit < 200 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => setRunLimit((current) => Math.min(current + 50, 200))}
+                >
+                  Load 50 older runs
+                </Button>
+              ) : null}
             </aside>
 
             {selectedRun ? (
@@ -487,15 +550,24 @@ function RunsPage() {
           <DialogHeader>
             <DialogTitle>Stop this run?</DialogTitle>
             <DialogDescription>
-              Orchestra will stop scheduling steps and request cancellation of the current task.
-              An external operation that has already started may still finish. You can delete the run afterward.
+              Orchestra will stop scheduling steps and request cancellation of the current task. An
+              external operation that has already started may still finish. You can delete the run
+              afterward.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="mt-6">
-            <Button variant="outline" disabled={stoppingRun} onClick={() => setStopDialogOpen(false)}>
+            <Button
+              variant="outline"
+              disabled={stoppingRun}
+              onClick={() => setStopDialogOpen(false)}
+            >
               Keep running
             </Button>
-            <Button variant="destructive" disabled={stoppingRun} onClick={() => void stopSelectedRun()}>
+            <Button
+              variant="destructive"
+              disabled={stoppingRun}
+              onClick={() => void stopSelectedRun()}
+            >
               {stoppingRun ? "Stopping..." : "Stop run"}
             </Button>
           </DialogFooter>

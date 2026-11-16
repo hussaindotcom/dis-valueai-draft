@@ -18,7 +18,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { platformApi, type SoftwareComponent } from "@/lib/platform-api";
 
 export const Route = createFileRoute("/applications/")({
@@ -33,7 +39,8 @@ export const Route = createFileRoute("/applications/")({
       { property: "og:title", content: "Applications — Orchestra" },
       {
         property: "og:description",
-        content: "Create applications from intent and track environments, policy and cost per service.",
+        content:
+          "Create applications from intent and track environments, policy and cost per service.",
       },
     ],
   }),
@@ -100,7 +107,8 @@ function ApplicationsPage() {
             <DialogHeader>
               <DialogTitle>Create application</DialogTitle>
               <DialogDescription>
-                Describe the intent. Orchestra selects modules, generates the workflow and enforces policy.
+                Describe the intent. Orchestra selects modules, generates the workflow and enforces
+                policy.
               </DialogDescription>
             </DialogHeader>
 
@@ -183,8 +191,8 @@ function ApplicationsPage() {
                     />
                   </div>
                   <p className="mono sm:col-span-2 text-[11px] text-muted-foreground">
-                    Orchestra will create the repo, seed CI, register a webhook and pin Terraform modules by
-                    Git tag.
+                    Orchestra will create the repo, seed CI, register a webhook and pin Terraform
+                    modules by Git tag.
                   </p>
                 </div>
               )}
@@ -355,9 +363,7 @@ function ApplicationsPage() {
                 </div>
                 <Pill variant="success">{component.status}</Pill>
               </div>
-              <p className="mono mt-2 truncate text-xs text-primary">
-                {component.repository_url}
-              </p>
+              <p className="mono mt-2 truncate text-xs text-primary">{component.repository_url}</p>
 
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <Pill variant="info">{component.scm_provider}</Pill>

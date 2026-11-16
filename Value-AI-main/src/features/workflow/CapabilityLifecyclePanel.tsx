@@ -36,20 +36,10 @@ import {
   type EffectiveCapability,
 } from "@/lib/platform-api";
 
+import { latestPublicationEvents, publicationSuccessMessage } from "./publication-status";
+
 type CatalogView = "managerial" | "developer";
 type StatusTone = "success" | "warning" | "danger" | "info" | "neutral";
-
-function latestPublicationEvents(events: CapabilityOutboxEvent[]) {
-  const seen = new Set<string>();
-  return [...events]
-    .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
-    .filter((event) => {
-      const key = event.capabilityRef.id ?? event.eventId;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-}
 
 type CatalogCapability = {
   id: string;
@@ -200,26 +190,36 @@ export function CapabilityLifecyclePanel() {
   const [query, setQuery] = useState("");
   const [domain, setDomain] = useState("all");
   const [busy, setBusy] = useState(false);
+  const [loadingMoreCandidates, setLoadingMoreCandidates] = useState(false);
+  const [candidateNextOffset, setCandidateNextOffset] = useState<number | null>(null);
   const [error, setError] = useState<string>();
   const currentOutbox = useMemo(() => latestPublicationEvents(outbox), [outbox]);
   const historicalOutboxCount = outbox.length - currentOutbox.length;
 
   const load = useCallback(async (selectedId?: string) => {
-    const [candidateResult, developmentResult, uatResult, productionResult, outboxResult, runResult] =
-      await Promise.allSettled([
-        platformApi.listCapabilityCandidates(),
-        platformApi.listEffectiveCapabilities("development"),
-        platformApi.listEffectiveCapabilities("uat"),
-        platformApi.listEffectiveCapabilities("production"),
-        platformApi.getCapabilityOutbox(),
-        platformApi.listCapabilityDiscoveryRuns(),
-      ]);
+    const [
+      candidateResult,
+      developmentResult,
+      uatResult,
+      productionResult,
+      outboxResult,
+      runResult,
+    ] = await Promise.allSettled([
+      platformApi.listCapabilityCandidates(),
+      platformApi.listEffectiveCapabilities("development"),
+      platformApi.listEffectiveCapabilities("uat"),
+      platformApi.listEffectiveCapabilities("production"),
+      platformApi.getCapabilityOutbox(),
+      platformApi.listCapabilityDiscoveryRuns(),
+    ]);
     const failures: string[] = [];
     const message = (label: string, reason: unknown) =>
       `${label}: ${reason instanceof Error ? reason.message : "request failed"}`;
 
-    if (candidateResult.status === "fulfilled") setCandidates(candidateResult.value.items);
-    else failures.push(message("Candidates", candidateResult.reason));
+    if (candidateResult.status === "fulfilled") {
+      setCandidates(candidateResult.value.items);
+      setCandidateNextOffset(candidateResult.value.pagination.nextOffset);
+    } else failures.push(message("Candidates", candidateResult.reason));
 
     const effectiveItems: EffectiveCapability[] = [];
     for (const [label, result] of [
@@ -259,6 +259,24 @@ export function CapabilityLifecyclePanel() {
       failures.length ? `Some catalog data could not be loaded. ${failures.join(" ")}` : undefined,
     );
   }, []);
+
+  async function loadMoreCandidates() {
+    if (candidateNextOffset === null) return;
+    setLoadingMoreCandidates(true);
+    try {
+      const page = await platformApi.listCapabilityCandidates(50, candidateNextOffset);
+      setCandidates((current) => [
+        ...new Map(
+          [...current, ...page.items].map((candidate) => [candidate.candidateId, candidate]),
+        ).values(),
+      ]);
+      setCandidateNextOffset(page.pagination.nextOffset);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load more candidates.");
+    } finally {
+      setLoadingMoreCandidates(false);
+    }
+  }
 
   useEffect(() => {
     void load();
@@ -330,7 +348,7 @@ export function CapabilityLifecyclePanel() {
         toast.error("Capability publication failed");
       } else {
         setError(undefined);
-        toast.success(`${result.published ?? 0} capability revisions published`);
+        toast.success(publicationSuccessMessage(result.published ?? 0, result.events));
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to process publication outbox.");
@@ -370,7 +388,9 @@ export function CapabilityLifecyclePanel() {
         riskLevel: capability.riskLevel,
         operationType: capability.operationType,
         status:
-          capability.availability === "available" ? "Available" : titleCase(capability.availability),
+          capability.availability === "available"
+            ? "Available"
+            : titleCase(capability.availability),
         statusTone: capability.availability === "available" ? "success" : "warning",
         effective: { ...capability, supportedEnvironments: [...environments] },
         candidate: existing?.candidate,
@@ -388,7 +408,9 @@ export function CapabilityLifecyclePanel() {
       if (current?.candidate) continue;
       const insight = insights.get(`${candidate.capabilityId}@${candidate.version}`);
       const state = candidateStatus(candidate);
-      const hasPendingRevision = Boolean(current?.effective && current.effective.digest !== candidate.digest);
+      const hasPendingRevision = Boolean(
+        current?.effective && current.effective.digest !== candidate.digest,
+      );
       byId.set(candidate.capabilityId, {
         id: candidate.capabilityId,
         title: current?.title || insight?.nodeLabel || capabilityName(candidate.capabilityId),
@@ -682,7 +704,9 @@ export function CapabilityLifecyclePanel() {
                       {selectedItem.id}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <Pill>{selectedItem.candidate?.version ?? selectedItem.effective?.version}</Pill>
+                      <Pill>
+                        {selectedItem.candidate?.version ?? selectedItem.effective?.version}
+                      </Pill>
                       <Pill>{selectedItem.domain}</Pill>
                       <Pill>{selectedItem.adapter}</Pill>
                     </div>
@@ -719,7 +743,10 @@ export function CapabilityLifecyclePanel() {
                           "See output schema"
                         }
                       />
-                      <DetailField label="Operation" value={titleCase(selectedItem.operationType)} />
+                      <DetailField
+                        label="Operation"
+                        value={titleCase(selectedItem.operationType)}
+                      />
                       <DetailField label="Risk" value={titleCase(selectedItem.riskLevel)} />
                       <DetailField
                         label="Digest"
@@ -801,11 +828,15 @@ export function CapabilityLifecyclePanel() {
                     <div>
                       <p className="text-sm font-semibold">Review this revision</p>
                       <p className="text-xs text-muted-foreground">
-                        Decisions apply to this exact digest: {shortDigest(selectedCandidate.digest)}
+                        Decisions apply to this exact digest:{" "}
+                        {shortDigest(selectedCandidate.digest)}
                       </p>
                     </div>
                     {selectedCandidate.validationStatus === "FAILED" && (
-                      <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                      <div
+                        role="alert"
+                        className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm"
+                      >
                         <p className="font-semibold text-destructive">
                           Validation failed. Fix these checks before approval:
                         </p>
@@ -836,7 +867,9 @@ export function CapabilityLifecyclePanel() {
                         onClick={() =>
                           void act(
                             () =>
-                              platformApi.validateCapabilityCandidate(selectedCandidate.candidateId),
+                              platformApi.validateCapabilityCandidate(
+                                selectedCandidate.candidateId,
+                              ),
                             "Validation passed",
                             true,
                           )
@@ -1078,6 +1111,18 @@ export function CapabilityLifecyclePanel() {
           </details>
         </div>
       )}
+      {candidateNextOffset !== null ? (
+        <div className="flex justify-center">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={loadingMoreCandidates}
+            onClick={() => void loadMoreCandidates()}
+          >
+            {loadingMoreCandidates ? "Loading..." : "Load older candidates"}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

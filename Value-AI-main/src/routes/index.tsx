@@ -37,7 +37,7 @@ import {
   currentUser,
   metricSeries,
 } from "@/lib/orchestra-data";
-import { platformApi, type PlatformRun } from "@/lib/platform-api";
+import { platformApi, type PlatformRunSummary } from "@/lib/platform-api";
 
 const RUNS_PER_PAGE = 5;
 
@@ -66,7 +66,7 @@ function paginationPages(currentPage: number, totalPages: number): (number | str
   ];
 }
 
-function workflowLabel(run: PlatformRun): string {
+function workflowLabel(run: PlatformRunSummary): string {
   return (
     run.workflow_definition?.golden_path ??
     run.workflow_definition?.source_golden_path ??
@@ -75,7 +75,7 @@ function workflowLabel(run: PlatformRun): string {
   );
 }
 
-function applicationLabel(run: PlatformRun): string {
+function applicationLabel(run: PlatformRunSummary): string {
   const application =
     run.inputs["service_name"] ?? run.inputs["database_name"] ?? run.inputs["stack_name"];
   const environment = run.inputs["environment"] ?? run.inputs["env"];
@@ -86,11 +86,11 @@ function applicationLabel(run: PlatformRun): string {
     : `${String(application)} · ${String(environment)}`;
 }
 
-function triggerLabel(run: PlatformRun): string {
+function triggerLabel(run: PlatformRunSummary): string {
   return run.workflow_definition?.nodes.find((node) => node.kind === "trigger")?.label ?? "-";
 }
 
-function runDuration(run: PlatformRun): string {
+function runDuration(run: PlatformRunSummary): string {
   if (!run.started_at) return "-";
 
   const startedAt = new Date(run.started_at).getTime();
@@ -126,7 +126,7 @@ function Dashboard() {
   const authenticatedUserName = userLoading
     ? "…"
     : getAuthenticatedUserDisplayName(authenticatedUser);
-  const [runs, setRuns] = useState<PlatformRun[]>([]);
+  const [runs, setRuns] = useState<PlatformRunSummary[]>([]);
   const [runsLoading, setRunsLoading] = useState(true);
   const [runsError, setRunsError] = useState<string | null>(null);
   const [runsPage, setRunsPage] = useState(1);
@@ -160,7 +160,7 @@ function Dashboard() {
       try {
         const nextRuns = await platformApi.listRuns();
         if (cancelled) return;
-        setRuns(nextRuns);
+        setRuns(nextRuns.items);
         setRunsError(null);
       } catch (error) {
         if (cancelled) return;

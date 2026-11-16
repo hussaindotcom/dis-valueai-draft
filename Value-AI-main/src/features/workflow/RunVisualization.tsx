@@ -294,7 +294,7 @@ function fieldLabel(key: string) {
 
 function stepErrorMessage(node: NodeRun) {
   const detail = node.error_details?.["message"];
-  const message = typeof detail === "string" ? detail : node.error ?? "The step failed.";
+  const message = typeof detail === "string" ? detail : (node.error ?? "The step failed.");
   return /ValueOps capability execution failed: HTTP 502/i.test(message)
     ? "ValueOps could not complete this step. The tool did not provide a clear reason."
     : presentationText(message);
@@ -308,7 +308,11 @@ function nextCheck(node: NodeRun, definition?: GoldenPathNode) {
     return "Ask a platform administrator to check the agent's access to this resource.";
   if (/timeout|connection|unavailable/.test(message))
     return "Check the provider connection and retry when the service is available.";
-  if (/taskrun|pipelinerun|tekton/.test(`${definition?.capability_id ?? ""} ${definition?.action ?? ""}`))
+  if (
+    /taskrun|pipelinerun|tekton/.test(
+      `${definition?.capability_id ?? ""} ${definition?.action ?? ""}`,
+    )
+  )
     return "Confirm the resource is a TaskRun or PipelineRun as required by this action, and verify its exact name and namespace.";
   return "Review the inputs below. If they are correct, share the troubleshooting ID with your platform team.";
 }
@@ -340,7 +344,13 @@ function StepDrawer({
         <div>
           <Pill variant={tone(node.status)}>{node.status.replaceAll("_", " ")}</Pill>
           <h2 className="mt-2 text-base font-semibold">{node.label}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{node.status === "succeeded" ? "This step completed and saved its result." : node.status === "failed" ? "This step stopped before completing." : "This step is still in progress."}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {node.status === "succeeded"
+              ? "This step completed and saved its result."
+              : node.status === "failed"
+                ? "This step stopped before completing."
+                : "This step is still in progress."}
+          </p>
         </div>
         <Button size="icon" variant="ghost" onClick={onClose} aria-label="Close step details">
           <X className="size-4" />
@@ -368,7 +378,9 @@ function StepDrawer({
 
       {taskId || sessionId || correlationId ? (
         <details className="mt-4 rounded-xl border border-info/20 bg-info/5 p-3">
-          <summary className="cursor-pointer text-xs font-semibold text-info">Troubleshooting IDs</summary>
+          <summary className="cursor-pointer text-xs font-semibold text-info">
+            Troubleshooting IDs
+          </summary>
           {taskId ? (
             <p className="mono mt-2 break-all text-[9px] text-muted-foreground">
               agent task: {String(taskId)}
@@ -438,7 +450,9 @@ function StepDrawer({
           <h3 className="text-sm font-semibold text-destructive">Why this step failed</h3>
           <p className="mt-2 text-sm leading-5 text-foreground">{stepErrorMessage(node)}</p>
           <p className="mt-3 text-xs font-semibold text-foreground">What to check next</p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">{nextCheck(node, definition)}</p>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            {nextCheck(node, definition)}
+          </p>
         </section>
       ) : null}
 
@@ -484,10 +498,24 @@ function StepDrawer({
               ) : null}
             </div>
           ))}
-          <div className={cn("relative border-l-2 pl-5", node.status === "failed" ? "border-destructive/25" : "border-success/25")}>
-            <span className={cn("absolute -left-[5px] top-1 size-2 rounded-full", node.status === "failed" ? "bg-destructive" : "bg-success")} />
+          <div
+            className={cn(
+              "relative border-l-2 pl-5",
+              node.status === "failed" ? "border-destructive/25" : "border-success/25",
+            )}
+          >
+            <span
+              className={cn(
+                "absolute -left-[5px] top-1 size-2 rounded-full",
+                node.status === "failed" ? "bg-destructive" : "bg-success",
+              )}
+            />
             <p className="text-[11px] font-semibold">
-              {node.status === "failed" ? "Step failed" : node.finished_at ? "Step completed" : "Waiting for result"}
+              {node.status === "failed"
+                ? "Step failed"
+                : node.finished_at
+                  ? "Step completed"
+                  : "Waiting for result"}
             </p>
             <p className="mono mt-1 text-[9px] text-muted-foreground">
               {node.finished_at
@@ -503,14 +531,18 @@ function StepDrawer({
           <Wrench className="size-3.5 text-primary" /> Inputs and parameters
         </h3>
         <div className="mt-2 space-y-2">
-          {inputFields.length ? inputFields.map(([key, value]) => (
-            <div key={key} className="rounded-xl border border-border bg-white/55 p-3">
-              <p className="text-[11px] font-semibold text-muted-foreground">{fieldLabel(key)}</p>
-              <p className="mt-1 whitespace-pre-wrap break-all text-sm text-foreground">
-                {displayField(redact(value, key))}
-              </p>
-            </div>
-          )) : <p className="text-xs text-muted-foreground">This step has no inputs.</p>}
+          {inputFields.length ? (
+            inputFields.map(([key, value]) => (
+              <div key={key} className="rounded-xl border border-border bg-white/55 p-3">
+                <p className="text-[11px] font-semibold text-muted-foreground">{fieldLabel(key)}</p>
+                <p className="mt-1 whitespace-pre-wrap break-all text-sm text-foreground">
+                  {displayField(redact(value, key))}
+                </p>
+              </div>
+            ))
+          ) : (
+            <p className="text-xs text-muted-foreground">This step has no inputs.</p>
+          )}
         </div>
       </section>
 
@@ -562,7 +594,6 @@ function StepDrawer({
           </div>
         </section>
       ) : null}
-
 
       {node.artifacts.length ? (
         <section className="mt-5">

@@ -1,11 +1,23 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { CustomIdpOption, IdpField, IdpFieldKind } from "@/lib/idp-connections";
 
 type DraftField = {
@@ -25,6 +37,7 @@ const fieldKindLabels: Record<IdpFieldKind, string> = {
   text: "Text",
   secret: "Secret (masked)",
   file: "File upload",
+  select: "Selection",
 };
 
 function slugify(value: string): string {
@@ -141,7 +154,9 @@ export function CreateCustomIdpSheet({
               />
             </div>
             <div>
-              <Label className="mb-1.5 block text-xs text-muted-foreground">Description (optional)</Label>
+              <Label className="mb-1.5 block text-xs text-muted-foreground">
+                Description (optional)
+              </Label>
               <Input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -161,7 +176,9 @@ export function CreateCustomIdpSheet({
               {fields.map((field) => (
                 <div key={field.draftId} className="flex items-end gap-2">
                   <div className="flex-1">
-                    <Label className="mb-1.5 block text-xs text-muted-foreground">Field label</Label>
+                    <Label className="mb-1.5 block text-xs text-muted-foreground">
+                      Field label
+                    </Label>
                     <Input
                       value={field.label}
                       onChange={(e) => updateField(field.draftId, { label: e.target.value })}

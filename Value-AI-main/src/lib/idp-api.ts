@@ -1,5 +1,7 @@
 import keycloak from "@/auth/keycloak";
 
+import { completedDiscoveryResult } from "./discovery-status";
+
 // API client for the Integration Hub's connect flow, matching the backend
 // implemented in app/integration_hub.py.
 //
@@ -180,19 +182,34 @@ export async function deleteIdpIntegration(entryId: string): Promise<boolean> {
 }
 
 export async function discoverIdpCapabilities(entryId: string): Promise<IdpApiResult> {
+  const previous = await getIdpDiscoveryStatus(entryId);
+  const previousRunId = previous?.latest_discovery?.id;
   try {
     const res = await authorizedFetch(`${API_BASE}/${encodeURIComponent(entryId)}/discover`, {
       method: "POST",
     });
-    const data = (await res.json()) as IdpApiResult & { detail?: string };
+    let data: Partial<IdpApiResult> & { detail?: string } = {};
+    try {
+      data = await res.json();
+    } catch {
+      // Gateways often return HTML when a long discovery request times out.
+    }
     if (!res.ok) {
+      if ([408, 429, 502, 503, 504].includes(res.status)) {
+        const completed = await waitForDiscoveryCompletion(entryId, previousRunId);
+        if (completed) return completed;
+      }
       return {
         success: false,
         message: data.message ?? data.detail ?? `Request failed (HTTP ${res.status})`,
       };
     }
-    return data;
+    return { ...data, success: Boolean(data.success) };
   } catch (error) {
+    if (error instanceof TypeError) {
+      const completed = await waitForDiscoveryCompletion(entryId, previousRunId);
+      if (completed) return completed;
+    }
     return {
       success: false,
       message: error instanceof Error ? error.message : "Capability discovery request failed",
@@ -208,4 +225,14 @@ export async function getIdpDiscoveryStatus(entryId: string): Promise<IdpDiscove
   } catch {
     return null;
   }
+}
+
+async function waitForDiscoveryCompletion(entryId: string, previousRunId?: string) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    await new Promise((resolve) => window.setTimeout(resolve, 5000));
+    const status = await getIdpDiscoveryStatus(entryId);
+    const completed = completedDiscoveryResult(status, previousRunId);
+    if (completed) return completed;
+  }
+  return null;
 }

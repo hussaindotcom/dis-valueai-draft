@@ -152,6 +152,18 @@ export type PlatformRun = {
   }>;
 };
 
+export type PlatformRunSummary = Omit<
+  PlatformRun,
+  "workflow_version_id" | "correlation_id" | "node_runs" | "events"
+> & {
+  node_runs: Array<Pick<NodeRun, "node_key" | "label" | "status">>;
+};
+
+export type PlatformRunPage = {
+  items: PlatformRunSummary[];
+  pagination: { limit: number; offset: number; nextOffset: number | null };
+};
+
 export type PlatformApproval = {
   id: string;
   run_id: string;
@@ -301,6 +313,11 @@ export type CapabilityCandidate = {
   updatedAt: string;
 };
 
+export type CapabilityCandidatePage = {
+  items: CapabilityCandidate[];
+  pagination: { limit: number; offset: number; nextOffset: number | null };
+};
+
 export type CapabilityCandidateDetail = CapabilityCandidate & {
   discoveryRunId: string;
   contract: Record<string, unknown>;
@@ -395,14 +412,14 @@ function platformErrorMessage(body: unknown, status: number) {
   if (!body || typeof body !== "object") return fallback;
 
   const payload = body as Record<string, unknown>;
-  const detail = payload.detail ?? payload;
+  const detail = payload["detail"] ?? payload;
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {
     const messages = detail.flatMap((issue) => {
       if (!issue || typeof issue !== "object") return [];
       const item = issue as Record<string, unknown>;
-      const message = item.msg ?? item.message;
-      const location = Array.isArray(item.loc) ? item.loc.join(".") : undefined;
+      const message = item["msg"] ?? item["message"];
+      const location = Array.isArray(item["loc"]) ? item["loc"].join(".") : undefined;
       return typeof message === "string" ? [`${location ? `${location}: ` : ""}${message}`] : [];
     });
     return messages.length ? messages.join(" ") : fallback;
@@ -410,15 +427,15 @@ function platformErrorMessage(body: unknown, status: number) {
   if (!detail || typeof detail !== "object") return fallback;
 
   const record = detail as Record<string, unknown>;
-  if (typeof record.message === "string") return record.message;
-  const errors = Array.isArray(record.errors) ? record.errors : [];
+  if (typeof record["message"] === "string") return record["message"];
+  const errors = Array.isArray(record["errors"]) ? record["errors"] : [];
   const messages = errors.flatMap((issue) => {
     if (!issue || typeof issue !== "object") return [];
     const item = issue as Record<string, unknown>;
-    const message = item.message ?? item.msg;
+    const message = item["message"] ?? item["msg"];
     if (typeof message !== "string") return [];
-    const node = typeof item.nodeId === "string" ? `Node ${item.nodeId}: ` : "";
-    const code = typeof item.code === "string" ? `${item.code} — ` : "";
+    const node = typeof item["nodeId"] === "string" ? `Node ${item["nodeId"]}: ` : "";
+    const code = typeof item["code"] === "string" ? `${item["code"]} — ` : "";
     return [`${node}${code}${message}`];
   });
   return messages.length ? messages.join(" ") : fallback;
@@ -505,7 +522,9 @@ export const platformApi = {
       method: "POST",
       body: JSON.stringify({ inputs, created_by: "platform.user" }),
     }),
-  listRuns: () => request<PlatformRun[]>("/runs"),
+  listRuns: (limit = 50, offset = 0) =>
+    request<PlatformRunPage>(`/run-summaries?limit=${limit}&offset=${offset}`),
+  getRun: (runId: string) => request<PlatformRun>(`/runs/${encodeURIComponent(runId)}`),
   cancelRun: (runId: string) =>
     request<PlatformRun>(`/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" }),
   deleteRun: (runId: string) =>
@@ -519,8 +538,8 @@ export const platformApi = {
         ? `/capabilities/effective?environment=${environment}`
         : "/capabilities/effective",
     ),
-  listCapabilityCandidates: () =>
-    request<{ items: CapabilityCandidate[] }>("/capability-candidates"),
+  listCapabilityCandidates: (limit = 50, offset = 0) =>
+    request<CapabilityCandidatePage>(`/capability-candidates?limit=${limit}&offset=${offset}`),
   listCapabilityDiscoveryRuns: (limit = 10, offset = 0) =>
     request<CapabilityDiscoveryRunPage>(
       `/capability-discovery/runs?limit=${limit}&offset=${offset}`,
@@ -563,8 +582,12 @@ export const platformApi = {
     }),
   getComponent: (componentId: string) =>
     request<SoftwareComponent>(`/components/${encodeURIComponent(componentId)}`),
-  listApprovals: (status?: PlatformApproval["status"]) =>
-    request<PlatformApproval[]>(`/approvals${status ? `?approval_status=${status}` : ""}`),
+  listApprovals: (status?: PlatformApproval["status"], runId?: string, limit = 100) => {
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (status) query.set("approval_status", status);
+    if (runId) query.set("run_id", runId);
+    return request<PlatformApproval[]>(`/approvals?${query}`);
+  },
   decideApproval: (approvalId: string, decision: "approve" | "reject", note?: string) =>
     request<PlatformApproval>(`/approvals/${encodeURIComponent(approvalId)}/${decision}`, {
       method: "POST",

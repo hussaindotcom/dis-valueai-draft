@@ -80,7 +80,8 @@ export const workflowService = {
     localStorage.removeItem(workflowNameKey);
     localStorage.removeItem(workflowDescriptionKey);
   },
-  async save(payload: WorkflowPayload, description = this.rememberedDescription() ?? "") {
+  async save(payload: WorkflowPayload, description?: string) {
+    description ??= workflowService.rememberedDescription() ?? "";
     const definition = toPlatformDefinition(payload);
     let workflowId = localStorage.getItem(backendWorkflowIdKey);
     if (workflowId) {
@@ -111,8 +112,11 @@ export const workflowService = {
     writeSavedWorkflow(payload, "draft");
     return { mode: "api" as const, workflowId };
   },
-  async publish(payload: WorkflowPayload, description = this.rememberedDescription() ?? "") {
-    const { workflowId } = await this.save(payload, description);
+  async publish(payload: WorkflowPayload, description?: string) {
+    const { workflowId } = await workflowService.save(
+      payload,
+      description ?? workflowService.rememberedDescription() ?? "",
+    );
     await platformApi.publish(workflowId);
     writeSavedWorkflow(payload, "published");
     return { mode: "api" as const, workflowId };

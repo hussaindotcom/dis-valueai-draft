@@ -136,7 +136,11 @@ function ApplicationDetail() {
               <Metric label="Latest deploy" value="2h ago" hint={`${app.version} · main`} />
               <Metric label="p99 latency" value="168 ms" hint="-6% vs 24h" trend="up" />
               <Metric label="Error rate" value="0.24%" hint="within SLO" trend="up" />
-              <Metric label="Monthly cost" value={`$${app.monthlyCost.toLocaleString()}`} hint="+2.4%" />
+              <Metric
+                label="Monthly cost"
+                value={`$${app.monthlyCost.toLocaleString()}`}
+                hint="+2.4%"
+              />
             </div>
             <div className="grid gap-4 xl:grid-cols-3">
               <div className="panel p-4 xl:col-span-2">
@@ -145,8 +149,18 @@ function ApplicationDetail() {
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={metricSeries}>
                       <CartesianGrid stroke="var(--border)" vertical={false} />
-                      <XAxis dataKey="t" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} />
-                      <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
+                      <XAxis
+                        dataKey="t"
+                        stroke="var(--muted-foreground)"
+                        fontSize={11}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        stroke="var(--muted-foreground)"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                      />
                       <Tooltip
                         contentStyle={{
                           background: "var(--popover)",
@@ -155,8 +169,22 @@ function ApplicationDetail() {
                           fontSize: 12,
                         }}
                       />
-                      <Area type="monotone" dataKey="requests" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.15} name="requests" />
-                      <Area type="monotone" dataKey="latency" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.15} name="p99 ms" />
+                      <Area
+                        type="monotone"
+                        dataKey="requests"
+                        stroke="var(--chart-2)"
+                        fill="var(--chart-2)"
+                        fillOpacity={0.15}
+                        name="requests"
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="latency"
+                        stroke="var(--chart-1)"
+                        fill="var(--chart-1)"
+                        fillOpacity={0.15}
+                        name="p99 ms"
+                      />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -172,7 +200,10 @@ function ApplicationDetail() {
                     ["workflow run", "wf-run-4821"],
                     ["status", "deployed"],
                   ].map(([k, v]) => (
-                    <div key={k} className="flex justify-between gap-2 border-b border-border/60 pb-1.5">
+                    <div
+                      key={k}
+                      className="flex justify-between gap-2 border-b border-border/60 pb-1.5"
+                    >
                       <span className="text-muted-foreground">{k}</span>
                       <span>{v}</span>
                     </div>
@@ -187,20 +218,38 @@ function ApplicationDetail() {
 
           <TabsContent value="architecture" className="mt-4">
             <div className="panel p-4">
-              <SectionTitle title="Resource graph" description="Generated from desired state, clickable in canvas" />
+              <SectionTitle
+                title="Resource graph"
+                description="Generated from desired state, clickable in canvas"
+              />
               <div className="signal-grid rounded-lg border border-border p-6">
                 <div className="grid gap-4 lg:grid-cols-3">
                   {[
-                    { title: "Network", icon: Globe, items: ["aws.vpc · 3 AZ", "aws.alb · internal", "security groups · 6"] },
-                    { title: "Compute", icon: Server, items: ["aws.eks 1.31", "nodegroup 6x m7g.large", "IRSA roles · 4"] },
-                    { title: "Data", icon: Database, items: ["aws.rds postgres 16", "aws.elasticache redis", "aws.s3 artifacts"] },
+                    {
+                      title: "Network",
+                      icon: Globe,
+                      items: ["aws.vpc · 3 AZ", "aws.alb · internal", "security groups · 6"],
+                    },
+                    {
+                      title: "Compute",
+                      icon: Server,
+                      items: ["aws.eks 1.31", "nodegroup 6x m7g.large", "IRSA roles · 4"],
+                    },
+                    {
+                      title: "Data",
+                      icon: Database,
+                      items: ["aws.rds postgres 16", "aws.elasticache redis", "aws.s3 artifacts"],
+                    },
                   ].map((col) => (
                     <div key={col.title} className="space-y-2">
                       <p className="mono flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-primary">
                         <col.icon className="size-3.5" /> {col.title}
                       </p>
                       {col.items.map((i) => (
-                        <div key={i} className="mono rounded-md border border-border bg-surface px-3 py-2 text-[11px]">
+                        <div
+                          key={i}
+                          className="mono rounded-md border border-border bg-surface px-3 py-2 text-[11px]"
+                        >
                           {i}
                         </div>
                       ))}
@@ -248,7 +297,10 @@ function ApplicationDetail() {
 
           <TabsContent value="resources" className="mt-4">
             <div className="panel overflow-x-auto p-4">
-              <SectionTitle title="Resources" description="Desired vs actual state with drift detection" />
+              <SectionTitle
+                title="Resources"
+                description="Desired vs actual state with drift detection"
+              />
               <table className="w-full min-w-[820px] text-sm">
                 <thead>
                   <tr className="mono border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -268,7 +320,11 @@ function ApplicationDetail() {
                       <td className="mono py-2.5 text-xs text-primary">{r.type}</td>
                       <td className="py-2.5 text-xs text-muted-foreground">{r.class}</td>
                       <td className="mono py-2.5 text-xs">{r.desired}</td>
-                      <td className={r.drift ? "mono py-2.5 text-xs text-warning" : "mono py-2.5 text-xs"}>
+                      <td
+                        className={
+                          r.drift ? "mono py-2.5 text-xs text-warning" : "mono py-2.5 text-xs"
+                        }
+                      >
                         {r.actual}
                       </td>
                       <td className="mono py-2.5 text-xs">${r.cost}</td>
@@ -292,7 +348,9 @@ function ApplicationDetail() {
 
           <TabsContent value="workflows" className="mt-4 space-y-3">
             {appRuns.length === 0 ? (
-              <div className="panel p-6 text-sm text-muted-foreground">No runs recorded for this application yet.</div>
+              <div className="panel p-6 text-sm text-muted-foreground">
+                No runs recorded for this application yet.
+              </div>
             ) : null}
             {appRuns.map((run) => (
               <div key={run.id} className="panel p-4">
@@ -300,7 +358,9 @@ function ApplicationDetail() {
                   <p className="mono text-sm">{run.workflow}</p>
                   <Pill>{run.id}</Pill>
                   <Pill variant="info">{run.trigger}</Pill>
-                  <span className="mono ml-auto text-[11px] text-muted-foreground">{run.started}</span>
+                  <span className="mono ml-auto text-[11px] text-muted-foreground">
+                    {run.started}
+                  </span>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {run.steps.map((s) => (
@@ -332,15 +392,29 @@ function ApplicationDetail() {
 
           <TabsContent value="git" className="mt-4 grid gap-4 xl:grid-cols-2">
             <div className="panel p-4">
-              <SectionTitle title="Releases" description="Semantic versions linked to commits and Terraform state" />
+              <SectionTitle
+                title="Releases"
+                description="Semantic versions linked to commits and Terraform state"
+              />
               <div className="space-y-2">
                 {releases
                   .filter((r) => r.app === app.name)
                   .map((r) => (
-                    <div key={r.version} className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/40 p-2.5 mono text-[11px]">
+                    <div
+                      key={r.version}
+                      className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/40 p-2.5 mono text-[11px]"
+                    >
                       <span className="text-sm text-foreground">{r.version}</span>
                       <span className="text-muted-foreground">{r.commit}</span>
-                      <Pill variant={r.status === "deployed" ? "success" : r.status === "rolled_back" ? "danger" : "neutral"}>
+                      <Pill
+                        variant={
+                          r.status === "deployed"
+                            ? "success"
+                            : r.status === "rolled_back"
+                              ? "danger"
+                              : "neutral"
+                        }
+                      >
                         {r.status}
                       </Pill>
                       <span className="ml-auto text-muted-foreground">{r.when}</span>
@@ -352,7 +426,10 @@ function ApplicationDetail() {
               <SectionTitle title="Branches & pull requests" />
               <div className="space-y-2">
                 {["main", "release/1.3", "feat/idempotency-keys"].map((b) => (
-                  <div key={b} className="mono flex items-center gap-2 rounded-md border border-border bg-background/40 p-2.5 text-[11px]">
+                  <div
+                    key={b}
+                    className="mono flex items-center gap-2 rounded-md border border-border bg-background/40 p-2.5 text-[11px]"
+                  >
                     <GitBranch className="size-3.5 text-primary" />
                     {b}
                   </div>
@@ -360,7 +437,10 @@ function ApplicationDetail() {
                 {pullRequests
                   .filter((p) => p.repo === app.name)
                   .map((p) => (
-                    <div key={p.id} className="rounded-md border border-border bg-background/40 p-2.5">
+                    <div
+                      key={p.id}
+                      className="rounded-md border border-border bg-background/40 p-2.5"
+                    >
                       <p className="text-xs">{p.title}</p>
                       <p className="mono mt-1 text-[10px] text-muted-foreground">
                         #{p.id} · {p.author} · {p.state} · checks {p.checks}
@@ -373,13 +453,21 @@ function ApplicationDetail() {
 
           <TabsContent value="terraform" className="mt-4 grid gap-4 xl:grid-cols-2">
             <div className="panel p-4">
-              <SectionTitle title="Module versions" description="Pinned by Git tag for reproducibility" />
+              <SectionTitle
+                title="Module versions"
+                description="Pinned by Git tag for reproducibility"
+              />
               <div className="space-y-2">
                 {terraformModules.map((m) => (
-                  <div key={m.name} className="mono flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/40 p-2.5 text-[11px]">
+                  <div
+                    key={m.name}
+                    className="mono flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/40 p-2.5 text-[11px]"
+                  >
                     <span className="text-foreground">{m.name}</span>
                     <span className="text-primary">{m.version}</span>
-                    <Pill variant={m.verified ? "success" : "warning"}>{m.verified ? "verified" : "unverified"}</Pill>
+                    <Pill variant={m.verified ? "success" : "warning"}>
+                      {m.verified ? "verified" : "unverified"}
+                    </Pill>
                     <span className="ml-auto text-muted-foreground">{m.usedBy} apps</span>
                   </div>
                 ))}
@@ -388,7 +476,7 @@ function ApplicationDetail() {
             <div className="panel p-4">
               <SectionTitle title="Latest plan" description="terraform plan · wf-run-4821" />
               <pre className="mono max-h-72 overflow-auto rounded-md border border-border bg-background/70 p-3 text-[11px] leading-relaxed text-muted-foreground">
-{`Terraform will perform the following actions:
+                {`Terraform will perform the following actions:
 
   ~ module.rds.aws_db_instance.this
       instance_class: "db.r6g.medium" -> "db.r6g.large"
@@ -408,17 +496,33 @@ Estimated monthly cost change: +$180.00`}
 
           <TabsContent value="security" className="mt-4">
             <div className="panel p-4">
-              <SectionTitle title="Policy results" description="OPA and Checkov evaluated on every plan" />
+              <SectionTitle
+                title="Policy results"
+                description="OPA and Checkov evaluated on every plan"
+              />
               <div className="space-y-2">
                 {policyResults.map((p) => (
-                  <div key={p.name} className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/40 p-2.5">
+                  <div
+                    key={p.name}
+                    className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/40 p-2.5"
+                  >
                     <span className="mono text-xs">{p.name}</span>
                     <Pill>{p.engine}</Pill>
-                    <Pill variant={p.severity === "critical" || p.severity === "high" ? "danger" : "neutral"}>
+                    <Pill
+                      variant={
+                        p.severity === "critical" || p.severity === "high" ? "danger" : "neutral"
+                      }
+                    >
                       {p.severity}
                     </Pill>
-                    <span className="mono ml-auto text-[11px] text-muted-foreground">{p.target}</span>
-                    <Pill variant={p.status === "pass" ? "success" : p.status === "warn" ? "warning" : "danger"}>
+                    <span className="mono ml-auto text-[11px] text-muted-foreground">
+                      {p.target}
+                    </span>
+                    <Pill
+                      variant={
+                        p.status === "pass" ? "success" : p.status === "warn" ? "warning" : "danger"
+                      }
+                    >
                       {p.status}
                     </Pill>
                   </div>
@@ -434,8 +538,18 @@ Estimated monthly cost change: +$180.00`}
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={metricSeries}>
                     <CartesianGrid stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="t" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} />
-                    <YAxis stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
+                    <XAxis
+                      dataKey="t"
+                      stroke="var(--muted-foreground)"
+                      fontSize={11}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      stroke="var(--muted-foreground)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                    />
                     <Tooltip
                       contentStyle={{
                         background: "var(--popover)",
@@ -444,7 +558,14 @@ Estimated monthly cost change: +$180.00`}
                         fontSize: 12,
                       }}
                     />
-                    <Area type="monotone" dataKey="errors" stroke="var(--chart-4)" fill="var(--chart-4)" fillOpacity={0.2} name="% errors" />
+                    <Area
+                      type="monotone"
+                      dataKey="errors"
+                      stroke="var(--chart-4)"
+                      fill="var(--chart-4)"
+                      fillOpacity={0.2}
+                      name="% errors"
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -452,7 +573,7 @@ Estimated monthly cost change: +$180.00`}
             <div className="panel p-4">
               <SectionTitle title="Logs" />
               <pre className="mono max-h-52 overflow-auto rounded-md border border-border bg-background/70 p-3 text-[10px] leading-relaxed text-muted-foreground">
-{`14:30:02 INFO  charge accepted id=ch_88f1
+                {`14:30:02 INFO  charge accepted id=ch_88f1
 14:30:02 INFO  ledger.write ok 12ms
 14:30:03 WARN  redis latency 41ms
 14:30:04 INFO  charge accepted id=ch_88f2
@@ -469,7 +590,10 @@ Estimated monthly cost change: +$180.00`}
                 {resources.map((r) => (
                   <div key={r.id} className="flex items-center gap-3">
                     <span className="mono w-48 shrink-0 truncate text-xs">{r.name}</span>
-                    <Progress value={Math.min(100, (r.cost / 1200) * 100)} className="h-2 bg-muted" />
+                    <Progress
+                      value={Math.min(100, (r.cost / 1200) * 100)}
+                      className="h-2 bg-muted"
+                    />
                     <span className="mono w-16 shrink-0 text-right text-xs">${r.cost}</span>
                   </div>
                 ))}

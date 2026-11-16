@@ -22,7 +22,10 @@ export function ProviderConfigurationPanel({
   editing: boolean;
   onBack: () => void;
   onCancel: () => void;
-  onSubmit: (values: WorkflowNodeConfiguration, bindings: Record<string, { sourceNode: string; sourcePath: string }>) => void;
+  onSubmit: (
+    values: WorkflowNodeConfiguration,
+    bindings: Record<string, { sourceNode: string; sourcePath: string }>,
+  ) => void;
   onDelete?: () => void;
   onClose: () => void;
   boundInputIds?: string[];

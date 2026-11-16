@@ -37,10 +37,15 @@ function ApprovalsPage() {
 
   const loadApprovals = useCallback(async () => {
     try {
-      const [nextApprovals, nextRuns] = await Promise.all([
-        platformApi.listApprovals(),
-        platformApi.listRuns(),
-      ]);
+      const nextApprovals = await platformApi.listApprovals();
+      const pendingRunIds = [
+        ...new Set(
+          nextApprovals
+            .filter((approval) => approval.status === "pending")
+            .map((approval) => approval.run_id),
+        ),
+      ];
+      const nextRuns = await Promise.all(pendingRunIds.map((runId) => platformApi.getRun(runId)));
       setApprovals(nextApprovals);
       setRuns(nextRuns);
       setError(null);
@@ -53,7 +58,7 @@ function ApprovalsPage() {
 
   useEffect(() => {
     void loadApprovals();
-    const timer = window.setInterval(() => void loadApprovals(), 1500);
+    const timer = window.setInterval(() => void loadApprovals(), 5000);
     return () => window.clearInterval(timer);
   }, [loadApprovals]);
 

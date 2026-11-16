@@ -558,14 +558,7 @@ const monitorPlatformProvisioning: ProviderNodeDefinition = {
     action: "poll_score_provisioning_status",
     keywords: ["cluster", "provisioning", "status", "poll", "score"],
   }),
-  outputs: [
-    "status",
-    "checked_at",
-    "overall",
-    "requests",
-    "http_status",
-    "bastion_instance_id",
-  ],
+  outputs: ["status", "checked_at", "overall", "requests", "http_status", "bastion_instance_id"],
   outputTypes: {
     status: "string",
     checked_at: "string",

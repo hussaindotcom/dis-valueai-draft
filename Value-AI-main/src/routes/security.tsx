@@ -8,9 +8,16 @@ export const Route = createFileRoute("/security")({
   head: () => ({
     meta: [
       { title: "Security & policy — Orchestra" },
-      { name: "description", content: "OPA and Checkov policy results, RBAC roles, secrets posture and enforcement across every Terraform plan." },
+      {
+        name: "description",
+        content:
+          "OPA and Checkov policy results, RBAC roles, secrets posture and enforcement across every Terraform plan.",
+      },
       { property: "og:title", content: "Security & policy — Orchestra" },
-      { property: "og:description", content: "Guardrails evaluated before infrastructure reaches AWS." },
+      {
+        property: "og:description",
+        content: "Guardrails evaluated before infrastructure reaches AWS.",
+      },
     ],
   }),
   component: SecurityPage,
@@ -35,15 +42,33 @@ export function SecurityPage() {
         </div>
 
         <div className="panel p-4">
-          <SectionTitle title="Latest policy evaluation" description="Every plan is gated on these rules" />
+          <SectionTitle
+            title="Latest policy evaluation"
+            description="Every plan is gated on these rules"
+          />
           <div className="space-y-2">
             {policyResults.map((p) => (
-              <div key={p.name} className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/40 p-2.5">
+              <div
+                key={p.name}
+                className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/40 p-2.5"
+              >
                 <span className="mono text-xs">{p.name}</span>
                 <Pill>{p.engine}</Pill>
-                <Pill variant={p.severity === "critical" || p.severity === "high" ? "danger" : "neutral"}>{p.severity}</Pill>
+                <Pill
+                  variant={
+                    p.severity === "critical" || p.severity === "high" ? "danger" : "neutral"
+                  }
+                >
+                  {p.severity}
+                </Pill>
                 <span className="mono ml-auto text-[11px] text-muted-foreground">{p.target}</span>
-                <Pill variant={p.status === "pass" ? "success" : p.status === "warn" ? "warning" : "danger"}>{p.status}</Pill>
+                <Pill
+                  variant={
+                    p.status === "pass" ? "success" : p.status === "warn" ? "warning" : "danger"
+                  }
+                >
+                  {p.status}
+                </Pill>
               </div>
             ))}
           </div>
@@ -55,7 +80,9 @@ export function SecurityPage() {
             {roles.map((r) => (
               <div key={r.role} className="rounded-md border border-border bg-background/40 p-3">
                 <p className="mono text-xs text-primary">{r.role}</p>
-                <p className="mono mt-1 text-[10px] text-muted-foreground">{r.members} members · {r.scope}</p>
+                <p className="mono mt-1 text-[10px] text-muted-foreground">
+                  {r.members} members · {r.scope}
+                </p>
               </div>
             ))}
           </div>

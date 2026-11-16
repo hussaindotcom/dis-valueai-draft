@@ -1,16 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { type AuthenticatedUser, platformApi } from "@/lib/platform-api";
+import { platformApi } from "@/lib/platform-api";
 
-export function getAuthenticatedUserDisplayName(user?: AuthenticatedUser): string {
-  return (
-    user?.first_name?.trim() ||
-    user?.given_name?.trim() ||
-    user?.username?.trim() ||
-    user?.email?.trim() ||
-    "User"
-  );
-}
+export { getAuthenticatedUserDisplayName } from "@/auth/user";
 
 export function useAuthenticatedUser() {
   return useQuery({

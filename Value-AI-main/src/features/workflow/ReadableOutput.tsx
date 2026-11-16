@@ -36,8 +36,12 @@ function decode(value: unknown, depth = 0): unknown {
     if (text.length > 1) return text;
   }
 
-  if (typeof object["text"] === "string" &&
-      Object.keys(object).every((key) => ["text", "meta", "_meta", "type", "isError", "annotations"].includes(key))) {
+  if (
+    typeof object["text"] === "string" &&
+    Object.keys(object).every((key) =>
+      ["text", "meta", "_meta", "type", "isError", "annotations"].includes(key),
+    )
+  ) {
     return decode(object["text"], depth + 1);
   }
   return value;
@@ -59,7 +63,9 @@ function redact(value: unknown, key = ""): unknown {
 }
 
 function label(key: string): string {
-  return key.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ")
+  return key
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replaceAll("_", " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
@@ -79,9 +85,15 @@ function EvidenceList({ items, depth }: { items: unknown[]; depth: number }) {
   const visible = showAll ? items : items.slice(0, 10);
   return (
     <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">{items.length} {items.length === 1 ? "record" : "records"}</p>
+      <p className="text-xs text-muted-foreground">
+        {items.length} {items.length === 1 ? "record" : "records"}
+      </p>
       {visible.map((item, index) => (
-        <details key={index} className="rounded-xl border border-border bg-white/60 p-3" open={items.length === 1}>
+        <details
+          key={index}
+          className="rounded-xl border border-border bg-white/60 p-3"
+          open={items.length === 1}
+        >
           <summary className="cursor-pointer break-words text-sm font-medium leading-5">
             <span className="mr-2 text-xs text-muted-foreground">#{index + 1}</span>
             {recordTitle(item, index)}
@@ -92,7 +104,11 @@ function EvidenceList({ items, depth }: { items: unknown[]; depth: number }) {
         </details>
       ))}
       {items.length > 10 ? (
-        <button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={() => setShowAll(!showAll)}>
+        <button
+          type="button"
+          className="text-xs font-semibold text-primary hover:underline"
+          onClick={() => setShowAll(!showAll)}
+        >
           {showAll ? "Show fewer records" : `Show all ${items.length} records`}
         </button>
       ) : null}
@@ -101,12 +117,14 @@ function EvidenceList({ items, depth }: { items: unknown[]; depth: number }) {
 }
 
 function EvidenceValue({ value, depth = 0 }: { value: unknown; depth?: number }) {
-  if (depth > 6) return <p className="text-xs text-muted-foreground">Open raw evidence for more detail.</p>;
+  if (depth > 6)
+    return <p className="text-xs text-muted-foreground">Open raw evidence for more detail.</p>;
   if (Array.isArray(value)) return <EvidenceList items={value} depth={depth} />;
   const object = record(value);
   if (object) {
     const entries = Object.entries(object);
-    if (!entries.length) return <p className="text-sm text-muted-foreground">No fields returned.</p>;
+    if (!entries.length)
+      return <p className="text-sm text-muted-foreground">No fields returned.</p>;
     return (
       <div className="grid gap-2">
         {entries.map(([key, item]) => (
@@ -127,7 +145,11 @@ function EvidenceValue({ value, depth = 0 }: { value: unknown; depth?: number })
 
 export function ReadableOutput({ output }: { output: EvidenceRecord }) {
   const value = safeOutput(output);
-  const empty = value === null || value === undefined || (record(value) && !Object.keys(value as EvidenceRecord).length);
-  if (empty) return <p className="text-sm text-muted-foreground">The step returned no result details.</p>;
+  const empty =
+    value === null ||
+    value === undefined ||
+    (record(value) && !Object.keys(value as EvidenceRecord).length);
+  if (empty)
+    return <p className="text-sm text-muted-foreground">The step returned no result details.</p>;
   return <EvidenceValue value={value} />;
 }

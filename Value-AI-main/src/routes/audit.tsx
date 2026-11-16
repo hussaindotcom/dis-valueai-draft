@@ -8,9 +8,16 @@ export const Route = createFileRoute("/audit")({
   head: () => ({
     meta: [
       { title: "Audit log — Orchestra" },
-      { name: "description", content: "Immutable audit trail of every actor, action and infrastructure change in the platform." },
+      {
+        name: "description",
+        content:
+          "Immutable audit trail of every actor, action and infrastructure change in the platform.",
+      },
       { property: "og:title", content: "Audit log — Orchestra" },
-      { property: "og:description", content: "Who changed what, when, and with which policy result." },
+      {
+        property: "og:description",
+        content: "Who changed what, when, and with which policy result.",
+      },
     ],
   }),
   component: AuditPage,
@@ -26,7 +33,9 @@ function AuditPage() {
             <div key={i} className="flex flex-wrap items-center gap-2 py-2.5">
               <span className="mono text-xs text-primary">{e.action}</span>
               <span className="mono text-xs">{e.resource}</span>
-              <span className="mono ml-auto text-[11px] text-muted-foreground">{e.actor} · {e.when}</span>
+              <span className="mono ml-auto text-[11px] text-muted-foreground">
+                {e.actor} · {e.when}
+              </span>
               <span className="mono w-full text-[10px] text-muted-foreground">{e.meta}</span>
             </div>
           ))}
