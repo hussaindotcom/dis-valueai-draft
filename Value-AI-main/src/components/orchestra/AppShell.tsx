@@ -175,7 +175,13 @@ export function AppShell({
   const visibleNav = nav
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => hasAnyPermission(user, ...item.permissions)),
+      items: group.items
+        .filter((item) => hasAnyPermission(user, ...item.permissions))
+        .map((item) =>
+          item.to === "/workflows/my-workflows" && user?.roles?.includes("admin")
+            ? { ...item, label: "Workflows" }
+            : item,
+        ),
     }))
     .filter((group) => group.items.length > 0);
   const requiredPagePermissions = pagePermissions(pathname);
