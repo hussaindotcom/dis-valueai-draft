@@ -38,6 +38,7 @@ import {
 import { mergeDiscoveredCapabilities } from "./discovered-capabilities";
 import { EditableWorkflowEdge } from "./EditableWorkflowEdge";
 import { tidyWorkflow } from "./workflow-layout";
+import { useAuthenticatedUser } from "@/hooks/use-authenticated-user";
 import { platformApi } from "@/lib/platform-api";
 import { defaultConfiguration } from "./parameter-utils";
 import { ProviderConfigurationPanel } from "./ProviderConfigurationPanel";
@@ -151,6 +152,14 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   );
   const canvasRef = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition, fitView } = useReactFlow<WorkflowNode, WorkflowEdge>();
+  const { data: authenticatedUser, isLoading: userLoading } = useAuthenticatedUser();
+  const userScope = authenticatedUser
+    ? JSON.stringify({
+        identity: (authenticatedUser.username?.trim() || authenticatedUser.email?.trim() || "")
+          .toLowerCase(),
+        roles: [...(authenticatedUser.roles ?? [])].sort(),
+      })
+    : undefined;
 
   useEffect(() => {
     if (!nodes.length) return;
@@ -184,6 +193,20 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
   }, []);
 
   useEffect(() => {
+    if (userLoading || userScope === undefined) return;
+    const userScopeChanged = workflowService.syncUserScope(userScope);
+    if (userScopeChanged) {
+      setWorkflowName("My workflow");
+      setWorkflowDescription("");
+      setVersion("1.0.0");
+      setNodes([]);
+      setEdges([]);
+      setSelectedNodeId(null);
+      setDraftConfiguration(null);
+      setPendingConnectionSourceId(null);
+      setPanelOpen(true);
+      nodeSequence.current = 0;
+    }
     if (persistedWorkflowId) {
       let active = true;
       void Promise.all([
@@ -315,7 +338,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     );
     nodeSequence.current = restoredNodes.length;
     if (restoredNodes.length) setPanelOpen(false);
-  }, [persistedWorkflowId, setEdges, setNodes]);
+  }, [persistedWorkflowId, setEdges, setNodes, userLoading, userScope]);
 
   // Capability revisions can disappear between saves. Never retain invisible
   // orphan edges after their pinned source or target node is no longer loadable.

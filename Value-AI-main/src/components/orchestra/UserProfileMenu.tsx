@@ -14,6 +14,7 @@ import {
   getAuthenticatedUserDisplayName,
   useAuthenticatedUser,
 } from "@/hooks/use-authenticated-user";
+import { workflowService } from "@/features/workflow/workflow-service";
 
 export function UserProfileMenu() {
   const [loggingOut, setLoggingOut] = useState(false);
@@ -24,6 +25,11 @@ export function UserProfileMenu() {
 
   async function handleLogout() {
     setLoggingOut(true);
+    try {
+      workflowService.startNew();
+    } catch (error) {
+      console.error("Workflow draft cleanup failed before logout:", error);
+    }
     try {
       await getKeycloak().logout({ redirectUri: window.location.origin });
     } catch (error) {

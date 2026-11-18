@@ -8,6 +8,7 @@ export const workflowsChangedEvent = "value-ai-workflows-changed";
 const backendWorkflowIdKey = "orchestra.workflow.backend-id.my-workflow";
 const workflowNameKey = "orchestra.workflow.name.my-workflow";
 const workflowDescriptionKey = "orchestra.workflow.description.my-workflow";
+const workflowUserScopeKey = "orchestra.workflow.user-scope";
 export const configuredCredentialMarker = "[configured]";
 
 function securePayloadForBrowser(payload: WorkflowPayload): WorkflowPayload {
@@ -79,6 +80,12 @@ export const workflowService = {
     localStorage.removeItem(backendWorkflowIdKey);
     localStorage.removeItem(workflowNameKey);
     localStorage.removeItem(workflowDescriptionKey);
+  },
+  syncUserScope(scope: string) {
+    if (localStorage.getItem(workflowUserScopeKey) === scope) return false;
+    this.startNew();
+    localStorage.setItem(workflowUserScopeKey, scope);
+    return true;
   },
   async save(payload: WorkflowPayload, description = this.rememberedDescription() ?? "") {
     const definition = toPlatformDefinition(payload);
