@@ -121,7 +121,7 @@ export function EditableWorkflowEdge({
                 <button
                   key={`bezier-control-${index}`}
                   type="button"
-                  className="nodrag nopan absolute z-20 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-blue-600 shadow-md hover:scale-125"
+                  className="nodrag nopan absolute z-20 size-4 rounded-full border-2 border-white bg-blue-600 shadow-md hover:scale-125"
                   style={{
                     transform: `translate(-50%, -50%) translate(${control.x}px, ${control.y}px)`,
                     pointerEvents: "all",
@@ -189,7 +189,7 @@ export function EditableWorkflowEdge({
                 <button
                   key={segment.index}
                   type="button"
-                  className={`nodrag nopan absolute z-10 grid size-3 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-sm border border-white bg-blue-600 shadow-sm hover:scale-125 ${horizontal ? "cursor-ns-resize" : "cursor-ew-resize"}`}
+                  className={`nodrag nopan absolute z-10 grid size-3 place-items-center rounded-sm border border-white bg-blue-600 shadow-sm hover:scale-125 ${horizontal ? "cursor-ns-resize" : "cursor-ew-resize"}`}
                   style={{
                     transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`,
                     pointerEvents: "all",
