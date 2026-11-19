@@ -397,8 +397,8 @@ function IntegrationHubPage() {
   }
 
   async function handleDisconnect(id: string, name: string) {
-    const ok = await deleteIdpIntegration(id);
-    if (ok) {
+    const result = await deleteIdpIntegration(id);
+    if (result.success) {
       setConnectedEntries((prev) => {
         const next = { ...prev };
         delete next[id];
@@ -406,7 +406,7 @@ function IntegrationHubPage() {
       });
       toast.success(`${name} disconnected`);
     } else {
-      toast.error(`Couldn't disconnect ${name}`);
+      toast.error(`Couldn't disconnect ${name}`, { description: result.message });
     }
   }
 

@@ -170,14 +170,25 @@ export async function getIdpConnection(entryId: string): Promise<SavedIntegratio
   }
 }
 
-export async function deleteIdpIntegration(entryId: string): Promise<boolean> {
+export async function deleteIdpIntegration(entryId: string): Promise<IdpApiResult> {
   try {
     const res = await authorizedFetch(`${API_BASE}/${encodeURIComponent(entryId)}`, {
       method: "DELETE",
     });
-    return res.ok;
-  } catch {
-    return false;
+    if (res.ok) return { success: true };
+    let message = `Request failed (HTTP ${res.status})`;
+    try {
+      const body = (await res.json()) as { detail?: string; message?: string };
+      message = body.detail ?? body.message ?? message;
+    } catch {
+      // Keep the HTTP status when an upstream proxy returns a non-JSON response.
+    }
+    return { success: false, message };
+  } catch (error) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Network error reaching the server",
+    };
   }
 }
 
