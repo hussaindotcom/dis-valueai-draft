@@ -133,26 +133,52 @@ export const knownIdps: KnownIdp[] = [
     name: "Score",
     tagline: "Workload specification for platform engineering",
     root: {
-      kind: "fields",
-      id: "score",
-      label: "Score Swagger API",
-      fields: [
+      kind: "choice",
+      id: "score_protocol",
+      label: "Connection method",
+      options: [
         {
-          key: "endpoint_url",
-          label: "Score API base URL",
-          kind: "text",
-          placeholder: "https://score-api.example.com/cgi-bin",
+          kind: "fields",
+          id: "a2a",
+          label: "A2A Agent",
+          fields: [
+            {
+              key: "endpoint_url",
+              label: "A2A endpoint URL",
+              kind: "text",
+              placeholder: "https://score-agent.example.com/a2a",
+            },
+            {
+              key: "request_format",
+              label: "A2A request format",
+              kind: "select",
+              options: [
+                { value: "direct", label: "Direct skill (params.skill)" },
+                { value: "message", label: "Message parts (existing agents)" },
+              ],
+            },
+            { key: "access_key", label: "Access Key", kind: "secret" },
+          ],
         },
         {
-          key: "swagger_path",
-          label: "Swagger endpoint",
-          kind: "text",
-          placeholder: "/swagger.json",
-        },
-        {
-          key: "app_secret",
-          label: "App Secret",
-          kind: "secret",
+          kind: "fields",
+          id: "swagger",
+          label: "Swagger API",
+          fields: [
+            {
+              key: "endpoint_url",
+              label: "Score API base URL",
+              kind: "text",
+              placeholder: "https://score-api.example.com/cgi-bin",
+            },
+            {
+              key: "swagger_path",
+              label: "Swagger endpoint",
+              kind: "text",
+              placeholder: "/swagger.json",
+            },
+            { key: "app_secret", label: "App Secret", kind: "secret" },
+          ],
         },
       ],
     },
@@ -189,6 +215,26 @@ export const customIdpOptions: CustomIdpOption[] = [
         ],
       },
       { key: "access_key", label: "Access Key", kind: "secret" },
+    ],
+  },
+  {
+    id: "provider_api",
+    name: "Provider API Connection",
+    description: "Connect any platform implementing the Orchestra provider API contract.",
+    fields: [
+      {
+        key: "display_name",
+        label: "Connection name",
+        kind: "text",
+        placeholder: "My platform",
+      },
+      {
+        key: "endpoint_url",
+        label: "Platform base URL",
+        kind: "text",
+        placeholder: "https://platform.example.com",
+      },
+      { key: "api_key", label: "API Key", kind: "secret" },
     ],
   },
   {

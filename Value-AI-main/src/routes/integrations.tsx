@@ -46,8 +46,22 @@ function isAgentEntry(id: string) {
   return id === "agent_based" || id.startsWith("agent_based.");
 }
 
+function isProviderApiEntry(id: string) {
+  return id.startsWith("provider_api.");
+}
+
+function isRepeatableCustomOption(id: string) {
+  return id === "agent_based" || id === "provider_api";
+}
+
 function supportsDiscovery(id: string) {
-  return isAgentEntry(id) || id === "valueops" || id === "backstage" || id === "score";
+  return (
+    isAgentEntry(id) ||
+    isProviderApiEntry(id) ||
+    id === "valueops" ||
+    id === "backstage" ||
+    id === "score"
+  );
 }
 
 function findEntry(
@@ -60,6 +74,10 @@ function findEntry(
   if (isAgentEntry(id)) {
     const agent = customIdpOptions.find((option) => option.id === "agent_based");
     if (agent) return { kind: "custom", option: agent };
+  }
+  if (isProviderApiEntry(id)) {
+    const provider = customIdpOptions.find((option) => option.id === "provider_api");
+    if (provider) return { kind: "custom", option: provider };
   }
   return null;
 }
@@ -338,7 +356,12 @@ function IntegrationHubPage() {
 
   const connectedList = Object.values(connectedEntries);
   const agentCount = connectedList.filter((entry) => isAgentEntry(entry.id)).length;
-  const totalEntries = knownIdps.length + customIdpOptions.length + Math.max(0, agentCount - 1);
+  const providerApiCount = connectedList.filter((entry) => isProviderApiEntry(entry.id)).length;
+  const totalEntries =
+    knownIdps.length +
+    customIdpOptions.length +
+    Math.max(0, agentCount - 1) +
+    Math.max(0, providerApiCount - 1);
   const connectedCount = connectedList.length;
   const errorCount = connectedList.filter(
     (entry) =>
@@ -518,14 +541,16 @@ function IntegrationHubPage() {
                 connected={
                   option.id === "agent_based"
                     ? agentCount > 0
-                    : Boolean(connectedEntries[option.id])
+                    : option.id === "provider_api"
+                      ? providerApiCount > 0
+                      : Boolean(connectedEntries[option.id])
                 }
                 onConfigure={() =>
                   setActiveSheet({
                     kind: "custom",
                     option,
-                    ...(option.id === "agent_based"
-                      ? { entryId: `agent_based.${crypto.randomUUID()}` }
+                    ...(isRepeatableCustomOption(option.id)
+                      ? { entryId: `${option.id}.${crypto.randomUUID()}` }
                       : {}),
                   })
                 }

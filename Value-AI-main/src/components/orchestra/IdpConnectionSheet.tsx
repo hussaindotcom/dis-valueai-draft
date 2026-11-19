@@ -127,7 +127,9 @@ export function IdpConnectionSheet({
     if (!open) return;
     let cancelled = false;
     setHydrating(true);
-    setValues(entryId.startsWith("agent_based.") ? { request_format: "direct" } : {});
+    setValues(
+      entryId.startsWith("agent_based.") || entryId === "score" ? { request_format: "direct" } : {},
+    );
     setPath(defaultPath(root));
     setFile(null);
     setExistingFileName(undefined);
@@ -136,7 +138,11 @@ export function IdpConnectionSheet({
       const detail = await getIdpConnection(entryId);
       if (cancelled) return;
       if (detail) {
-        setPath(detail.path);
+        setPath(
+          entryId === "score" && detail.path.length === 0
+            ? [detail.fields["swagger_path"] ? "swagger" : "a2a"]
+            : detail.path,
+        );
         setValues(
           entryId.startsWith("agent_based")
             ? {
@@ -174,7 +180,7 @@ export function IdpConnectionSheet({
     const chosenNode = level.node.options.find((o) => o.id === optionId);
     const tail = chosenNode ? defaultPath(chosenNode) : [];
     setPath((prev) => [...prev.slice(0, levelIndex), optionId, ...tail]);
-    setValues({});
+    setValues(entryId === "score" && optionId === "a2a" ? { request_format: "direct" } : {});
     setFile(null);
     setExistingFileName(undefined);
     setConfiguredSecretFields(new Set());
