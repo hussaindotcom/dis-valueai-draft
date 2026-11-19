@@ -132,7 +132,30 @@ export const knownIdps: KnownIdp[] = [
     id: "score",
     name: "Score",
     tagline: "Workload specification for platform engineering",
-    root: runtimeBranch(),
+    root: {
+      kind: "fields",
+      id: "score",
+      label: "Score Swagger API",
+      fields: [
+        {
+          key: "endpoint_url",
+          label: "Score API base URL",
+          kind: "text",
+          placeholder: "https://score-api.example.com/cgi-bin",
+        },
+        {
+          key: "swagger_path",
+          label: "Swagger endpoint",
+          kind: "text",
+          placeholder: "/swagger.json",
+        },
+        {
+          key: "app_secret",
+          label: "App Secret",
+          kind: "secret",
+        },
+      ],
+    },
   },
 ];
 

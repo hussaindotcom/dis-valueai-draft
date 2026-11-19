@@ -47,7 +47,7 @@ function isAgentEntry(id: string) {
 }
 
 function supportsDiscovery(id: string) {
-  return isAgentEntry(id) || id === "valueops" || id === "backstage";
+  return isAgentEntry(id) || id === "valueops" || id === "backstage" || id === "score";
 }
 
 function findEntry(
