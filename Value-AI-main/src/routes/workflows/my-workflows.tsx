@@ -55,6 +55,16 @@ function workflowDescription(draft: PlatformWorkflowDraft) {
 
 function MyWorkflowsPage() {
   const { data: user } = useAuthenticatedUser();
+  const isAdmin = user?.roles?.includes("admin") === true;
+  const userIdentifiers = useMemo(
+    () =>
+      new Set(
+        [user?.sub, user?.username, user?.email]
+          .filter((identifier): identifier is string => Boolean(identifier?.trim()))
+          .map((identifier) => identifier.trim()),
+      ),
+    [user?.email, user?.sub, user?.username],
+  );
   const canCreateWorkflow = hasPermission(user, "workflow:create") && !isViewerOnly(user);
   const canPublish = hasPermission(user, "workflow:publish") || canRequestWorkflowPublish(user);
   const canDelete = hasPermission(user, "workflow:delete");
@@ -83,7 +93,11 @@ function MyWorkflowsPage() {
             .map((request) => request.workflow_id),
         ),
       );
-      const owned = records.filter((workflow) => workflow.golden_path_id === null);
+      const owned = records.filter(
+        (workflow) =>
+          workflow.golden_path_id === null &&
+          (isAdmin || userIdentifiers.has(workflow.created_by)),
+      );
       const drafts = await Promise.all(
         owned.map(async (workflow) => {
           const versions = await platformApi.listWorkflowVersions(workflow.id);
@@ -117,7 +131,7 @@ function MyWorkflowsPage() {
     } finally {
       setLoading(false);
     }
-  }, [canPublish]);
+  }, [canPublish, isAdmin, userIdentifiers]);
 
   useEffect(() => {
     void loadWorkflows();

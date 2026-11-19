@@ -4,6 +4,7 @@ export const platformApiUrl = (configuredUrl || "/api/v1").replace(/\/$/, "");
 const authApiUrl = platformApiUrl.replace(/\/v1$/, "");
 
 export type AuthenticatedUser = {
+  sub?: string | null;
   email?: string | null;
   username?: string | null;
   name?: string | null;
