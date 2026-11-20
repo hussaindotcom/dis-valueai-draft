@@ -99,30 +99,6 @@ export type KnownIdp = {
 
 export const knownIdps: KnownIdp[] = [
   {
-    id: "valueops",
-    name: "ValueOps",
-    tagline: "Contract-driven discovery of governed IDP capabilities",
-    root: {
-      kind: "fields",
-      id: "valueops",
-      label: "ValueOps Provider API",
-      fields: [
-        {
-          key: "endpoint_url",
-          label: "ValueOps base URL",
-          kind: "text",
-          placeholder: "https://valueops.example.com",
-        },
-        {
-          key: "api_key",
-          label: "ValueOps platform API key",
-          kind: "secret",
-          placeholder: "vop_••••••••••••••••",
-        },
-      ],
-    },
-  },
-  {
     id: "backstage",
     name: "Backstage",
     tagline: "Developer portal for service catalogs and software templates",

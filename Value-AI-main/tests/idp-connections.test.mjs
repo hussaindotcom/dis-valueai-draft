@@ -16,6 +16,10 @@ test("Score supports A2A and Swagger without deployment choices", () => {
 test("Custom IDPs include the generic Orchestra provider API contract", () => {
   const provider = customIdpOptions.find((option) => option.id === "provider_api");
 
+  assert.equal(
+    knownIdps.some((idp) => idp.id === "valueops"),
+    false,
+  );
   assert.equal(provider?.name, "Provider API Connection");
   assert.deepEqual(
     provider?.fields.map((field) => field.key),

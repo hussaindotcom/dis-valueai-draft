@@ -246,6 +246,10 @@ export function CapabilityLifecyclePanel() {
         const detail = await platformApi.getCapabilityCandidate(selectedId);
         setSelected(detail);
         setSelectedCapabilityId(detail.capabilityId);
+        setCandidates((current) => [
+          detail,
+          ...current.filter((candidate) => candidate.candidateId !== detail.candidateId),
+        ]);
         try {
           setRunDetail(await platformApi.getCapabilityDiscoveryRun(detail.discoveryRunId));
         } catch (reason) {
@@ -400,9 +404,14 @@ export function CapabilityLifecyclePanel() {
       });
     }
 
-    const orderedCandidates = [...candidates].sort(
-      (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
-    );
+    const orderedCandidates = [
+      ...(selected ? [selected] : []),
+      ...candidates
+        .filter((candidate) => candidate.candidateId !== selected?.candidateId)
+        .sort(
+          (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
+        ),
+    ];
     for (const candidate of orderedCandidates) {
       const current = byId.get(candidate.capabilityId);
       if (current?.candidate) continue;
@@ -433,7 +442,7 @@ export function CapabilityLifecyclePanel() {
     }
 
     return [...byId.values()].sort((left, right) => left.title.localeCompare(right.title));
-  }, [candidates, effective, insights]);
+  }, [candidates, effective, insights, selected]);
 
   const domains = useMemo(
     () => [...new Set(catalogItems.map((item) => item.domain))].sort(),
