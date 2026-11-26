@@ -164,7 +164,7 @@ function effectiveProvider(capability: EffectiveCapability): ProviderNodeDefinit
     id: `effective:${capability.adapter}:${capability.capabilityId}:${capability.version}:${capability.digest}`,
     label: capability.title,
     categoryId: `effective_${capability.plane}_${capability.adapter}`,
-    categoryLabel: `${labelFromIdentifier(capability.adapter)} · ${labelFromIdentifier(capability.plane)}`,
+    categoryLabel: `${labelFromIdentifier(capability.adapter)} (${labelFromIdentifier(capability.plane)})`,
     plane: planeMapping[capability.plane],
     description: capability.description,
     icon: typeof capability.uiHints.icon === "string" ? capability.uiHints.icon : "Workflow",

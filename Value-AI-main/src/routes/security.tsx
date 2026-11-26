@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { Metric, Pill, SectionTitle } from "@/components/orchestra/primitives";
+import { MetaList, Metric, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { policyResults } from "@/lib/orchestra-data";
 
 export const Route = createFileRoute("/security")({
@@ -35,9 +35,9 @@ export function SecurityPage() {
     <AppShell title="Security & policy" breadcrumb={["govern", "security"]}>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric label="Policies enforced" value="42" hint="OPA 31 · Checkov 11" />
+          <Metric label="Policies enforced" value="42" hint="OPA 31, Checkov 11" />
           <Metric label="Pass rate (7d)" value="96.4%" hint="+1.2%" trend="up" />
-          <Metric label="Open findings" value="2" hint="1 warn · 1 fail" trend="down" />
+          <Metric label="Open findings" value="2" hint="1 warn, 1 fail" trend="down" />
           <Metric label="Secrets rotated" value="18/18" hint="all within 90d" />
         </div>
 
@@ -81,7 +81,7 @@ export function SecurityPage() {
               <div key={r.role} className="rounded-md border border-border bg-background/40 p-3">
                 <p className="mono text-xs text-primary">{r.role}</p>
                 <p className="mono mt-1 text-[10px] text-muted-foreground">
-                  {r.members} members · {r.scope}
+                  <MetaList items={[`${r.members} members`, r.scope]} />
                 </p>
               </div>
             ))}

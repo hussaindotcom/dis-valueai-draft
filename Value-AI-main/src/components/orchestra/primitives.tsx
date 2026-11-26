@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { cn } from "@/lib/utils";
 import type { Health, RunStatus } from "@/lib/orchestra-data";
 import { healthLabel, statusLabel } from "@/lib/orchestra-data";
@@ -44,6 +46,20 @@ export function Pill({
     >
       {children}
     </span>
+  );
+}
+
+/** Inline metadata shown as spaced-out values, without separator characters. */
+export function MetaList({ items }: { items: React.ReactNode[] }) {
+  return (
+    <>
+      {items.filter(Boolean).map((item, index) => (
+        <Fragment key={index}>
+          {index > 0 ? " " : null}
+          <span className="mr-3 last:mr-0">{item}</span>
+        </Fragment>
+      ))}
+    </>
   );
 }
 

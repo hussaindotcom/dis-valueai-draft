@@ -602,7 +602,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
     toast.success("Workflow is valid", {
       description: result.warnings.length
         ? result.warnings.map((issue) => issue.message).join(" ")
-        : `${nodes.length} nodes · ${edges.length} relationships`,
+        : `${nodes.length} nodes, ${edges.length} relationships`,
     });
     return result;
   }, [definition, edges.length, editNode, nodes.length]);
@@ -890,7 +890,7 @@ function WorkflowWorkspace({ workflowId: persistedWorkflowId }: { workflowId?: s
           })()
         : await workflowService.run(payload);
       toast.success("Workflow run submitted", {
-        description: `${payload.workflow.nodes.length} nodes · ${payload.workflow.edges.length} relationships`,
+        description: `${payload.workflow.nodes.length} nodes, ${payload.workflow.edges.length} relationships`,
       });
       window.location.assign(`/workflows/runs?runId=${encodeURIComponent(result.run.id)}`);
     } catch (error) {

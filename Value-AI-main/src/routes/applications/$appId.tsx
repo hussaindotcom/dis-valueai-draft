@@ -22,7 +22,13 @@ import {
 } from "recharts";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { HealthPill, Metric, Pill, SectionTitle } from "@/components/orchestra/primitives";
+import {
+  HealthPill,
+  MetaList,
+  Metric,
+  Pill,
+  SectionTitle,
+} from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
@@ -48,7 +54,7 @@ export const Route = createFileRoute("/applications/$appId")({
   },
   head: ({ params }) => ({
     meta: [
-      { title: `${params.appId} — Application detail · Orchestra` },
+      { title: `${params.appId} application detail — Orchestra` },
       {
         name: "description",
         content: `Environments, resources, Terraform state, Git releases, policy results, observability and cost for ${params.appId}.`,
@@ -133,7 +139,7 @@ function ApplicationDetail() {
 
           <TabsContent value="overview" className="mt-4 space-y-4">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Metric label="Latest deploy" value="2h ago" hint={`${app.version} · main`} />
+              <Metric label="Latest deploy" value="2h ago" hint={`${app.version} on main`} />
               <Metric label="p99 latency" value="168 ms" hint="-6% vs 24h" trend="up" />
               <Metric label="Error rate" value="0.24%" hint="within SLO" trend="up" />
               <Metric
@@ -228,12 +234,12 @@ function ApplicationDetail() {
                     {
                       title: "Network",
                       icon: Globe,
-                      items: ["aws.vpc · 3 AZ", "aws.alb · internal", "security groups · 6"],
+                      items: ["aws.vpc (3 AZ)", "aws.alb (internal)", "security groups: 6"],
                     },
                     {
                       title: "Compute",
                       icon: Server,
-                      items: ["aws.eks 1.31", "nodegroup 6x m7g.large", "IRSA roles · 4"],
+                      items: ["aws.eks 1.31", "nodegroup 6x m7g.large", "IRSA roles: 4"],
                     },
                     {
                       title: "Data",
@@ -443,7 +449,7 @@ function ApplicationDetail() {
                     >
                       <p className="text-xs">{p.title}</p>
                       <p className="mono mt-1 text-[10px] text-muted-foreground">
-                        #{p.id} · {p.author} · {p.state} · checks {p.checks}
+                        <MetaList items={[`#${p.id}`, p.author, p.state, `checks ${p.checks}`]} />
                       </p>
                     </div>
                   ))}
@@ -474,7 +480,7 @@ function ApplicationDetail() {
               </div>
             </div>
             <div className="panel p-4">
-              <SectionTitle title="Latest plan" description="terraform plan · wf-run-4821" />
+              <SectionTitle title="Latest plan" description="terraform plan for wf-run-4821" />
               <pre className="mono max-h-72 overflow-auto rounded-md border border-border bg-background/70 p-3 text-[11px] leading-relaxed text-muted-foreground">
                 {`Terraform will perform the following actions:
 
@@ -609,10 +615,17 @@ Estimated monthly cost change: +$180.00`}
                   <li key={i} className="relative">
                     <span className="absolute -left-[21px] top-1.5 size-2 rounded-full bg-primary" />
                     <p className="mono text-xs">
-                      <span className="text-primary">{e.action}</span> · {e.resource}
+                      <MetaList
+                        items={[
+                          <span key="action" className="text-primary">
+                            {e.action}
+                          </span>,
+                          e.resource,
+                        ]}
+                      />
                     </p>
                     <p className="mono text-[10px] text-muted-foreground">
-                      {e.actor} · {e.when} · {e.meta}
+                      <MetaList items={[e.actor, e.when, e.meta]} />
                     </p>
                   </li>
                 ))}

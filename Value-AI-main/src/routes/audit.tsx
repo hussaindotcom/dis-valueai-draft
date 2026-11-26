@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { SectionTitle } from "@/components/orchestra/primitives";
+import { MetaList, SectionTitle } from "@/components/orchestra/primitives";
 import { auditEvents } from "@/lib/orchestra-data";
 
 export const Route = createFileRoute("/audit")({
@@ -34,7 +34,7 @@ function AuditPage() {
               <span className="mono text-xs text-primary">{e.action}</span>
               <span className="mono text-xs">{e.resource}</span>
               <span className="mono ml-auto text-[11px] text-muted-foreground">
-                {e.actor} · {e.when}
+                <MetaList items={[e.actor, e.when]} />
               </span>
               <span className="mono w-full text-[10px] text-muted-foreground">{e.meta}</span>
             </div>

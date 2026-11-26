@@ -10,7 +10,7 @@ import {
 } from "recharts";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { Metric, Pill, SectionTitle } from "@/components/orchestra/primitives";
+import { MetaList, Metric, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { alerts, metricSeries } from "@/lib/orchestra-data";
 
 export const Route = createFileRoute("/observability")({
@@ -127,7 +127,7 @@ function ObservabilityPage() {
                 </Pill>
                 <span className="text-xs">{a.title}</span>
                 <span className="mono ml-auto text-[11px] text-muted-foreground">
-                  {a.app} · {a.when}
+                  <MetaList items={[a.app, a.when]} />
                 </span>
               </div>
             ))}

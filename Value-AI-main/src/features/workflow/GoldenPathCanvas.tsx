@@ -36,7 +36,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { Pill } from "@/components/orchestra/primitives";
+import { MetaList, Pill } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -128,7 +128,7 @@ function GoldenPathNodeCard({ data }: NodeProps<CanvasNode>) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-foreground">{node.label}</span>
           <span className="mono mt-1 block truncate text-[9px] uppercase text-primary">
-            {node.kind ?? "action"} · {providerLabel(node)}
+            <MetaList items={[node.kind ?? "action", providerLabel(node)]} />
           </span>
         </span>
         {!data.locked ? (
@@ -301,7 +301,7 @@ function NodeConfigurationDrawer({
             <div>
               <p className="text-xs font-semibold">{providerLabel(node)}</p>
               <p className="mono text-[9px] uppercase text-muted-foreground">
-                {node.kind ?? "action"} · {executorLabel(node)}
+                <MetaList items={[node.kind ?? "action", executorLabel(node)]} />
               </p>
             </div>
           </div>

@@ -27,11 +27,11 @@ export const Route = createFileRoute("/settings")({
 });
 
 const integrations = [
-  { name: "GitHub", status: "connected", detail: "valuemomentum org · 24 repos" },
-  { name: "GitLab", status: "connected", detail: "self-managed · 6 repos" },
+  { name: "GitHub", status: "connected", detail: "valuemomentum org, 24 repos" },
+  { name: "GitLab", status: "connected", detail: "self-managed, 6 repos" },
   { name: "Slack", status: "connected", detail: "#platform-deploys" },
   { name: "Jira", status: "connected", detail: "project PLAT" },
-  { name: "AWS", status: "connected", detail: `${organization.cloudAccounts} accounts · OIDC` },
+  { name: "AWS", status: "connected", detail: `${organization.cloudAccounts} accounts, OIDC` },
 ];
 
 function SettingsPage() {

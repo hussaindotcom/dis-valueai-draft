@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { Pill, SectionTitle } from "@/components/orchestra/primitives";
+import { MetaList, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { platformApi, type PlatformApproval, type PlatformRun } from "@/lib/platform-api";
 
@@ -223,8 +223,12 @@ function ApprovalsPage() {
                 </Pill>
                 <span className="text-xs">{approval.summary}</span>
                 <span className="mono ml-auto text-[10px] text-muted-foreground">
-                  {actorLabel(approval.decided_by)} ·{" "}
-                  {approval.decided_at ? new Date(approval.decided_at).toLocaleString() : ""}
+                  <MetaList
+                    items={[
+                      actorLabel(approval.decided_by),
+                      approval.decided_at ? new Date(approval.decided_at).toLocaleString() : "",
+                    ]}
+                  />
                 </span>
               </div>
             ))}

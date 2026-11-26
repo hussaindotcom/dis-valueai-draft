@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { Pill, SectionTitle } from "@/components/orchestra/primitives";
+import { MetaList, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -276,7 +276,9 @@ function TemplatesPage() {
             </p>
             <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
               <span className="mono text-[10px] text-muted-foreground">
-                v{path.version} · {path.workflow_definition.nodes.length} steps
+                <MetaList
+                  items={[`v${path.version}`, `${path.workflow_definition.nodes.length} steps`]}
+                />
               </span>
               <Pill>
                 {path.workflow_definition.nodes.some((node) => node.executor === "agent")
@@ -327,11 +329,18 @@ function TemplatesPage() {
                   </p>
                   <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
                     <span className="mono text-[10px] text-muted-foreground">
-                      v{draft.latestVersion} · {draft.definition.nodes.length} steps
+                      <MetaList
+                        items={[
+                          `v${draft.latestVersion}`,
+                          `${draft.definition.nodes.length} steps`,
+                        ]}
+                      />
                     </span>
                     <Pill>{workflow.status}</Pill>
                     <p className="hidden">
-                      {workflow.status} · {new Date(workflow.updated_at).toLocaleString()}
+                      <MetaList
+                        items={[workflow.status, new Date(workflow.updated_at).toLocaleString()]}
+                      />
                     </p>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-2">

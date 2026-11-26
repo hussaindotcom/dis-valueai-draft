@@ -4,7 +4,7 @@ import { Check, Plus, Search, Sparkle } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { Pill, SectionTitle } from "@/components/orchestra/primitives";
+import { MetaList, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -261,11 +261,11 @@ function ApplicationsPage() {
                   </Pill>
                   <ul className="space-y-1">
                     {[
-                      "aws.vpc production · 3 AZ private subnets",
-                      "aws.eks production · managed nodegroup, IRSA",
-                      ...picked.map((p) => `${p} · encrypted, backed up, secret rotated`),
-                      "aws.alb internal · TLS 1.2+",
-                      "aws.cloudwatch · dashboards and alarms",
+                      "aws.vpc production: 3 AZ private subnets",
+                      "aws.eks production: managed nodegroup, IRSA",
+                      ...picked.map((p) => `${p}: encrypted, backed up, secret rotated`),
+                      "aws.alb internal: TLS 1.2+",
+                      "aws.cloudwatch: dashboards and alarms",
                     ].map((l) => (
                       <li key={l} className="mono flex gap-2 text-[11px] text-muted-foreground">
                         <span className="text-primary">›</span>
@@ -274,7 +274,13 @@ function ApplicationsPage() {
                     ))}
                   </ul>
                   <p className="mono text-[11px] text-muted-foreground">
-                    estimated cost $4,820/month · 18 policies · approval required before apply
+                    <MetaList
+                      items={[
+                        "estimated cost $4,820/month",
+                        "18 policies",
+                        "approval required before apply",
+                      ]}
+                    />
                   </p>
                 </div>
               )}
@@ -300,7 +306,7 @@ function ApplicationsPage() {
                     setOpen(false);
                     setStep(0);
                     toast.success("Workflow generated", {
-                      description: "payments-deploy created · awaiting approval before apply",
+                      description: "payments-deploy created, awaiting approval before apply",
                     });
                   }}
                 >
@@ -358,7 +364,9 @@ function ApplicationsPage() {
                 <div className="min-w-0">
                   <p className="mono text-sm font-semibold">{component.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {component.repository_workspace} · {component.runtime} · {component.owner}
+                    <MetaList
+                      items={[component.repository_workspace, component.runtime, component.owner]}
+                    />
                   </p>
                 </div>
                 <Pill variant="success">{component.status}</Pill>

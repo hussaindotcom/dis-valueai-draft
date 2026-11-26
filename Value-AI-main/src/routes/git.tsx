@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { Pill, SectionTitle } from "@/components/orchestra/primitives";
+import { MetaList, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { pullRequests, releases } from "@/lib/orchestra-data";
 
@@ -44,7 +44,7 @@ function GitPage() {
                 <Pill>{r.app}</Pill>
                 <Pill variant="info">{r.env}</Pill>
                 <span className="mono text-[11px] text-muted-foreground">
-                  {r.commit} · {r.branch} · {r.author}
+                  <MetaList items={[r.commit, r.branch, r.author]} />
                 </span>
                 <Pill
                   variant={
@@ -88,7 +88,9 @@ function GitPage() {
                 <div key={p.id} className="rounded-md border border-border bg-background/40 p-2.5">
                   <p className="text-xs">{p.title}</p>
                   <p className="mono mt-1 text-[10px] text-muted-foreground">
-                    #{p.id} · {p.repo} · {p.author} · {p.state} · checks {p.checks}
+                    <MetaList
+                      items={[`#${p.id}`, p.repo, p.author, p.state, `checks ${p.checks}`]}
+                    />
                   </p>
                 </div>
               ))}

@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { Pill } from "@/components/orchestra/primitives";
+import { MetaList, Pill } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import {
   type GoldenPathNode,
@@ -118,7 +118,7 @@ function RunNodeCard({ data }: NodeProps<RunCanvasNode>) {
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-semibold">{run.label}</p>
           <p className="mono mt-1 truncate text-[9px] text-muted-foreground">
-            {definition?.kind ?? "action"} · {providerLabel(definition)}
+            <MetaList items={[definition?.kind ?? "action", providerLabel(definition)]} />
           </p>
         </div>
         {statusIcon(visualStatus)}
@@ -478,10 +478,11 @@ function StepDrawer({
                 {String(item["label"] ?? "Tool activity")}
               </p>
               <p className="mono mt-1 text-[9px] text-muted-foreground">
-                {[item["provider"], item["tool"], item["action"]]
-                  .filter(Boolean)
-                  .map(String)
-                  .join(" · ")}
+                <MetaList
+                  items={[item["provider"], item["tool"], item["action"]]
+                    .filter(Boolean)
+                    .map(String)}
+                />
               </p>
               {item["purpose"] ? (
                 <p className="mt-1 text-[9px] leading-4 text-muted-foreground">

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { Metric, Pill, SectionTitle } from "@/components/orchestra/primitives";
+import { MetaList, Metric, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { IdpConnectionSheet } from "@/components/orchestra/IdpConnectionSheet";
 import {
   AlertDialog,
@@ -225,8 +225,13 @@ function SavedIntegrationRow({
           {entry.detail && <p className="text-xs text-muted-foreground">{entry.detail}</p>}
           {supportsDiscovery(entry.id) ? (
             <p className="mt-1 text-[11px] text-muted-foreground">
-              {entry.capabilityCount ?? 0} capabilities · {entry.providerState ?? "not discovered"}
-              {entry.catalogRevision ? ` · revision ${entry.catalogRevision}` : ""}
+              <MetaList
+                items={[
+                  `${entry.capabilityCount ?? 0} capabilities`,
+                  entry.providerState ?? "not discovered",
+                  entry.catalogRevision ? `revision ${entry.catalogRevision}` : "",
+                ]}
+              />
             </p>
           ) : null}
           {entry.lastError ? (

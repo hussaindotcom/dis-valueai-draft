@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Pill, SectionTitle } from "@/components/orchestra/primitives";
+import { MetaList, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -557,7 +557,7 @@ export function CapabilityLifecyclePanel() {
               value={latestRun ? titleCase(latestRun.status) : "No runs"}
               detail={
                 latestRun
-                  ? `${latestRun.counts.total ?? 0} found · ${formatTimestamp(latestRun.finishedAt)}`
+                  ? `${latestRun.counts.total ?? 0} found (${formatTimestamp(latestRun.finishedAt)})`
                   : "No source evidence received"
               }
               tone="info"
@@ -598,7 +598,7 @@ export function CapabilityLifecyclePanel() {
                   <div className="min-w-0">
                     <h3 className="font-display text-base font-semibold leading-5">{item.title}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {titleCase(item.domain)} · {item.adapter}
+                      <MetaList items={[titleCase(item.domain), item.adapter]} />
                     </p>
                   </div>
                   <Pill variant={item.statusTone}>{item.status}</Pill>
@@ -942,7 +942,7 @@ export function CapabilityLifecyclePanel() {
                 <div>
                   <p className="text-sm font-semibold">Discovery operations</p>
                   <p className="text-xs text-muted-foreground">
-                    {runs.length} runs · source evidence and agent inventory
+                    {runs.length} runs, with source evidence and agent inventory
                   </p>
                 </div>
               </div>
@@ -1051,7 +1051,7 @@ export function CapabilityLifecyclePanel() {
                   <p className="text-xs text-muted-foreground">
                     {currentOutbox.length} current statuses
                     {historicalOutboxCount
-                      ? ` · ${historicalOutboxCount} superseded events hidden`
+                      ? `, ${historicalOutboxCount} superseded events hidden`
                       : ""}
                   </p>
                 </div>

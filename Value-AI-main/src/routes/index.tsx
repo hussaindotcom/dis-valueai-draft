@@ -23,7 +23,13 @@ import {
 import { useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { HealthPill, Metric, SectionTitle, StatusPill } from "@/components/orchestra/primitives";
+import {
+  HealthPill,
+  MetaList,
+  Metric,
+  SectionTitle,
+  StatusPill,
+} from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -83,7 +89,7 @@ function applicationLabel(run: PlatformRunSummary): string {
   if (application == null) return "-";
   return environment == null
     ? String(application)
-    : `${String(application)} · ${String(environment)}`;
+    : `${String(application)} (${String(environment)})`;
 }
 
 function triggerLabel(run: PlatformRunSummary): string {
@@ -235,7 +241,7 @@ function Dashboard() {
             value={`$${(spend / 1000).toFixed(1)}k`}
             hint="+4.1% vs last month"
           />
-          <Metric label="Runs today" value="27" hint="24 succeeded · 1 failed" trend="up" />
+          <Metric label="Runs today" value="27" hint="24 succeeded, 1 failed" trend="up" />
         </section>
 
         <section className="grid gap-4 xl:grid-cols-3">
@@ -347,7 +353,7 @@ function Dashboard() {
                   <div className="min-w-0 flex-1">
                     <p className="mono truncate text-sm font-medium">{app.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {app.project} · {app.runtime} · {app.owner}
+                      <MetaList items={[app.project, app.runtime, app.owner]} />
                     </p>
                   </div>
                   <div className="hidden w-40 sm:block">
@@ -387,7 +393,7 @@ function Dashboard() {
                     <div className="min-w-0">
                       <p className="text-xs leading-snug">{a.title}</p>
                       <p className="mono text-[10px] text-muted-foreground">
-                        {a.app} · {a.when}
+                        <MetaList items={[a.app, a.when]} />
                       </p>
                     </div>
                   </li>

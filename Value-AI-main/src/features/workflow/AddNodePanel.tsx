@@ -79,7 +79,7 @@ function ProviderOption({
         provider.approvalRequired ? "approval" : undefined,
       ]
         .filter(Boolean)
-        .join(" · ")
+        .join(", ")
     : null;
 
   return (

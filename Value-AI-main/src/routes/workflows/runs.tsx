@@ -12,7 +12,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/orchestra/AppShell";
-import { Pill, SectionTitle } from "@/components/orchestra/primitives";
+import { MetaList, Pill, SectionTitle } from "@/components/orchestra/primitives";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -500,7 +500,12 @@ function RunsPage() {
                         <div className="flex items-center justify-between gap-3">
                           <p className="mono text-[10px] font-semibold">{event.event_type}</p>
                           <p className="mono text-[9px] text-muted-foreground">
-                            #{event.sequence} · {new Date(event.created_at).toLocaleString()}
+                            <MetaList
+                              items={[
+                                `#${event.sequence}`,
+                                new Date(event.created_at).toLocaleString(),
+                              ]}
+                            />
                           </p>
                         </div>
                         <pre className="mt-2 overflow-auto whitespace-pre-wrap text-[9px] text-muted-foreground">
