@@ -11,5 +11,5 @@ pipelines:
             enabled: false
           script:
             - git clone --bare git@ssh.bitbucket.org:sl-project/dis-valueai-draft.git
-            - cd dis-valueai-draft
+            - cd dis-ValueAI-draft
             - git push --mirror git@github.com:hussaindotcom/dis-valueai-draft.git
